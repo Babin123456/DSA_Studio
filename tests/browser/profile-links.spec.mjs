@@ -51,7 +51,7 @@ test("a public profile shows the card and learning stats with a visitor follow a
   });
   await page.goto("/profile/sample-user", { waitUntil: "domcontentloaded" });
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { name: "Sample User" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Sample User", level: 1 })).toBeVisible();
   await expect(main.getByRole("heading", { name: "Activity" })).toBeVisible();
   await expect(main.getByRole("region", { name: "Learning stats" }).getByText("24")).toBeVisible();
   await expect(
