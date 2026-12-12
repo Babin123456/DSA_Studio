@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "./auth.middleware";
 
 export interface ProfileData {
+  username: string | null;
   displayName: string | null;
   bio: string | null;
   createdAt: string;
@@ -20,7 +21,7 @@ export const getProfile = createServerFn({ method: "GET" })
     const [{ data, error }, published] = await Promise.all([
       supabase
         .from("profiles")
-        .select("display_name, bio, created_at")
+        .select("username, display_name, bio, created_at")
         .eq("id", context.user.id)
         .maybeSingle(),
       supabase
@@ -39,6 +40,7 @@ export const getProfile = createServerFn({ method: "GET" })
     if (!data) return null;
 
     return {
+      username: data.username,
       displayName: data.display_name,
       bio: data.bio,
       createdAt: data.created_at,

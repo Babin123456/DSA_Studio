@@ -290,11 +290,11 @@ Publishing replaces the previous link and copies the saved title, description, a
 
 ### Profile cards and Google sign-up
 
-Apply `supabase/migrations/20261212160000_studio_cards.sql` before deploying the profile editor. The app uses the existing Supabase publishable key. The card and follow tables require row-level security.
+Apply `supabase/migrations/20261212160000_studio_cards.sql` and `supabase/migrations/20261212163000_studio_card_username_urls.sql` before deploying the profile editor. The app uses the existing Supabase publishable key. The card and follow tables require row-level security.
 
 Configure [Google in Supabase Auth](https://supabase.com/docs/guides/auth/social-login/auth-google) with the OAuth client ID and secret. Register the Supabase provider callback in Google and allow the app's `/auth/callback` URL in Supabase. Keep the provider secret in Supabase. The default login screen offers Google and GitHub. Set `VITE_GOOGLE_AUTH_ENABLED=false` at build time for installations without Google.
 
-A private save stores a separate card snapshot. Publishing exposes that snapshot to anyone with its stable `/profile/<uuid>` link. The ID is the public card slug. Legacy `/u/<uuid>` links redirect to the same profile. Owners can open `/profile?edit=true` to manage the card. Making the card private hides it from the link and following lists. Republishing restores the same link and previous follows. Someone who saved a copy can still keep that copy.
+A private save stores a separate card snapshot. Publishing exposes that snapshot to anyone with a `/profile/<username>` link when the account has a URL-safe username; otherwise the card UUID is used. Existing `/profile/<uuid>` and legacy `/u/<uuid>` links continue to resolve. Owners can open `/profile?edit=true` to manage the card. Making the card private hides it from the link and following lists. Republishing restores the same link and previous follows. Someone who saved a copy can still keep that copy.
 
 The owner chooses which handles, photo and stats to publish. Fetch stats sends the selected public IDs to the server. CodeChef uses the third-party codechef-api.vercel.app endpoint. Other platforms use their own public endpoints. Results are cached for five minutes. Rate limits and unrated accounts can leave a link without stats. GitHub star totals are omitted above 1,000 public repositories. Linked handles are not proof of account ownership. Saving again refreshes the practice snapshot. The public page never reads private profile, notes or progress tables.
 
