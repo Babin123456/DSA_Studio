@@ -25,6 +25,9 @@ test("the mobile header keeps a long filter and all controls inside the viewport
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const banner = page.getByRole("banner");
+  await expect(
+    banner.getByRole("button", { name: /Switch to (day|night) mode/ }).locator("svg"),
+  ).toBeVisible();
   await banner.getByRole("button", { name: "Search workspace" }).click();
   const query = "long-search-filter".repeat(5);
   await page.getByPlaceholder("Search problems and topics").fill(query);

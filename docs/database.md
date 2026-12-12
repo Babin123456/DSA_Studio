@@ -256,8 +256,8 @@ npx supabase@3.5.0 test db
 | Share-link RLS         |         14 |
 | Sheet publication      |         10 |
 | Studio cards           |          5 |
-| Public profiles        |         11 |
-| Total                  |        142 |
+| Public profiles        |         18 |
+| Total                  |        149 |
 
 The tests cover foreign keys, unique constraints, ownership restrictions, unauthorized writes, anonymous access, token hash validation, profile initialization compatibility, aggregate-only public progress, and cascading deletion.
 
