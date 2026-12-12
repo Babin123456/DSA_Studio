@@ -1,0 +1,112 @@
+begin;
+
+create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
+
+select plan(11);
+
+insert into auth.users (id, email) values
+    ('00000000-0000-4000-8000-000000000131', 'public-profile-a@example.test'),
+    ('00000000-0000-4000-8000-000000000132', 'public-profile-b@example.test');
+insert into public.profiles (id, username, display_name) values
+    ('00000000-0000-4000-8000-000000000131', 'myuserid', 'Public User'),
+    ('00000000-0000-4000-8000-000000000132', 'cardowner', 'Card Owner');
+insert into public.user_progress (
+    user_id, problem_id, completed, notes, completed_at
+) values
+    (
+        '00000000-0000-4000-8000-000000000131',
+        'arrays-problem-one',
+        true,
+        'private note',
+        ((now() at time zone 'UTC')::date - 1)::timestamp at time zone 'UTC'
+    ),
+    (
+        '00000000-0000-4000-8000-000000000131',
+        'arrays-problem-two',
+        true,
+        '',
+        (now() at time zone 'UTC')::date::timestamp at time zone 'UTC'
+    ),
+    (
+        '00000000-0000-4000-8000-000000000131',
+        'arrays-problem-three',
+        false,
+        'another private note',
+        null
+    );
+insert into public.studio_cards (owner_id, slug, published, snapshot) values
+    (
+        '00000000-0000-4000-8000-000000000132',
+        '10000000-0000-4000-8000-000000000132',
+        true,
+        '{"name":"Card Owner","tagline":"","photo":"","palette":"Studio","links":[],"stats":{"solved":0,"total":1,"currentStreak":0,"longestStreak":0,"activeDays":0}}'
+    );
+
+set local role anon;
+select is(
+    (select profile_id::text from public.read_public_profile_by_identifier('myuserid')),
+    '00000000-0000-4000-8000-000000000131',
+    'A profile resolves by username before a card exists'
+);
+select is(
+    (select profile_id::text from public.read_public_profile_by_identifier('00000000-0000-4000-8000-000000000131')),
+    '00000000-0000-4000-8000-000000000131',
+    'A profile resolves by its UUID'
+);
+select is(
+    (select profile_id::text from public.read_public_profile_by_identifier('10000000-0000-4000-8000-000000000132')),
+    '00000000-0000-4000-8000-000000000132',
+    'Existing published card UUID links still resolve'
+);
+select is(
+    (select snapshot from public.read_public_profile_by_identifier('myuserid')),
+    null::jsonb,
+    'A profile URL does not require a published card'
+);
+select is(
+    (select solved from public.read_public_profile_by_identifier('myuserid')),
+    2::bigint,
+    'Public solved totals count completed problems only'
+);
+select is(
+    (select active_days from public.read_public_profile_by_identifier('myuserid')),
+    2::bigint,
+    'Public active days count completed dates'
+);
+select is(
+    (select current_streak from public.read_public_profile_by_identifier('myuserid')),
+    2::bigint,
+    'The public current streak is aggregated'
+);
+select is(
+    (select longest_streak from public.read_public_profile_by_identifier('myuserid')),
+    2::bigint,
+    'The public longest streak is aggregated'
+);
+select is(
+    (select to_jsonb(p)->>'notes'
+     from public.read_public_profile_by_identifier('myuserid') as p),
+    null::text,
+    'Progress notes are not returned'
+);
+select throws_ok(
+    $$select * from public.user_progress$$,
+    '42501', null,
+    'Anonymous visitors cannot read individual progress rows'
+);
+
+set local role authenticated;
+set local "request.jwt.claim.sub" = '00000000-0000-4000-8000-000000000131';
+insert into public.studio_follows (target)
+values ('10000000-0000-4000-8000-000000000132');
+select is(
+    (select owner_id::text from public.followed_studio_cards()
+     where slug='10000000-0000-4000-8000-000000000132'),
+    '00000000-0000-4000-8000-000000000132',
+    'Followed cards return the owner ID for canonical profile links'
+);
+
+reset role;
+select * from finish();
+rollback;

@@ -250,11 +250,16 @@ npx supabase@3.5.0 test db
 | ---------------------- | ---------: |
 | Schema and constraints |         18 |
 | Profile RLS            |         15 |
+| User progress RLS      |         28 |
+| Progress operations    |         27 |
 | Sheet RLS              |         14 |
 | Share-link RLS         |         14 |
-| Total                  |         61 |
+| Sheet publication      |         10 |
+| Studio cards           |          5 |
+| Public profiles        |         11 |
+| Total                  |        142 |
 
-The tests cover foreign keys, unique constraints, ownership restrictions, unauthorized writes, anonymous access, token hash validation, profile initialization compatibility, and cascading deletion.
+The tests cover foreign keys, unique constraints, ownership restrictions, unauthorized writes, anonymous access, token hash validation, profile initialization compatibility, aggregate-only public progress, and cascading deletion.
 
 Tests create temporary fixtures inside transactions and roll them back after execution.
 
@@ -288,14 +293,16 @@ Apply `supabase/migrations/20261208120000_add_sheet_publication.sql` to the Supa
 
 Publishing replaces the previous link and copies the saved title, description, and ordered catalog problem IDs into a separate snapshot. People who receive the full URL can open that snapshot without signing in. Guests cannot query a list of sheets or links. The database stores only a hash of the URL token. Copy the URL when it is issued. Publishing another URL disables the previous one.
 
-### Profile cards and Google sign-up
+### Public profiles, profile cards and Google sign-up
 
-Apply `supabase/migrations/20261212160000_studio_cards.sql` and `supabase/migrations/20261212163000_studio_card_username_urls.sql` before deploying the profile editor. The app uses the existing Supabase publishable key. The card and follow tables require row-level security.
+Apply the migrations in order, including `supabase/migrations/20261212171500_public_profiles_on_login.sql`, before deploying public profiles. The app uses the existing Supabase publishable key. The card and follow tables require row-level security.
 
 Configure [Google in Supabase Auth](https://supabase.com/docs/guides/auth/social-login/auth-google) with the OAuth client ID and secret. Register the Supabase provider callback in Google and allow the app's `/auth/callback` URL in Supabase. Keep the provider secret in Supabase. The default login screen offers Google and GitHub. Set `VITE_GOOGLE_AUTH_ENABLED=false` at build time for installations without Google.
 
-A private save stores a separate card snapshot. Publishing exposes that snapshot to anyone with a `/profile/<username>` link when the account has a URL-safe username; otherwise the card UUID is used. Existing `/profile/<uuid>` and legacy `/u/<uuid>` links continue to resolve. Owners can open `/profile?edit=true` to manage the card. Making the card private hides it from the link and following lists. Republishing restores the same link and previous follows. Someone who saved a copy can still keep that copy.
+A signed-in user gets a public `/profile/<username>` URL immediately; if the username is missing or unsafe for a URL, the profile UUID is used. The page shows identity and aggregate solved, active-day and streak counts without requiring a profile card. Existing `/profile/<uuid>` and legacy `/u/<uuid>` links continue to resolve. A published card snapshot is optional and appears when available. Owners can open `/profile?edit=true` to manage profile details and the card. Following remains available for published cards only.
 
-The owner chooses which handles, photo and stats to publish. Fetch stats sends the selected public IDs to the server. CodeChef uses the third-party codechef-api.vercel.app endpoint. Other platforms use their own public endpoints. Results are cached for five minutes. Rate limits and unrated accounts can leave a link without stats. GitHub star totals are omitted above 1,000 public repositories. Linked handles are not proof of account ownership. Saving again refreshes the practice snapshot. The public page never reads private profile, notes or progress tables.
+Only aggregate progress is exposed by the public-profile RPC. Individual problem rows, notes and bookmarks remain private; the RPC does not return them. A private card save stores a separate snapshot. Publishing exposes that snapshot to anyone with the profile link, and making the card private hides it while preserving the basic profile and aggregate progress.
 
-For a smoke check, save privately as one user, then publish and open the link in a signed-out browser. A second account should be able to follow and unfollow the card. The owner should see an edit link. Make the card private and reload the public page and the second account's following list to verify it disappears from both.
+The owner chooses which handles, photo and stats to include on the optional card. Fetch stats sends the selected public IDs to the server. CodeChef uses the third-party codechef-api.vercel.app endpoint. Other platforms use their own public endpoints. Results are cached for five minutes. Rate limits and unrated accounts can leave a link without stats. GitHub star totals are omitted above 1,000 public repositories. Linked handles are not proof of account ownership.
+
+For a smoke check, sign in without creating a card and open the canonical profile URL in a signed-out browser. Confirm that identity and aggregate progress appear but individual progress records do not. Then publish a card and verify it appears at the same URL. A second account should be able to follow and unfollow the published card. Making the card private should hide only the card and following controls; the basic profile and aggregate progress remain visible.
