@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Link, createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute, redirect, useHydrated, useRouter } from "@tanstack/react-router";
 import {
   ArrowRight,
   BookOpen,
@@ -32,8 +32,17 @@ import { ALL_PLACEMENTS, getProblem, TOPICS, UNIQUE_PROBLEM_IDS } from "@/data/p
 import { getActivityStats } from "@/lib/profile-stats";
 
 export const Route = createFileRoute("/_authenticated/profile")({
-  loader: async () => {
+  validateSearch: (search): { edit?: boolean } => (search.edit === true ? { edit: true } : {}),
+  loaderDeps: ({ search }) => ({ edit: search.edit }),
+  loader: async ({ deps }) => {
     const [user, profile] = await Promise.all([getPrivateUser(), getProfile()]);
+    if (profile?.publishedSlug && !deps.edit) {
+      throw redirect({
+        to: "/profile/$slug",
+        params: { slug: profile.publishedSlug },
+        replace: true,
+      });
+    }
     return { user, profile };
   },
 
@@ -184,6 +193,7 @@ function ProfilePage() {
       <CardStudio
         key={user.id}
         owner={user.id}
+        onPublished={(slug) => void router.navigate({ to: "/profile/$slug", params: { slug } })}
         name={name}
         stats={
           showProgress ? { ...stats, solved: solvedCount, total: UNIQUE_PROBLEM_IDS.length } : null

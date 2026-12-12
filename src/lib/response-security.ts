@@ -5,7 +5,10 @@ export function secureResponse(request: Request, response: Response) {
   const url = new URL(request.url);
   const headers = new Headers(response.headers);
   const isHtml = headers.get("Content-Type")?.toLowerCase().includes("text/html");
-  const isSharedPage = url.pathname.startsWith("/s/") || url.pathname.startsWith("/u/");
+  const isSharedPage =
+    url.pathname.startsWith("/s/") ||
+    url.pathname.startsWith("/u/") ||
+    url.pathname.startsWith("/profile/");
 
   if (
     isSharedPage ||

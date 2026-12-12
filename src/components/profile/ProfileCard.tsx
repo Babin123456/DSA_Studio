@@ -6,6 +6,7 @@ import {
   Share2,
   Star,
   ShieldCheck,
+  ChessKnight,
   Github,
   Download,
   Linkedin,
@@ -18,7 +19,7 @@ import { palettes, platforms, type Card } from "@/lib/studio-card";
 
 export function ShareCard({ slug }: { slug: string }) {
   const [message, setMessage] = useState("");
-  const url = new URL("/u/" + slug, window.location.origin).href;
+  const url = new URL("/profile/" + slug, window.location.origin).href;
   const encoded = encodeURIComponent(url);
   const title = "DSA Studio coding profile";
   const services = [
@@ -98,6 +99,14 @@ export function ShareCard({ slug }: { slug: string }) {
     </section>
   );
 }
+const compactNumber = new Intl.NumberFormat("en", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+function compact(value: number) {
+  return value >= 10000 ? compactNumber.format(value) : String(value);
+}
+
 export function ProfileCard({ card, date }: { card: Card; date?: string }) {
   const [back, flip] = useState(false);
   const face = useRef<HTMLElement>(null);
@@ -135,6 +144,8 @@ export function ProfileCard({ card, date }: { card: Card; date?: string }) {
   const { stats } = card;
   const percent = stats.total ? Math.min(100, (100 * stats.solved) / stats.total) : 0;
   const valid = card.links.filter((link) => link.handle);
+  const leet = valid.find((item) => item.site === "LeetCode");
+  const difficulty = leet?.difficulty;
   return (
     <div className="mx-auto w-full max-w-xl min-w-0 space-y-3">
       <div style={{ perspective: 1200 }}>
@@ -253,7 +264,7 @@ export function ProfileCard({ card, date }: { card: Card; date?: string }) {
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center gap-4 py-6">
+                  <div className="flex items-center gap-4 py-4">
                     {card.photo ? (
                       <img
                         className="size-16 shrink-0 rounded-full border-2 border-white/80 object-cover shadow-lg sm:size-20"
@@ -273,88 +284,90 @@ export function ProfileCard({ card, date }: { card: Card; date?: string }) {
                       <p className="mt-1 text-sm text-white/80">{card.tagline}</p>
                     </div>
                   </div>
-                  <div className="mb-5 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/15 bg-black/20">
-                    {valid.map(
-                      ({ site, handle, value, stars, followers, peak, badge, difficulty }) => (
-                        <div
-                          key={site}
-                          className="flex flex-wrap items-center gap-2 px-3 py-2.5 text-xs sm:px-4"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1 font-semibold">
-                              {site === "GitHub" && <Github size={14} />}
-                              {site}
-                            </div>
-                            <div className="truncate text-white/75">@{handle}</div>
-                            {site === "LeetCode" && badge && (
-                              <span
-                                className="mt-1 inline-flex items-center gap-1 rounded-full border border-current/20 bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold"
-                                style={{ color: accent }}
-                              >
-                                <ShieldCheck size={12} aria-hidden="true" />
-                                {badge}
-                              </span>
-                            )}
+                  <div
+                    role={valid.length ? "list" : undefined}
+                    aria-label={valid.length ? "Platform stats" : undefined}
+                    className="mb-4 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/15 bg-black/20"
+                  >
+                    {valid.map(({ site, handle, value, stars, followers, peak, badge }) => (
+                      <div
+                        key={site}
+                        role="listitem"
+                        className="grid h-12 grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-center px-2 text-[11px] leading-4 sm:px-4 sm:text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1 font-semibold">
+                            {site === "GitHub" && <Github size={13} />}
+                            {site}
                           </div>
-                          <span
-                            className="flex max-w-[56%] flex-wrap items-center justify-end gap-1 text-right font-medium tabular-nums"
+                          <div className="truncate text-white/75" title={"@" + handle}>
+                            @{handle}
+                          </div>
+                        </div>
+                        <div
+                          className="flex flex-col items-center justify-center text-[10px] font-semibold leading-3"
+                          style={{ color: accent }}
+                        >
+                          {site === "LeetCode" && badge && (
+                            <>
+                              <span className="mb-0.5 grid size-6 place-items-center rounded-full border border-current/30 bg-white/10">
+                                {badge === "Knight" ? (
+                                  <ChessKnight size={16} aria-hidden="true" />
+                                ) : (
+                                  <ShieldCheck size={16} aria-hidden="true" />
+                                )}
+                              </span>
+                              <span>{badge}</span>
+                            </>
+                          )}
+                          {site === "GitHub" && stars !== null && (
+                            <>
+                              <Star size={14} aria-label="stars" />
+                              <span className="mt-0.5 tabular-nums" title={String(stars)}>
+                                {compact(stars)}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
+                          <div
+                            className="min-w-0 text-right font-medium whitespace-nowrap tabular-nums"
                             style={{ color: accent }}
                           >
-                            {value !== null && value + " " + platforms[site][1]}
-                            {site === "GitHub" && stars !== null && (
-                              <>
-                                <Star size={13} aria-label="stars" />
-                                {stars}
-                              </>
+                            {value !== null && (
+                              <div>
+                                {compact(value)} {platforms[site][1]}
+                              </div>
                             )}
                             {followers !== undefined && (
-                              <span className="w-full text-[11px] text-white/80">
-                                {followers} followers
-                              </span>
+                              <div
+                                className="text-[10px] text-white/80 sm:text-[11px]"
+                                title={String(followers)}
+                              >
+                                {compact(followers)} followers
+                              </div>
                             )}
                             {peak !== undefined && (
-                              <span className="w-full text-[11px] text-white/80">
-                                {site === "LeetCode" ? "Peak rating" : "Peak"} {peak}
-                              </span>
+                              <div
+                                aria-label={"Peak rating " + peak}
+                                className="text-[10px] text-white/80 sm:text-[11px]"
+                              >
+                                Peak {peak}
+                              </div>
                             )}
-                          </span>
+                          </div>
                           <a
                             aria-label={"Open " + site + " profile for " + handle}
-                            className="relative z-20 -my-1 grid size-9 shrink-0 place-items-center rounded-full bg-white/5 transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
+                            className="relative z-20 grid size-7 shrink-0 place-items-center rounded-full bg-white/5 transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white sm:size-8"
                             target="_blank"
                             rel="noopener noreferrer"
                             href={platforms[site][0] + handle}
                           >
-                            <ArrowUpRight size={16} />
+                            <ArrowUpRight size={15} />
                           </a>
-                          {difficulty && (
-                            <div className="w-full space-y-1">
-                              <div
-                                aria-hidden="true"
-                                className="flex h-1.5 overflow-hidden rounded-full bg-white/10"
-                              >
-                                {[difficulty.easy, difficulty.medium, difficulty.hard].map(
-                                  (n, i) => (
-                                    <span
-                                      key={i}
-                                      style={{
-                                        width: (100 * n) / Math.max(1, value ?? 0) + "%",
-                                        background: ["#6ee7b7", "#fcd34d", "#fda4af"][i],
-                                      }}
-                                    />
-                                  ),
-                                )}
-                              </div>
-                              <div className="flex flex-wrap justify-between gap-1 text-[11px]">
-                                <span>Easy {difficulty.easy}</span>
-                                <span>Medium {difficulty.medium}</span>
-                                <span>Hard {difficulty.hard}</span>
-                              </div>
-                            </div>
-                          )}
                         </div>
-                      ),
-                    )}
+                      </div>
+                    ))}
                     {!valid.length && (
                       <p className="p-4 text-sm text-white/80">
                         Flip to see my DSA Studio progress.
@@ -388,6 +401,29 @@ export function ProfileCard({ card, date }: { card: Card; date?: string }) {
           {exporting ? "Saving..." : "Save PNG"}
         </Button>
       </div>
+      {difficulty && (
+        <details className="rounded-xl border bg-card px-3 py-2 text-xs">
+          <summary className="cursor-pointer font-medium">LeetCode difficulty breakdown</summary>
+          <div className="mt-3 w-full space-y-1">
+            <div aria-hidden="true" className="flex h-1.5 overflow-hidden rounded-full bg-muted">
+              {[difficulty.easy, difficulty.medium, difficulty.hard].map((n, i) => (
+                <span
+                  key={i}
+                  style={{
+                    width: (100 * n) / Math.max(1, leet.value ?? 0) + "%",
+                    background: ["#6ee7b7", "#fcd34d", "#fda4af"][i],
+                  }}
+                />
+              ))}
+            </div>
+            <div className="flex flex-wrap justify-between gap-1 text-[11px]">
+              <span>Easy {difficulty.easy}</span>
+              <span>Medium {difficulty.medium}</span>
+              <span>Hard {difficulty.hard}</span>
+            </div>
+          </div>
+        </details>
+      )}
       {error && (
         <p role="alert" className="text-sm">
           {error}

@@ -24,6 +24,7 @@ import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedSheetsRouteImport } from './routes/_authenticated.sheets'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated.workspace'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as ProfileSlugRouteImport } from './routes/profile.$slug'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as TopicsSlugRouteImport } from './routes/topics.$slug'
 import { Route as USlugRouteImport } from './routes/u.$slug'
@@ -104,6 +105,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileSlugRoute = ProfileSlugRouteImport.update({
+  id: '/profile/$slug',
+  path: '/profile/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const STokenRoute = STokenRouteImport.update({
   id: '/s/$token',
   path: '/s/$token',
@@ -145,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/sheets': typeof AuthenticatedSheetsRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/profile/$slug': typeof ProfileSlugRoute
   '/s/$token': typeof STokenRoute
   '/topics/$slug': typeof TopicsSlugRoute
   '/u/$slug': typeof USlugRoute
@@ -166,6 +173,7 @@ export interface FileRoutesByTo {
   '/sheets': typeof AuthenticatedSheetsRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/profile/$slug': typeof ProfileSlugRoute
   '/s/$token': typeof STokenRoute
   '/topics/$slug': typeof TopicsSlugRoute
   '/u/$slug': typeof USlugRoute
@@ -189,6 +197,7 @@ export interface FileRoutesById {
   '/_authenticated/sheets': typeof AuthenticatedSheetsRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/profile/$slug': typeof ProfileSlugRoute
   '/s/$token': typeof STokenRoute
   '/topics/$slug': typeof TopicsSlugRoute
   '/u/$slug': typeof USlugRoute
@@ -212,6 +221,7 @@ export interface FileRouteTypes {
     | '/sheets'
     | '/workspace'
     | '/auth/callback'
+    | '/profile/$slug'
     | '/s/$token'
     | '/topics/$slug'
     | '/u/$slug'
@@ -233,6 +243,7 @@ export interface FileRouteTypes {
     | '/sheets'
     | '/workspace'
     | '/auth/callback'
+    | '/profile/$slug'
     | '/s/$token'
     | '/topics/$slug'
     | '/u/$slug'
@@ -255,6 +266,7 @@ export interface FileRouteTypes {
     | '/_authenticated/sheets'
     | '/_authenticated/workspace'
     | '/auth/callback'
+    | '/profile/$slug'
     | '/s/$token'
     | '/topics/$slug'
     | '/u/$slug'
@@ -275,6 +287,7 @@ export interface RootRouteChildren {
   RevisionRoute: typeof RevisionRoute
   StudyRoute: typeof StudyRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  ProfileSlugRoute: typeof ProfileSlugRoute
   STokenRoute: typeof STokenRoute
   TopicsSlugRoute: typeof TopicsSlugRoute
   USlugRoute: typeof USlugRoute
@@ -389,6 +402,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile/$slug': {
+      id: '/profile/$slug'
+      path: '/profile/$slug'
+      fullPath: '/profile/$slug'
+      preLoaderRoute: typeof ProfileSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$token': {
       id: '/s/$token'
       path: '/s/$token'
@@ -456,6 +476,7 @@ const rootRouteChildren: RootRouteChildren = {
   RevisionRoute: RevisionRoute,
   StudyRoute: StudyRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  ProfileSlugRoute: ProfileSlugRoute,
   STokenRoute: STokenRoute,
   TopicsSlugRoute: TopicsSlugRoute,
   USlugRoute: USlugRoute,

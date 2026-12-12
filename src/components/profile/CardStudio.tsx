@@ -25,7 +25,12 @@ import {
 import { fetchCardStats } from "@/lib/studio-card.functions";
 import { ProfileCard, ShareCard } from "./ProfileCard";
 
-type Props = { owner: string; name: string; stats: Card["stats"] | null };
+type Props = {
+  onPublished?: (slug: string) => void;
+  owner: string;
+  name: string;
+  stats: Card["stats"] | null;
+};
 type Saved = { slug: string; published: boolean; snapshot: Card; saved_at: string };
 
 export function CardStudio(props: Props) {
@@ -74,7 +79,7 @@ export function CardStudio(props: Props) {
             <Link
               key={row.slug}
               className="rounded-full bg-primary-soft px-3 py-1 text-sm hover:underline [overflow-wrap:anywhere]"
-              to="/u/$slug"
+              to="/profile/$slug"
               params={{ slug: row.slug }}
             >
               {row.display_name}
@@ -118,7 +123,7 @@ async function avatar(file: File) {
   }
 }
 
-function Editor({ initial, name, stats, owner }: Props & { initial: Saved | null }) {
+function Editor({ initial, name, stats, owner, onPublished }: Props & { initial: Saved | null }) {
   const photoInput = useRef<HTMLInputElement>(null);
   const [photoError, setPhotoError] = useState("");
   const [saved, setSaved] = useState(initial);
@@ -203,6 +208,7 @@ function Editor({ initial, name, stats, owner }: Props & { initial: Saved | null
         .single();
       if (error) throw error;
       setSaved({ ...data, published, snapshot: check.data });
+      if (published) onPublished?.(data.slug);
       if (!withdraw) {
         set(check.data);
         edit(false);
@@ -255,7 +261,7 @@ function Editor({ initial, name, stats, owner }: Props & { initial: Saved | null
             <>
               <ShareCard slug={saved.slug} />
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <Link to="/u/$slug" params={{ slug: saved.slug }} className="underline">
+                <Link to="/profile/$slug" params={{ slug: saved.slug }} className="underline">
                   View published profile
                 </Link>
                 <Button
