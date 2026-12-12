@@ -1,11 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { UserPlus, UserCheck } from "lucide-react";
-import { z } from "zod";
 import { getCardPreview } from "@/lib/card-preview.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { cardSchema } from "@/lib/studio-card";
+import { cardSchema, isProfilePathSegment, profilePathFor } from "@/lib/studio-card";
 import { ProfileCard, ShareCard } from "@/components/profile/ProfileCard";
 import { Button } from "@/components/ui/button";
 
@@ -40,13 +39,15 @@ function PublicCard() {
     retry: false,
     gcTime: 0,
     queryFn: async () => {
-      if (!z.uuid().safeParse(slug).success) return null;
+      if (!isProfilePathSegment(slug)) return null;
       const { data, error } = await getSupabaseBrowserClient()
-        .rpc("read_studio_card", { card_id: slug })
+        .rpc("read_studio_card_by_identifier", { identifier: slug })
         .maybeSingle();
       if (error) throw error;
       if (!data) return null;
       const row = data as {
+        slug: string;
+        username: string | null;
         snapshot: unknown;
         saved_at: string;
         mine: boolean;
@@ -58,10 +59,12 @@ function PublicCard() {
   });
   const follow = useMutation({
     mutationFn: async (following: boolean) => {
+      const target = card.data?.slug;
+      if (!target) throw new Error("Profile is unavailable.");
       const rel = getSupabaseBrowserClient().from("studio_follows");
       const { error } = await (following
-        ? rel.delete().eq("target", slug)
-        : rel.insert({ target: slug }));
+        ? rel.delete().eq("target", target)
+        : rel.insert({ target }));
       if (error) throw error;
       await card.refetch();
     },
@@ -77,7 +80,8 @@ function PublicCard() {
       </div>
     );
   if (!card.data) return <p role="status">This profile is private or unavailable.</p>;
-  const { snapshot, mine, followers, following, saved_at } = card.data;
+  const { snapshot, mine, followers, following, saved_at, slug: cardId, username } = card.data;
+  const publicSlug = profilePathFor(username, cardId);
   return (
     <div className="mx-auto w-full max-w-xl space-y-5 py-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -136,7 +140,7 @@ function PublicCard() {
         )}
       </div>
       {follow.isError && <p role="alert">Could not change your follow. Try again.</p>}
-      <ShareCard slug={slug} />
+      <ShareCard slug={publicSlug} />
     </div>
   );
 }

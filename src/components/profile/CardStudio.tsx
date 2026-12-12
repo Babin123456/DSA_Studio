@@ -19,6 +19,7 @@ import {
   handleFor,
   names,
   palettes,
+  profilePathFor,
   type Card,
   type Platform,
 } from "@/lib/studio-card";
@@ -28,6 +29,7 @@ import { ProfileCard, ShareCard } from "./ProfileCard";
 type Props = {
   onPublished?: (slug: string) => void;
   owner: string;
+  username?: string | null;
   name: string;
   stats: Card["stats"] | null;
 };
@@ -55,7 +57,16 @@ export function CardStudio(props: Props) {
         saved: mine.data
           ? ({ ...mine.data, snapshot: cardSchema.parse(mine.data.snapshot) } as Saved)
           : null,
-        list: list.data as { slug: string; display_name: string }[],
+        list: (
+          (list.data ?? []) as {
+            slug: string;
+            username: string | null;
+            display_name: string;
+          }[]
+        ).map((row) => ({
+          slug: profilePathFor(row.username, row.slug),
+          display_name: row.display_name,
+        })),
       };
     },
   });
@@ -123,7 +134,14 @@ async function avatar(file: File) {
   }
 }
 
-function Editor({ initial, name, stats, owner, onPublished }: Props & { initial: Saved | null }) {
+function Editor({
+  initial,
+  name,
+  stats,
+  owner,
+  username,
+  onPublished,
+}: Props & { initial: Saved | null }) {
   const photoInput = useRef<HTMLInputElement>(null);
   const [photoError, setPhotoError] = useState("");
   const [saved, setSaved] = useState(initial);
@@ -208,7 +226,7 @@ function Editor({ initial, name, stats, owner, onPublished }: Props & { initial:
         .single();
       if (error) throw error;
       setSaved({ ...data, published, snapshot: check.data });
-      if (published) onPublished?.(data.slug);
+      if (published) onPublished?.(profilePathFor(username, data.slug));
       if (!withdraw) {
         set(check.data);
         edit(false);
@@ -235,6 +253,7 @@ function Editor({ initial, name, stats, owner, onPublished }: Props & { initial:
         </Button>
       </div>
     );
+  const publishedSlug = saved ? profilePathFor(username, saved.slug) : null;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -259,9 +278,13 @@ function Editor({ initial, name, stats, owner, onPublished }: Props & { initial:
           />
           {saved?.published && (
             <>
-              <ShareCard slug={saved.slug} />
+              <ShareCard slug={publishedSlug ?? saved.slug} />
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <Link to="/profile/$slug" params={{ slug: saved.slug }} className="underline">
+                <Link
+                  to="/profile/$slug"
+                  params={{ slug: publishedSlug ?? saved.slug }}
+                  className="underline"
+                >
                   View published profile
                 </Link>
                 <Button

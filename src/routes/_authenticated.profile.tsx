@@ -30,6 +30,7 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { DifficultyBadge } from "@/components/DifficultyBadge";
 import { ALL_PLACEMENTS, getProblem, TOPICS, UNIQUE_PROBLEM_IDS } from "@/data/problems";
 import { getActivityStats } from "@/lib/profile-stats";
+import { profilePathFor } from "@/lib/studio-card";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   validateSearch: (search): { edit?: boolean } => (search.edit === true ? { edit: true } : {}),
@@ -39,7 +40,7 @@ export const Route = createFileRoute("/_authenticated/profile")({
     if (profile?.publishedSlug && !deps.edit) {
       throw redirect({
         to: "/profile/$slug",
-        params: { slug: profile.publishedSlug },
+        params: { slug: profilePathFor(profile.username, profile.publishedSlug) },
         replace: true,
       });
     }
@@ -193,7 +194,13 @@ function ProfilePage() {
       <CardStudio
         key={user.id}
         owner={user.id}
-        onPublished={(slug) => void router.navigate({ to: "/profile/$slug", params: { slug } })}
+        username={profile?.username}
+        onPublished={(slug) =>
+          void router.navigate({
+            to: "/profile/$slug",
+            params: { slug: profilePathFor(profile?.username, slug) },
+          })
+        }
         name={name}
         stats={
           showProgress ? { ...stats, solved: solvedCount, total: UNIQUE_PROBLEM_IDS.length } : null

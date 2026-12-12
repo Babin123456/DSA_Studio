@@ -1,6 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
-import { cardSchema, handleFor, type Card } from "@/lib/studio-card";
+import {
+  cardSchema,
+  handleFor,
+  isProfilePathSegment,
+  profilePathFor,
+  type Card,
+} from "@/lib/studio-card";
 import { importStats } from "@/lib/studio-card.server";
 import { ActivityHeatmap } from "@/components/profile/ActivityHeatmap";
 import { ProfileCard, ShareCard } from "@/components/profile/ProfileCard";
@@ -27,6 +33,15 @@ it("limits published fields and destinations", () => {
   expect(
     cardSchema.safeParse({ ...card, links: [{ ...card.links[0], handle: "../private" }] }).success,
   ).toBe(false);
+});
+it("uses a safe provider username in profile URLs and falls back otherwise", () => {
+  const id = "36d0399d-36cc-4bcf-99d2-d847ddb119cb";
+  expect(profilePathFor("myuserid", id)).toBe("myuserid");
+  expect(profilePathFor("bad/name", id)).toBe(id);
+  expect(profilePathFor(id, "another-id")).toBe("another-id");
+  expect(profilePathFor(null, id)).toBe(id);
+  expect(isProfilePathSegment("myuserid")).toBe(true);
+  expect(isProfilePathSegment("bad/name")).toBe(false);
 });
 it("flips between platform links and a practice snapshot", () => {
   render(<ProfileCard card={card} />);
