@@ -112,7 +112,7 @@ it("maps public stats for the other five sites and renders difficulty totals", a
 
 it("links each sharing service to the published card only", () => {
   const slug = "dae9a0af-16d4-4c4b-a92c-3eebaf0610a4";
-  const url = new URL("/u/" + slug, window.location.origin).href;
+  const url = new URL("/profile/" + slug, window.location.origin).href;
   render(<ShareCard slug={slug} />);
   for (const [name, host] of [
     ["LinkedIn", "www.linkedin.com"],

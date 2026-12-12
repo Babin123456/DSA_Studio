@@ -6,6 +6,7 @@ export interface ProfileData {
   displayName: string | null;
   bio: string | null;
   createdAt: string;
+  publishedSlug: string | null;
 }
 
 const MAX_DISPLAY_NAME = 50;
@@ -16,11 +17,19 @@ export const getProfile = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<ProfileData | null> => {
     const { supabase } = context;
 
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("display_name, bio, created_at")
-      .eq("id", context.user.id)
-      .maybeSingle();
+    const [{ data, error }, published] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("display_name, bio, created_at")
+        .eq("id", context.user.id)
+        .maybeSingle(),
+      supabase
+        .from("studio_cards")
+        .select("slug")
+        .eq("owner_id", context.user.id)
+        .eq("published", true)
+        .maybeSingle(),
+    ]);
 
     if (error) {
       console.error("[Profile] Load failed", { code: error.code });
@@ -33,6 +42,7 @@ export const getProfile = createServerFn({ method: "GET" })
       displayName: data.display_name,
       bio: data.bio,
       createdAt: data.created_at,
+      publishedSlug: published.data?.slug ?? null,
     };
   });
 

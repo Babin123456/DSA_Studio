@@ -80,7 +80,7 @@ test("keeps the crawler and privacy policy on unavailable unlisted sheets", () =
 
 test("published card metadata cannot be cached after a profile is withdrawn", () => {
   const response = secureResponse(
-    new Request("https://studio.example/u/card"),
+    new Request("https://studio.example/profile/card"),
     new Response("profile"),
   );
   assert.equal(response.headers.get("Cache-Control"), "private, no-store");

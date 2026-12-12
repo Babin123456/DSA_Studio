@@ -33,7 +33,7 @@ function deriveRouteTitle(pathname: string): string {
   if (pathname === "/revision") return "Revision";
   if (pathname === "/bookmarks") return "Bookmarks";
   if (pathname === "/progress") return "Progress";
-  if (pathname === "/profile") return "Profile";
+  if (pathname === "/profile" || pathname.startsWith("/profile/")) return "Profile";
   if (pathname.startsWith("/topics/")) {
     const slug = pathname.slice("/topics/".length).replace(/\/$/, "");
     return getTopic(slug)?.name ?? "Topic";
