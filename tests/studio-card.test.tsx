@@ -48,6 +48,31 @@ it("flips from either face and keeps the platform shortcut independent", () => {
   fireEvent.click(screen.getByRole("button", { name: "Flip card to profiles" }));
   expect(front.hasAttribute("inert")).toBe(false);
 });
+it("keeps every platform row the same compact height with extra stats", () => {
+  const links: Card["links"] = [
+    { site: "GitHub", handle: "ada", stars: 42, value: 5, followers: 8 },
+    {
+      site: "LeetCode",
+      handle: "ada",
+      stars: null,
+      value: 20,
+      badge: "Knight",
+      peak: 1500,
+      difficulty: { easy: 4, medium: 10, hard: 6 },
+    },
+    { site: "Codeforces", handle: "ada", stars: null, value: 1200, peak: 1500 },
+  ];
+  render(<ProfileCard card={{ ...card, links }} />);
+
+  const rows = screen
+    .getByRole("list", { name: "Platform stats" })
+    .querySelectorAll('[role="listitem"]');
+  expect(rows).toHaveLength(3);
+  for (const row of rows) expect(row.classList.contains("h-12")).toBe(true);
+  const breakdown = screen.getByText("LeetCode difficulty breakdown").closest("details");
+  expect(breakdown).toBeTruthy();
+  expect(rows[1].querySelector("details")).toBeNull();
+});
 it("sums stars across repository pages and loads Codeforces rating", async () => {
   const fetch = vi.fn();
   for (const payload of [
@@ -150,7 +175,7 @@ it.each(["Knight", "Guardian", null])(
     const account = await importStats("LeetCode", "sample" + badge);
     const snapshot = cardSchema.parse({ ...card, links: [account] });
     render(<ProfileCard card={snapshot} />);
-    expect(screen.getByText("Peak rating 2151")).toBeTruthy();
+    expect(screen.getByLabelText("Peak rating 2151")).toBeTruthy();
     if (badge) expect(screen.getByText(badge)).toBeTruthy();
     else expect(screen.queryByText(/Knight|Guardian/)).toBeNull();
   },
