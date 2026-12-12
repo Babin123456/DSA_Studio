@@ -7,14 +7,19 @@ function dayKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-export function getActivityStats(progress: ProgressMap) {
-  const days = new Set<string>();
-
+export function getDailySolveCounts(progress: ProgressMap) {
+  const counts: Record<string, number> = {};
   for (const entry of Object.values(progress)) {
     if (entry.completed && entry.completedAt) {
-      days.add(dayKey(new Date(entry.completedAt)));
+      const key = dayKey(new Date(entry.completedAt));
+      counts[key] = (counts[key] ?? 0) + 1;
     }
   }
+  return counts;
+}
+
+export function getActivityStats(progress: ProgressMap) {
+  const days = new Set(Object.keys(getDailySolveCounts(progress)));
 
   // Current streak: consecutive days ending today (or yesterday, if nothing is solved today yet).
   let currentStreak = 0;

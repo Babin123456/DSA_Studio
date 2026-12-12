@@ -50,7 +50,7 @@ export function CardStudio(props: Props) {
           .select("snapshot,published,slug,saved_at")
           .eq("owner_id", props.owner)
           .maybeSingle(),
-        db.rpc("followed_studio_cards"),
+        db.rpc("followed_profiles"),
       ]);
       if (mine.error || list.error) throw Error("Unavailable");
       return {
@@ -59,13 +59,12 @@ export function CardStudio(props: Props) {
           : null,
         list: (
           (list.data ?? []) as {
-            slug: string;
-            owner_id: string;
+            profile_id: string;
             username: string | null;
             display_name: string;
           }[]
         ).map((row) => ({
-          slug: profilePathFor(row.username, row.owner_id),
+          slug: profilePathFor(row.username, row.profile_id),
           display_name: row.display_name,
         })),
       };

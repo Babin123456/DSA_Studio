@@ -1,17 +1,7 @@
 import { useRef, useState } from "react";
-import { Link, createFileRoute, redirect, useHydrated, useRouter } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  BookOpen,
-  CalendarDays,
-  CheckCircle2,
-  Flame,
-  Folders,
-  Pencil,
-  Trophy,
-} from "lucide-react";
+import { Link, createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { ArrowRight, BookOpen, Folders, Pencil } from "lucide-react";
 
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,28 +12,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CardStudio } from "@/components/profile/CardStudio";
-import { ActivityHeatmap } from "@/components/profile/ActivityHeatmap";
+import { ProfileHeading, ProfileLearning } from "@/components/profile/ProfileOverview";
 import { getPrivateUser } from "@/lib/auth/auth.functions";
 import { getProfile, updateProfile } from "@/lib/auth/profile.functions";
 import { useProgress, useProgressAccess } from "@/lib/progress-store";
 import { ProgressBar } from "@/components/ProgressBar";
 import { DifficultyBadge } from "@/components/DifficultyBadge";
 import { ALL_PLACEMENTS, getProblem, TOPICS, UNIQUE_PROBLEM_IDS } from "@/data/problems";
-import { getActivityStats } from "@/lib/profile-stats";
+import { getActivityStats, getDailySolveCounts } from "@/lib/profile-stats";
 import { profilePathFor } from "@/lib/studio-card";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   validateSearch: (search): { edit?: boolean } => (search.edit === true ? { edit: true } : {}),
-  loaderDeps: ({ search }) => ({ edit: search.edit }),
-  loader: async ({ deps }) => {
+  loader: async () => {
     const [user, profile] = await Promise.all([getPrivateUser(), getProfile()]);
-    if (!deps.edit) {
-      throw redirect({
-        to: "/profile/$slug",
-        params: { slug: profilePathFor(profile?.username, user.id) },
-        replace: true,
-      });
-    }
     return { user, profile };
   },
 
@@ -85,20 +67,11 @@ function ProfilePage() {
     .slice(0, 5);
 
   const stats = getActivityStats(progress);
-  const statCards = [
-    { label: "Solved", value: solvedCount, icon: CheckCircle2 },
-    {
-      label: "Current streak",
-      value: `${stats.currentStreak} ${stats.currentStreak === 1 ? "day" : "days"}`,
-      icon: Flame,
-    },
-    {
-      label: "Longest streak",
-      value: `${stats.longestStreak} ${stats.longestStreak === 1 ? "day" : "days"}`,
-      icon: Trophy,
-    },
-    { label: "Active days", value: stats.activeDays, icon: CalendarDays },
-  ];
+  const learningStats = {
+    ...getActivityStats(progress),
+    solved: solvedCount,
+    total: UNIQUE_PROBLEM_IDS.length,
+  };
 
   const name = profile?.displayName ?? user.name ?? user.username ?? "DSA Learner";
 
@@ -108,15 +81,6 @@ function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const editSessionRef = useRef(0);
-
-  const joinDate = profile?.createdAt
-    ? new Date(profile.createdAt).toLocaleDateString("en", {
-        timeZone: "UTC",
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
-    : null;
 
   function handleOpenChange(next: boolean) {
     if (next) {
@@ -151,32 +115,19 @@ function ProfilePage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 pb-8">
-      <section className="rounded-2xl border border-primary/20 bg-linear-to-br from-primary/10 via-card to-card p-5 sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Avatar className="size-16 ring-2 ring-primary/25 sm:size-20">
-              <AvatarImage src={user.avatarUrl ?? undefined} alt={name} />
-              <AvatarFallback>{name.charAt(0).toUpperCase()}</AvatarFallback>
-            </Avatar>
-
-            <div className="min-w-0">
-              <h1 className="truncate text-2xl font-bold">{name}</h1>
-              <p className="text-sm text-muted-foreground">@{user.username ?? "user"}</p>
-              {joinDate && <p className="text-xs text-muted-foreground">Joined {joinDate}</p>}
-            </div>
-          </div>
-
+      <ProfileHeading
+        name={name}
+        username={profile?.username ?? user.username}
+        avatarUrl={user.avatarUrl}
+        createdAt={profile?.createdAt}
+        bio={profile?.bio}
+        action={
           <Button variant="outline" size="sm" onClick={() => handleOpenChange(true)}>
             <Pencil className="mr-2 size-4" />
             Edit profile
           </Button>
-        </div>
-
-        {profile?.bio && (
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-            {profile.bio}
-          </p>
-        )}
+        }
+      >
         <div className="mt-5 flex flex-wrap gap-2">
           <Button asChild size="sm">
             <Link to="/study">
@@ -188,8 +139,13 @@ function ProfilePage() {
               <Folders /> My sheets
             </Link>
           </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/profile/$slug" params={{ slug: profilePathFor(profile?.username, user.id) }}>
+              View public profile
+            </Link>
+          </Button>
         </div>
-      </section>
+      </ProfileHeading>
 
       <CardStudio
         key={user.id}
@@ -198,30 +154,15 @@ function ProfilePage() {
         onPublished={(slug) =>
           void router.navigate({
             to: "/profile/$slug",
-            params: { slug: profilePathFor(profile?.username, slug) },
+            params: { slug },
           })
         }
         name={name}
-        stats={
-          showProgress ? { ...stats, solved: solvedCount, total: UNIQUE_PROBLEM_IDS.length } : null
-        }
+        stats={showProgress ? learningStats : null}
       />
       {showProgress ? (
         <>
-          <section aria-label="Learning stats" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {statCards.map(({ label, value, icon: Icon }) => (
-              <div key={label} className="rounded-2xl border border-border bg-card p-5">
-                <Icon className="mb-3 size-5 text-primary" />
-                <p className="text-2xl font-bold">{value}</p>
-                <p className="text-xs text-muted-foreground">{label}</p>
-              </div>
-            ))}
-          </section>
-
-          <section className="rounded-2xl border border-border bg-card p-6">
-            <h2 className="mb-4 font-semibold">Activity</h2>
-            <ActivityHeatmap progress={progress} />
-          </section>
+          <ProfileLearning stats={learningStats} activity={getDailySolveCounts(progress)} />
 
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="rounded-xl border border-border bg-card p-5">

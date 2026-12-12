@@ -144,8 +144,6 @@ export function ProfileCard({ card, date }: { card: Card; date?: string }) {
   const { stats } = card;
   const percent = stats.total ? Math.min(100, (100 * stats.solved) / stats.total) : 0;
   const valid = card.links.filter((link) => link.handle);
-  const leet = valid.find((item) => item.site === "LeetCode");
-  const difficulty = leet?.difficulty;
   return (
     <div className="mx-auto w-full max-w-xl min-w-0 space-y-3">
       <div style={{ perspective: 1200 }}>
@@ -401,29 +399,6 @@ export function ProfileCard({ card, date }: { card: Card; date?: string }) {
           {exporting ? "Saving..." : "Save PNG"}
         </Button>
       </div>
-      {difficulty && (
-        <details className="rounded-xl border bg-card px-3 py-2 text-xs">
-          <summary className="cursor-pointer font-medium">LeetCode difficulty breakdown</summary>
-          <div className="mt-3 w-full space-y-1">
-            <div aria-hidden="true" className="flex h-1.5 overflow-hidden rounded-full bg-muted">
-              {[difficulty.easy, difficulty.medium, difficulty.hard].map((n, i) => (
-                <span
-                  key={i}
-                  style={{
-                    width: (100 * n) / Math.max(1, leet.value ?? 0) + "%",
-                    background: ["#6ee7b7", "#fcd34d", "#fda4af"][i],
-                  }}
-                />
-              ))}
-            </div>
-            <div className="flex flex-wrap justify-between gap-1 text-[11px]">
-              <span>Easy {difficulty.easy}</span>
-              <span>Medium {difficulty.medium}</span>
-              <span>Hard {difficulty.hard}</span>
-            </div>
-          </div>
-        </details>
-      )}
       {error && (
         <p role="alert" className="text-sm">
           {error}

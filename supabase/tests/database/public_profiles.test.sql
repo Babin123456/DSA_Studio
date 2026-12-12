@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(11);
+select plan(18);
 
 insert into auth.users (id, email) values
     ('00000000-0000-4000-8000-000000000131', 'public-profile-a@example.test'),
@@ -105,6 +105,46 @@ select is(
      where slug='10000000-0000-4000-8000-000000000132'),
     '00000000-0000-4000-8000-000000000132',
     'Followed cards return the owner ID for canonical profile links'
+);
+
+select is(
+    (select activity ->> (now() at time zone 'UTC')::date::text
+     from public.read_profile_page('myuserid')),
+    '1',
+    'The activity calendar exposes a daily total'
+);
+select is(
+    (select to_jsonb(p)->>'problem_id' from public.read_profile_page('myuserid') p),
+    null::text,
+    'The activity calendar does not expose individual problem IDs'
+);
+
+set local "request.jwt.claim.sub" = '00000000-0000-4000-8000-000000000132';
+insert into public.profile_follows (target) values ('00000000-0000-4000-8000-000000000131');
+select is(
+    (select username from public.followed_profiles()),
+    'myuserid',
+    'Profiles without a published card appear in the following list'
+);
+select ok(
+    (select following from public.read_profile_page('myuserid')),
+    'The signed-in visitor sees their follow state'
+);
+select is(
+    (select followers from public.read_profile_page('myuserid')),
+    1::bigint,
+    'The public follower count includes follows of profiles without cards'
+);
+select throws_ok(
+    $$insert into public.profile_follows (target) values ('00000000-0000-4000-8000-000000000132')$$,
+    '23514', null,
+    'Users cannot follow themselves'
+);
+delete from public.profile_follows where target = '00000000-0000-4000-8000-000000000131';
+select is(
+    (select followers from public.read_profile_page('myuserid')),
+    0::bigint,
+    'Unfollowing removes the relationship and updates the public count'
 );
 
 reset role;

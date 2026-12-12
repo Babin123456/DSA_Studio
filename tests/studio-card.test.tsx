@@ -84,9 +84,7 @@ it("keeps every platform row the same compact height with extra stats", () => {
     .querySelectorAll('[role="listitem"]');
   expect(rows).toHaveLength(3);
   for (const row of rows) expect(row.classList.contains("h-12")).toBe(true);
-  const breakdown = screen.getByText("LeetCode difficulty breakdown").closest("details");
-  expect(breakdown).toBeTruthy();
-  expect(rows[1].querySelector("details")).toBeNull();
+  expect(screen.queryByText("LeetCode difficulty breakdown")).toBeNull();
 });
 it("sums stars across repository pages and loads Codeforces rating", async () => {
   const fetch = vi.fn();
@@ -112,7 +110,7 @@ it("sums stars across repository pages and loads Codeforces rating", async () =>
   expect(fetch).toHaveBeenCalledTimes(4);
 });
 
-it("maps public stats for the other five sites and renders difficulty totals", async () => {
+it("maps public stats for the other five sites and keeps the LeetCode solved total", async () => {
   const fetch = vi.fn();
   for (const payload of [
     {
@@ -143,7 +141,8 @@ it("maps public stats for the other five sites and renders difficulty totals", a
   expect(leet.peak).toBeUndefined();
   expect(leet.badge).toBeUndefined();
   render(<ProfileCard card={{ ...card, links: [leet] }} />);
-  expect(screen.getByText("Medium 10")).toBeTruthy();
+  expect(leet.difficulty).toEqual({ easy: 4, medium: 10, hard: 6 });
+  expect(screen.getByText("20 solved")).toBeTruthy();
   expect(await importStats("CodeChef", "ada")).toMatchObject({ value: 1200, peak: 1500 });
   expect(await importStats("AtCoder", "ada")).toMatchObject({ value: 1100, peak: 1250 });
   expect((await importStats("HackerRank", "ada")).value).toBe(2);
@@ -199,21 +198,7 @@ it.each(["Knight", "Guardian", null])(
 it("separates months midweek and keeps each date on its weekday", () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 0, 3, 12));
-  const solved = {
-    completed: true,
-    needsRevision: false,
-    bookmarked: false,
-    notes: "",
-    lastRevisedAt: null,
-  };
-  const { container } = render(
-    <ActivityHeatmap
-      progress={{
-        a: { ...solved, completedAt: "2025-12-31T12:00:00" },
-        b: { ...solved, completedAt: "2026-01-01T12:00:00" },
-      }}
-    />,
-  );
+  const { container } = render(<ActivityHeatmap activity={{ "2025-12-31": 1, "2026-01-01": 1 }} />);
   const dec = screen.getByRole("group", { name: "Dec 2025" });
   const jan = screen.getByRole("group", { name: "Jan 2026" });
   expect(dec.nextElementSibling).toBe(jan);
