@@ -60,11 +60,12 @@ export function CardStudio(props: Props) {
         list: (
           (list.data ?? []) as {
             slug: string;
+            owner_id: string;
             username: string | null;
             display_name: string;
           }[]
         ).map((row) => ({
-          slug: profilePathFor(row.username, row.slug),
+          slug: profilePathFor(row.username, row.owner_id),
           display_name: row.display_name,
         })),
       };
@@ -226,7 +227,7 @@ function Editor({
         .single();
       if (error) throw error;
       setSaved({ ...data, published, snapshot: check.data });
-      if (published) onPublished?.(profilePathFor(username, data.slug));
+      if (published) onPublished?.(profilePathFor(username, owner));
       if (!withdraw) {
         set(check.data);
         edit(false);
@@ -253,7 +254,7 @@ function Editor({
         </Button>
       </div>
     );
-  const publishedSlug = saved ? profilePathFor(username, saved.slug) : null;
+  const publishedSlug = saved ? profilePathFor(username, owner) : null;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">

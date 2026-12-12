@@ -11,18 +11,20 @@ export const getCardPreview = createServerFn({ method: "GET" })
       const { getRequestUrl, setResponseHeader } = await import("@tanstack/react-start/server");
       setResponseHeader("Cache-Control", "private, no-store");
       const { getSupabaseServerClient } = await import("./supabase/server");
-      const { data: row } = await getSupabaseServerClient()
-        .rpc("read_studio_card_by_identifier", { identifier: data })
-        .select("snapshot")
+      const { data: row, error } = await getSupabaseServerClient()
+        .rpc("read_public_profile_by_identifier", { identifier: data })
+        .select("username,display_name,solved,snapshot")
         .maybeSingle();
-      const parsed = cardSchema.safeParse((row as { snapshot?: unknown } | null)?.snapshot);
-      if (!parsed.success) return null;
-      const { name, stats, links } = parsed.data;
-      const sites = links.map((link) => link.site).join(", ");
+      if (error) throw error;
+      if (!row) return null;
+      const card = row.snapshot ? cardSchema.safeParse(row.snapshot) : null;
+      if (card && !card.success) return null;
+      const name = row.display_name || row.username || "DSA Learner";
+      const sites = card?.success ? card.data.links.map((link) => link.site).join(", ") : "";
       return {
         title: name + " | DSA Studio",
         description:
-          stats.solved +
+          row.solved +
           " problems solved on DSA Studio. " +
           (sites ? "Coding profiles on " + sites + "." : ""),
         image: new URL("/favicon.png", getRequestUrl()).href,

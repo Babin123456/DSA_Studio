@@ -29,7 +29,7 @@ const errorMessages: Record<string, string> = {
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch => ({
-    next: getSafeRedirect(typeof search.next === "string" ? search.next : "/"),
+    next: getSafeRedirect(typeof search.next === "string" ? search.next : "/profile"),
 
     error: typeof search.error === "string" ? search.error : undefined,
   }),
@@ -64,7 +64,9 @@ function LoginPage() {
           <h1 className="text-2xl font-bold tracking-tight">Welcome to DSA Studio</h1>
 
           <p className="text-sm text-muted-foreground">
-            Sign up or sign in to sync your progress and create your profile card.
+            Sign up or sign in to get a public profile URL. Your aggregate progress will be visible
+            to anyone with the link; individual problems, notes, and bookmarks stay private. Add a
+            coding profile card whenever you like.
           </p>
         </div>
 

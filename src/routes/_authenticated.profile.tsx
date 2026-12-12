@@ -37,10 +37,10 @@ export const Route = createFileRoute("/_authenticated/profile")({
   loaderDeps: ({ search }) => ({ edit: search.edit }),
   loader: async ({ deps }) => {
     const [user, profile] = await Promise.all([getPrivateUser(), getProfile()]);
-    if (profile?.publishedSlug && !deps.edit) {
+    if (!deps.edit) {
       throw redirect({
         to: "/profile/$slug",
-        params: { slug: profilePathFor(profile.username, profile.publishedSlug) },
+        params: { slug: profilePathFor(profile?.username, user.id) },
         replace: true,
       });
     }
