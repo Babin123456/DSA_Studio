@@ -256,8 +256,8 @@ npx supabase@3.5.0 test db
 | Share-link RLS         |         14 |
 | Sheet publication      |         10 |
 | Studio cards           |          5 |
-| Public profiles        |         11 |
-| Total                  |        142 |
+| Public profiles        |         18 |
+| Total                  |        149 |
 
 The tests cover foreign keys, unique constraints, ownership restrictions, unauthorized writes, anonymous access, token hash validation, profile initialization compatibility, aggregate-only public progress, and cascading deletion.
 
@@ -295,7 +295,7 @@ Publishing replaces the previous link and copies the saved title, description, a
 
 ### Public profiles, profile cards and Google sign-up
 
-Apply the migrations in order, including `supabase/migrations/20261212171500_public_profiles_on_login.sql`, before deploying public profiles. The app uses the existing Supabase publishable key. The card and follow tables require row-level security.
+Apply the migrations in order, including `supabase/migrations/20261212180000_profile_page_and_follows.sql`, before deploying public profiles. The app uses the existing Supabase publishable key. The card and follow tables require row-level security.
 
 Configure [Google in Supabase Auth](https://supabase.com/docs/guides/auth/social-login/auth-google) with the OAuth client ID and secret. Register the Supabase provider callback in Google and allow the app's `/auth/callback` URL in Supabase. Keep the provider secret in Supabase. The default login screen offers Google and GitHub. Set `VITE_GOOGLE_AUTH_ENABLED=false` at build time for installations without Google.
 
@@ -305,4 +305,4 @@ Only aggregate progress is exposed by the public-profile RPC. Individual problem
 
 The owner chooses which handles, photo and stats to include on the optional card. Fetch stats sends the selected public IDs to the server. CodeChef uses the third-party codechef-api.vercel.app endpoint. Other platforms use their own public endpoints. Results are cached for five minutes. Rate limits and unrated accounts can leave a link without stats. GitHub star totals are omitted above 1,000 public repositories. Linked handles are not proof of account ownership.
 
-For a smoke check, sign in without creating a card and open the canonical profile URL in a signed-out browser. Confirm that identity and aggregate progress appear but individual progress records do not. Then publish a card and verify it appears at the same URL. A second account should be able to follow and unfollow the published card. Making the card private should hide only the card and following controls; the basic profile and aggregate progress remain visible.
+For a smoke check, sign in without creating a card and open the canonical profile URL in a signed-out browser. Confirm that identity and aggregate progress appear but individual progress records do not. Then publish a card and verify it appears at the same URL. A second account should be able to follow and unfollow the profile before or after its owner publishes a card. Making the card private hides the card and keeps the public profile, aggregate progress and followers visible.
