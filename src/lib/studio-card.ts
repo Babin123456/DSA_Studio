@@ -12,11 +12,6 @@ export const platforms = {
 export type Platform = keyof typeof platforms;
 export const names = Object.keys(platforms) as Platform[];
 const profilePathUsername = /^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/;
-export function profilePathFor(username: string | null | undefined, id: string) {
-  return username && profilePathUsername.test(username) && !z.uuid().safeParse(username).success
-    ? username
-    : id;
-}
 export function isProfilePathSegment(value: string) {
   return profilePathUsername.test(value);
 }

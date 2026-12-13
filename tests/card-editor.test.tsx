@@ -10,11 +10,11 @@ vi.mock("@/lib/supabase/client", () => ({
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
     }),
-    rpc: async () => ({ data: [], error: null }),
+    rpc: async () => ({ data: null, error: { code: "PGRST202" } }),
   }),
 }));
 
-it("starts collapsed, fetches by ID, and isolates failed or edited accounts", async () => {
+it("can edit a card when followed profiles fail to load", async () => {
   vi.mocked(fetchCardStats).mockResolvedValueOnce([
     { site: "GitHub", handle: "ada", value: 7, stars: 22 },
     null,
@@ -29,6 +29,7 @@ it("starts collapsed, fetches by ID, and isolates failed or edited accounts", as
     </QueryClientProvider>,
   );
   const open = await screen.findByRole("button", { name: "Create profile card" });
+  await screen.findByText("Followed profiles are unavailable.");
   expect(screen.queryByRole("textbox")).toBeNull();
   fireEvent.click(open);
   expect(screen.getByRole("button", { name: "Studio" }).getAttribute("aria-pressed")).toBe("true");

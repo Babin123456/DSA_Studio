@@ -19,7 +19,6 @@ import {
   handleFor,
   names,
   palettes,
-  profilePathFor,
   type Card,
   type Platform,
 } from "@/lib/studio-card";
@@ -29,7 +28,6 @@ import { ProfileCard, ShareCard } from "./ProfileCard";
 type Props = {
   onPublished?: (slug: string) => void;
   owner: string;
-  username?: string | null;
   name: string;
   stats: Card["stats"] | null;
 };
@@ -43,31 +41,13 @@ export function CardStudio(props: Props) {
     refetchOnWindowFocus: false,
     gcTime: 0,
     queryFn: async () => {
-      const db = getSupabaseBrowserClient();
-      const [mine, list] = await Promise.all([
-        db
-          .from("studio_cards")
-          .select("snapshot,published,slug,saved_at")
-          .eq("owner_id", props.owner)
-          .maybeSingle(),
-        db.rpc("followed_profiles"),
-      ]);
-      if (mine.error || list.error) throw Error("Unavailable");
-      return {
-        saved: mine.data
-          ? ({ ...mine.data, snapshot: cardSchema.parse(mine.data.snapshot) } as Saved)
-          : null,
-        list: (
-          (list.data ?? []) as {
-            profile_id: string;
-            username: string | null;
-            display_name: string;
-          }[]
-        ).map((row) => ({
-          slug: profilePathFor(row.username, row.profile_id),
-          display_name: row.display_name,
-        })),
-      };
+      const { data, error } = await getSupabaseBrowserClient()
+        .from("studio_cards")
+        .select("snapshot,published,slug,saved_at")
+        .eq("owner_id", props.owner)
+        .maybeSingle();
+      if (error) throw error;
+      return data ? ({ ...data, snapshot: cardSchema.parse(data.snapshot) } as Saved) : null;
     },
   });
   if (query.isError)
@@ -79,29 +59,69 @@ export function CardStudio(props: Props) {
         </Button>
       </div>
     );
-  if (!query.data) return <p role="status">Loading profile card…</p>;
+  if (query.isPending) return <p role="status">Loading profile card…</p>;
   return (
     <section className="space-y-5 rounded-2xl border bg-card p-4 sm:p-6">
-      <Editor {...props} initial={query.data.saved} />
-      <div className="border-t pt-4">
-        <h2 className="mb-2 font-semibold">Following · {query.data.list.length}</h2>
+      <Editor {...props} initial={query.data ?? null} />
+      <FollowingProfiles owner={props.owner} />
+    </section>
+  );
+}
+
+function FollowingProfiles({ owner }: { owner: string }) {
+  const query = useQuery({
+    queryKey: ["followed-profiles", owner],
+    retry: false,
+    refetchOnWindowFocus: false,
+    gcTime: 0,
+    queryFn: async () => {
+      const db = getSupabaseBrowserClient();
+      const result = await db.rpc("followed_profiles");
+      if (result.error?.code === "PGRST202") {
+        const legacy = await db.rpc("followed_studio_cards");
+        if (legacy.error) throw legacy.error;
+        return (legacy.data as { owner_id: string; display_name: string }[]).map((row) => ({
+          profileId: row.owner_id,
+          name: row.display_name,
+        }));
+      }
+      if (result.error) throw result.error;
+      return (result.data as { profile_id: string; display_name: string }[]).map((row) => ({
+        profileId: row.profile_id,
+        name: row.display_name,
+      }));
+    },
+  });
+  return (
+    <div className="border-t pt-4">
+      <h2 className="mb-2 font-semibold">Following{query.data && ` · ${query.data.length}`}</h2>
+      {query.isPending && <p role="status">Loading followed profiles…</p>}
+      {query.isError && (
+        <p role="status">
+          Followed profiles are unavailable.{" "}
+          <Button variant="outline" onClick={() => void query.refetch()}>
+            Retry
+          </Button>
+        </p>
+      )}
+      {query.data && (
         <div className="flex flex-wrap gap-2">
-          {query.data.list.map((row) => (
+          {query.data.map((row) => (
             <Link
-              key={row.slug}
+              key={row.profileId}
               className="rounded-full bg-primary-soft px-3 py-1 text-sm hover:underline [overflow-wrap:anywhere]"
               to="/profile/$slug"
-              params={{ slug: row.slug }}
+              params={{ slug: row.profileId }}
             >
-              {row.display_name}
+              {row.name}
             </Link>
           ))}
-          {!query.data.list.length && (
+          {!query.data.length && (
             <p className="text-sm text-muted-foreground">Profiles you follow will appear here.</p>
           )}
         </div>
-      </div>
-    </section>
+      )}
+    </div>
   );
 }
 
@@ -134,14 +154,7 @@ async function avatar(file: File) {
   }
 }
 
-function Editor({
-  initial,
-  name,
-  stats,
-  owner,
-  username,
-  onPublished,
-}: Props & { initial: Saved | null }) {
+function Editor({ initial, name, stats, owner, onPublished }: Props & { initial: Saved | null }) {
   const photoInput = useRef<HTMLInputElement>(null);
   const [photoError, setPhotoError] = useState("");
   const [saved, setSaved] = useState(initial);
@@ -226,7 +239,7 @@ function Editor({
         .single();
       if (error) throw error;
       setSaved({ ...data, published, snapshot: check.data });
-      if (published) onPublished?.(profilePathFor(username, owner));
+      if (published) onPublished?.(owner);
       if (!withdraw) {
         set(check.data);
         edit(false);
@@ -253,7 +266,6 @@ function Editor({
         </Button>
       </div>
     );
-  const publishedSlug = saved ? profilePathFor(username, owner) : null;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -278,13 +290,9 @@ function Editor({
           />
           {saved?.published && (
             <>
-              <ShareCard slug={publishedSlug ?? saved.slug} />
+              <ShareCard slug={owner} />
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <Link
-                  to="/profile/$slug"
-                  params={{ slug: publishedSlug ?? saved.slug }}
-                  className="underline"
-                >
+                <Link to="/profile/$slug" params={{ slug: owner }} className="underline">
                   View published profile
                 </Link>
                 <Button

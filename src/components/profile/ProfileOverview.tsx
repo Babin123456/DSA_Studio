@@ -63,7 +63,7 @@ export function ProfileLearning({
   activity,
 }: {
   stats: Card["stats"];
-  activity: Record<string, number>;
+  activity?: Record<string, number>;
 }) {
   const statCards = [
     {
@@ -101,10 +101,12 @@ export function ProfileLearning({
         ))}
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
-        <h2 className="mb-4 font-semibold">Activity</h2>
-        <ActivityHeatmap activity={activity} />
-      </section>
+      {activity && (
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+          <h2 className="mb-4 font-semibold">Activity</h2>
+          <ActivityHeatmap activity={activity} />
+        </section>
+      )}
     </>
   );
 }
