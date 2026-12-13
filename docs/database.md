@@ -256,9 +256,9 @@ npx supabase@3.5.0 test db
 | Share-link RLS         |         14 |
 | Sheet publication      |         10 |
 | Studio cards           |          5 |
-| Public profiles        |         24 |
+| Public profiles        |         25 |
 | Public profile handles |         12 |
-| Total                  |        167 |
+| Total                  |        168 |
 
 The tests cover foreign keys, unique constraints, ownership restrictions, unauthorized writes, anonymous access, token hash validation, profile initialization compatibility, aggregate-only public progress, and cascading deletion.
 
@@ -301,6 +301,8 @@ Apply the migrations in order, including `supabase/migrations/20261212180000_pro
 Configure [Google in Supabase Auth](https://supabase.com/docs/guides/auth/social-login/auth-google) with the OAuth client ID and secret. Register the Supabase provider callback in Google and allow the app's `/auth/callback` URL in Supabase. Keep the provider secret in Supabase. The default login screen offers Google and GitHub. Set `VITE_GOOGLE_AUTH_ENABLED=false` at build time for installations without Google.
 
 The public URL uses `/profile/<handle>` when a handle is available and the profile UUID otherwise. The `20261213113000_public_profile_handles.sql` migration starts with available provider usernames. Owners can choose a handle in Edit profile. Previous handles, profile UUIDs and published card links redirect to the current URL. The page shows identity, aggregate practice stats and any published card. The activity heatmap and following profiles without a published card require the profile-page migration. The `20261213120000_public_profile_follow_lists.sql` migration adds public follower and following counts and lists containing profile IDs, usernames and display names.
+
+Owners edit profile details and cards from the public page. Visitors see the same practice totals, UTC activity heatmap and published card. The profile refreshes Studio totals while open. Published card stats from linked platforms refresh automatically with a five-minute provider cache. The card keeps the last available values when a provider is temporarily unavailable.
 
 Only aggregate progress is exposed by the public-profile RPC. Individual problem rows, notes and bookmarks remain private; the RPC does not return them. A private card save stores a separate snapshot. Publishing exposes that snapshot to anyone with the profile link, and making the card private hides it while preserving the basic profile and aggregate progress.
 

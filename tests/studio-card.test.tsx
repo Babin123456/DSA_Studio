@@ -1,9 +1,32 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { cardSchema, handleFor, isProfilePathSegment, type Card } from "@/lib/studio-card";
-import { importStats } from "@/lib/studio-card.server";
+import { importStats, readCardStats } from "@/lib/studio-card.server";
 import { ActivityHeatmap } from "@/components/profile/ActivityHeatmap";
 import { ProfileCard, ShareCard } from "@/components/profile/ProfileCard";
+
+it("refreshes provider metrics, shares concurrent lookups, and retains the latest successful values", async () => {
+  vi.useFakeTimers();
+  const account = (rating: number) =>
+    Response.json({ result: [{ rating, maxRating: rating + 50 }] });
+  const fetchStats = vi
+    .fn()
+    .mockResolvedValueOnce(account(1200))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(account(1300));
+  vi.stubGlobal("fetch", fetchStats);
+  const read = () => readCardStats("Codeforces", "live-profile-test");
+  const initial = await Promise.all([read(), read()]);
+  expect(initial).toEqual([
+    expect.objectContaining({ stats: expect.objectContaining({ value: 1200 }), stale: false }),
+    expect.objectContaining({ stats: expect.objectContaining({ value: 1200 }), stale: false }),
+  ]);
+  expect(fetchStats).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(300_001);
+  expect(await read()).toMatchObject({ stats: { value: 1200 }, stale: true });
+  vi.advanceTimersByTime(60_001);
+  expect(await read()).toMatchObject({ stats: { value: 1300 }, stale: false });
+});
 
 const card: Card = {
   name: "Ada",

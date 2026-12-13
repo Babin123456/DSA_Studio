@@ -377,11 +377,12 @@ export function ProfileCard({ card, date }: { card: Card; date?: string }) {
               <footer className="mt-auto flex flex-wrap justify-between gap-1 text-[11px] text-white/75">
                 <span className="flex items-center gap-1">
                   <Rotate3D size={14} />
-                  {reverse ? "Practice snapshot" : "Coding profiles"}
+                  {reverse ? "Practice progress" : "Coding profiles"}
                 </span>
                 <span>
                   {date
-                    ? new Date(date).toLocaleDateString("en", { dateStyle: "medium" })
+                    ? "Published " +
+                      new Date(date).toLocaleDateString("en", { dateStyle: "medium" })
                     : "Preview"}
                 </span>
               </footer>

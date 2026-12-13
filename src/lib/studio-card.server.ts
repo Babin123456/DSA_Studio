@@ -1,20 +1,44 @@
 import { z } from "zod";
-import { handleFor, type Account, type Platform } from "./studio-card";
+import { CARD_STATS_REFRESH_MS, handleFor, type Account, type Platform } from "./studio-card";
 
 const count = z.coerce.number().int().min(0).max(999999999);
 const metric = (v: unknown) =>
   count.parse(typeof v === "number" || (typeof v === "string" && /^\d+$/.test(v)) ? v : undefined);
-const cache = new Map<string, { time: number; stats: Account }>();
+type StatsResult = { stats: Account | null; stale: boolean };
+const cache = new Map<string, StatsResult & { expiresAt: number }>();
+const pending = new Map<string, Promise<StatsResult>>();
 
 export async function importStats(site: Platform, handle: string): Promise<Account> {
+  const result = await readCardStats(site, handle);
+  if (!result.stats || result.stale) throw Error("Unavailable");
+  return result.stats;
+}
+
+export async function readCardStats(site: Platform, handle: string): Promise<StatsResult> {
   if (!handle || handle !== handleFor(site, handle)) throw Error("Invalid handle");
   const key = site + ":" + handle;
   const cached = cache.get(key);
-  if (cached && Date.now() - cached.time < 300000) return cached.stats;
-  const stats = await lookup(site, handle);
-  if (cache.size >= 300) cache.delete(cache.keys().next().value!);
-  cache.set(key, { time: Date.now(), stats });
-  return stats;
+  if (cached && cached.expiresAt > Date.now()) return { stats: cached.stats, stale: cached.stale };
+  const request = pending.get(key);
+  if (request) return request;
+  if (pending.size >= 30) return { stats: cached?.stats ?? null, stale: true };
+
+  const refresh = lookup(site, handle)
+    .then(
+      (stats) => ({ stats, stale: false }),
+      () => ({ stats: cached?.stats ?? null, stale: true }),
+    )
+    .then((result) => {
+      if (!cache.has(key) && cache.size >= 300) cache.delete(cache.keys().next().value!);
+      cache.set(key, {
+        ...result,
+        expiresAt: Date.now() + (result.stale ? 60_000 : CARD_STATS_REFRESH_MS),
+      });
+      return result;
+    })
+    .finally(() => pending.delete(key));
+  pending.set(key, refresh);
+  return refresh;
 }
 
 async function lookup(site: Platform, handle: string): Promise<Account> {

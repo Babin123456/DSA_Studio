@@ -101,12 +101,19 @@ export function ProfileLearning({
         ))}
       </section>
 
-      {activity && (
-        <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
-          <h2 className="mb-4 font-semibold">Activity</h2>
+      <section
+        aria-label="Activity"
+        className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6"
+      >
+        <h2 className="mb-4 font-semibold">Activity</h2>
+        {activity ? (
           <ActivityHeatmap activity={activity} />
-        </section>
-      )}
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Daily activity is temporarily unavailable.
+          </p>
+        )}
+      </section>
     </>
   );
 }
