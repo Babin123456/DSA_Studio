@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Box, Brackets, Search } from "lucide-react";
+import { ArrowRight, Box, Brackets, Layers3, Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -60,6 +60,11 @@ function VisualizationsPage() {
               <Box aria-hidden="true" className="size-4 text-primary" />
               {VISUALIZATIONS.length} lessons across {topicLessons.length} topics
             </p>
+            <Button asChild size="sm" className="mt-4">
+              <Link to="/visualizations/custom">
+                <Layers3 /> Create a custom visualization <ArrowRight />
+              </Link>
+            </Button>
           </div>
           <Link
             to="/visualizations/$id"

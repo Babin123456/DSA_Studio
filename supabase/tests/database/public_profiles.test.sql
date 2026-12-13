@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(18);
+select plan(24);
 
 insert into auth.users (id, email) values
     ('00000000-0000-4000-8000-000000000131', 'public-profile-a@example.test'),
@@ -145,6 +145,46 @@ select is(
     (select followers from public.read_profile_page('myuserid')),
     0::bigint,
     'Unfollowing removes the relationship and updates the public count'
+);
+
+set local "request.jwt.claim.sub" = '00000000-0000-4000-8000-000000000131';
+insert into public.profile_follows (target) values ('00000000-0000-4000-8000-000000000132');
+
+set local role anon;
+set local "request.jwt.claim.sub" = '';
+select is(
+    public.count_public_profile_following('00000000-0000-4000-8000-000000000131'),
+    1::bigint,
+    'Guests can see how many profiles someone follows'
+);
+select is(
+    (select username from public.read_public_profile_connections(
+        '00000000-0000-4000-8000-000000000131', 'following')),
+    'cardowner',
+    'Guests can find followed usernames'
+);
+select is(
+    (select username from public.read_public_profile_connections(
+        '00000000-0000-4000-8000-000000000132', 'followers')),
+    'myuserid',
+    'Guests can find followers even when they have no published card'
+);
+select is_empty(
+    $$select * from public.read_public_profile_connections(
+        '00000000-0000-4000-8000-000000000131', 'following',
+        '00000000-0000-4000-8000-000000000132')$$,
+    'The cursor excludes profiles already listed'
+);
+select is(
+    (select to_jsonb(c) from public.read_public_profile_connections(
+        '00000000-0000-4000-8000-000000000132', 'followers') c),
+    '{"profile_id":"00000000-0000-4000-8000-000000000131","username":"myuserid","display_name":"Public User"}'::jsonb,
+    'The list exposes only public profile fields'
+);
+select throws_ok(
+    $$insert into public.profile_follows (target) values ('00000000-0000-4000-8000-000000000132')$$,
+    '42501', null,
+    'Guests cannot follow without signing in'
 );
 
 reset role;

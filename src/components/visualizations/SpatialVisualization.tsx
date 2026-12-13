@@ -21,6 +21,7 @@ import { arrayLegend, arrayMark } from "@/lib/visualizations/array-mark";
 import { ChevronDown, RotateCcw } from "lucide-react";
 import type { GraphInput, GraphStep, SortingStep, TraceStep } from "@/lib/visualizations/types";
 import {
+  createSpatialProjection,
   drawBoxes,
   drawLabel,
   shade,
@@ -53,23 +54,6 @@ const graphColors = {
 
 const WIDTH = 680;
 const HEIGHT = 320;
-
-function getProjection({ yaw, pitch, zoom }: SceneCamera) {
-  const turn = (yaw * Math.PI) / 180;
-  const tilt = (pitch * Math.PI) / 180;
-  const cosTurn = Math.cos(turn),
-    sinTurn = Math.sin(turn);
-  const cosTilt = Math.cos(tilt),
-    sinTilt = Math.sin(tilt);
-  return ([x, y, z]: Point) => {
-    const horizontal = x * cosTurn - z * sinTurn;
-    const rotatedDepth = x * sinTurn + z * cosTurn;
-    const vertical = y * cosTilt - rotatedDepth * sinTilt;
-    const depth = y * sinTilt + rotatedDepth * cosTilt;
-    const factor = (950 / (950 - depth)) * (zoom / 100);
-    return { x: WIDTH / 2 + horizontal * factor, y: HEIGHT / 2 - vertical * factor, depth, factor };
-  };
-}
 
 export function SpatialVisualization({
   scene,
@@ -187,7 +171,7 @@ export function SpatialVisualization({
           }
         : camera;
       renderedCamera.current = view;
-      const project = getProjection(view);
+      const project = createSpatialProjection(view, WIDTH, HEIGHT);
       const floor =
         scene.kind === "array" && !scene.step.array.some((value) => value < 0)
           ? -62

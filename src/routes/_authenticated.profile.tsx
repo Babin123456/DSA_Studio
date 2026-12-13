@@ -44,6 +44,7 @@ for (const placement of ALL_PLACEMENTS) {
 
 function ProfilePage() {
   const { user, profile } = Route.useLoaderData();
+  const { edit } = Route.useSearch();
   const router = useRouter();
 
   const progress = useProgress();
@@ -74,9 +75,10 @@ function ProfilePage() {
 
   const name = profile?.displayName ?? user.name ?? user.username ?? "DSA Learner";
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(edit));
   const [displayName, setDisplayName] = useState(profile?.displayName ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
+  const [publicHandle, setPublicHandle] = useState(profile?.publicHandle ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const editSessionRef = useRef(0);
@@ -88,7 +90,10 @@ function ProfilePage() {
       editSessionRef.current += 1;
       setDisplayName(profile?.displayName ?? "");
       setBio(profile?.bio ?? "");
+      setPublicHandle(profile?.publicHandle ?? "");
       setError(null);
+    } else if (edit) {
+      void router.navigate({ to: "/profile", search: {}, replace: true });
     }
     setOpen(next);
   }
@@ -100,11 +105,21 @@ function ProfilePage() {
     setError(null);
 
     try {
-      await updateProfile({ data: { displayName, bio } });
+      const changedHandle = publicHandle.trim().toLowerCase();
+      await updateProfile({
+        data: {
+          displayName,
+          bio,
+          publicHandle:
+            profile?.canEditHandle && changedHandle !== (profile.publicHandle ?? "")
+              ? changedHandle
+              : undefined,
+        },
+      });
       await router.invalidate();
       // Only close the dialog if the user hasn't opened a newer edit session
       // while this save was in flight.
-      if (editSessionRef.current === mySession) setOpen(false);
+      if (editSessionRef.current === mySession) handleOpenChange(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save your profile.");
     } finally {
@@ -112,11 +127,12 @@ function ProfilePage() {
     }
   }
 
+  const publicSlug = profile?.urlSegment ?? user.id;
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 pb-8">
       <ProfileHeading
         name={name}
-        username={profile?.username ?? user.username}
+        username={profile?.publicHandle ?? profile?.username ?? user.username}
         avatarUrl={user.avatarUrl}
         createdAt={profile?.createdAt}
         bio={profile?.bio}
@@ -139,7 +155,7 @@ function ProfilePage() {
             </Link>
           </Button>
           <Button asChild size="sm" variant="outline">
-            <Link to="/profile/$slug" params={{ slug: user.id }}>
+            <Link to="/profile/$slug" params={{ slug: publicSlug }}>
               View public profile
             </Link>
           </Button>
@@ -149,6 +165,7 @@ function ProfilePage() {
       <CardStudio
         key={user.id}
         owner={user.id}
+        publicSlug={publicSlug}
         onPublished={(slug) =>
           void router.navigate({
             to: "/profile/$slug",
@@ -244,10 +261,36 @@ function ProfilePage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Edit profile</DialogTitle>
-            <DialogDescription>Update your display name and bio.</DialogDescription>
+            <DialogDescription>Manage how your public profile appears.</DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSave} className="space-y-4">
+            {profile?.canEditHandle && (
+              <div className="space-y-1">
+                <label htmlFor="publicHandle" className="text-sm font-medium">
+                  Public profile handle
+                </label>
+                <div className="flex items-center gap-1 rounded-md border border-border bg-background px-3">
+                  <span aria-hidden="true" className="text-sm text-muted-foreground">
+                    /profile/
+                  </span>
+                  <input
+                    id="publicHandle"
+                    value={publicHandle}
+                    onChange={(event) => setPublicHandle(event.target.value)}
+                    aria-describedby="publicHandle-help"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    maxLength={60}
+                    className="min-w-0 flex-1 bg-transparent py-2 text-sm"
+                  />
+                </div>
+                <p id="publicHandle-help" className="text-xs text-muted-foreground">
+                  Choose letters, numbers, dots, underscores or hyphens. Previous links still open
+                  your profile.
+                </p>
+              </div>
+            )}
             <div className="space-y-1">
               <label htmlFor="displayName" className="text-sm font-medium">
                 Display name

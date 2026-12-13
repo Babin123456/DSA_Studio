@@ -30,6 +30,7 @@ import { Route as TopicsSlugRouteImport } from './routes/topics.$slug'
 import { Route as USlugRouteImport } from './routes/u.$slug'
 import { Route as VisualizationsIndexRouteImport } from './routes/visualizations.index'
 import { Route as VisualizationsIdRouteImport } from './routes/visualizations.$id'
+import { Route as VisualizationsCustomRouteImport } from './routes/visualizations.custom'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -135,6 +136,11 @@ const VisualizationsIdRoute = VisualizationsIdRouteImport.update({
   path: '/visualizations/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VisualizationsCustomRoute = VisualizationsCustomRouteImport.update({
+  id: '/visualizations/custom',
+  path: '/visualizations/custom',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -156,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/topics/$slug': typeof TopicsSlugRoute
   '/u/$slug': typeof USlugRoute
   '/visualizations/$id': typeof VisualizationsIdRoute
+  '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations/': typeof VisualizationsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -178,6 +185,7 @@ export interface FileRoutesByTo {
   '/topics/$slug': typeof TopicsSlugRoute
   '/u/$slug': typeof USlugRoute
   '/visualizations/$id': typeof VisualizationsIdRoute
+  '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations': typeof VisualizationsIndexRoute
 }
 export interface FileRoutesById {
@@ -202,6 +210,7 @@ export interface FileRoutesById {
   '/topics/$slug': typeof TopicsSlugRoute
   '/u/$slug': typeof USlugRoute
   '/visualizations/$id': typeof VisualizationsIdRoute
+  '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations/': typeof VisualizationsIndexRoute
 }
 export interface FileRouteTypes {
@@ -226,6 +235,7 @@ export interface FileRouteTypes {
     | '/topics/$slug'
     | '/u/$slug'
     | '/visualizations/$id'
+    | '/visualizations/custom'
     | '/visualizations/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -248,6 +258,7 @@ export interface FileRouteTypes {
     | '/topics/$slug'
     | '/u/$slug'
     | '/visualizations/$id'
+    | '/visualizations/custom'
     | '/visualizations'
   id:
     | '__root__'
@@ -271,6 +282,7 @@ export interface FileRouteTypes {
     | '/topics/$slug'
     | '/u/$slug'
     | '/visualizations/$id'
+    | '/visualizations/custom'
     | '/visualizations/'
   fileRoutesById: FileRoutesById
 }
@@ -292,6 +304,7 @@ export interface RootRouteChildren {
   TopicsSlugRoute: typeof TopicsSlugRoute
   USlugRoute: typeof USlugRoute
   VisualizationsIdRoute: typeof VisualizationsIdRoute
+  VisualizationsCustomRoute: typeof VisualizationsCustomRoute
   VisualizationsIndexRoute: typeof VisualizationsIndexRoute
 }
 
@@ -444,6 +457,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisualizationsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/visualizations/custom': {
+      id: '/visualizations/custom'
+      path: '/visualizations/custom'
+      fullPath: '/visualizations/custom'
+      preLoaderRoute: typeof VisualizationsCustomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -481,6 +501,7 @@ const rootRouteChildren: RootRouteChildren = {
   TopicsSlugRoute: TopicsSlugRoute,
   USlugRoute: USlugRoute,
   VisualizationsIdRoute: VisualizationsIdRoute,
+  VisualizationsCustomRoute: VisualizationsCustomRoute,
   VisualizationsIndexRoute: VisualizationsIndexRoute,
 }
 export const routeTree = rootRouteImport
