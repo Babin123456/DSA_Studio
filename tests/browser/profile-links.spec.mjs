@@ -13,6 +13,7 @@ for (const legacy of [false, true]) {
     page,
   }) => {
     const profileId = "36d0399d-36cc-4bcf-99d2-d847ddb119cb";
+    const connectionId = "20cb5414-4bc2-41f8-9b19-2a126b440045";
     if (legacy) {
       await page.route(/\/rest\/v1\/rpc\/read_profile_page(?:\?|$)/, (route) =>
         route.fulfill({
@@ -21,6 +22,23 @@ for (const legacy of [false, true]) {
           json: { code: "PGRST202" },
         }),
       );
+    } else {
+      await page.route(/\/rpc\/count_public_profile_following(?:\?|$)/, (route) =>
+        route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: 1 }),
+      );
+      await page.route(/\/rpc\/read_public_profile_connections(?:\?|$)/, (route) => {
+        const following = route.request().postDataJSON().direction === "following";
+        return route.fulfill({
+          headers: { "access-control-allow-origin": "*" },
+          json: [
+            {
+              profile_id: connectionId,
+              display_name: following ? "Followed User" : "Follower User",
+              username: following ? "followed-user" : "follower-user",
+            },
+          ],
+        });
+      });
     }
     const profileRpc = legacy ? "read_public_profile_by_identifier" : "read_profile_page";
     await page.route(new RegExp(`/rest/v1/rpc/${profileRpc}(?:\\?|$)`), async (route) => {
@@ -75,6 +93,27 @@ for (const legacy of [false, true]) {
     ).toBeVisible();
     await expect(main.getByText("LeetCode difficulty breakdown")).toHaveCount(0);
     await expect(main.getByText(/customize|edit profile/i)).toHaveCount(0);
+    if (!legacy) {
+      const following = main.getByRole("button", { name: "1 following" });
+      await following.click();
+      const dialog = page.getByRole("dialog", { name: "Sample User’s connections" });
+      await expect(dialog.getByRole("link", { name: /@followed-user/ })).toHaveAttribute(
+        "href",
+        "/profile/" + connectionId,
+      );
+      await dialog.getByRole("tab", { name: "Followers", exact: true }).click();
+      await expect(dialog.getByRole("link", { name: /@follower-user/ })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(following).toBeFocused();
+      await main.getByRole("button", { name: "1 follower", exact: true }).click();
+      await expect(dialog.getByRole("tab", { name: "Followers", exact: true })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    }
     const follow = main.getByRole("link", { name: "Follow", exact: true });
     await expect(follow).toBeVisible();
     await follow.click();

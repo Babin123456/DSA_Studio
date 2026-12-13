@@ -1,11 +1,12 @@
 import { createFileRoute, Link, Navigate, redirect } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, UserPlus, UserCheck } from "lucide-react";
 import { getCardPreview } from "@/lib/card-preview.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cardSchema, isProfilePathSegment } from "@/lib/studio-card";
 import { ProfileCard, ShareCard } from "@/components/profile/ProfileCard";
+import { ProfileConnections } from "@/components/profile/ProfileConnections";
 import { Button } from "@/components/ui/button";
 import { ProfileHeading, ProfileLearning } from "@/components/profile/ProfileOverview";
 import { UNIQUE_PROBLEM_IDS } from "@/data/problems";
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/profile/$slug")({
 function PublicCard() {
   const { slug } = Route.useParams();
   const { user, status } = useAuth();
+  const queryClient = useQueryClient();
   const profile = useQuery({
     queryKey: ["public-profile", slug, user?.id],
     enabled: typeof window !== "undefined" && status !== "loading",
@@ -96,8 +98,12 @@ function PublicCard() {
           : rel.upsert({ target }, { onConflict: "follower,target", ignoreDuplicates: true }));
       if (error && !(row.legacy && error.code === "23505")) throw error;
     },
-    onSuccess: async () => {
-      await profile.refetch();
+    onSuccess: async (_, row) => {
+      await Promise.all([
+        profile.refetch(),
+        queryClient.invalidateQueries({ queryKey: ["profile-connections", row.profile_id] }),
+        queryClient.invalidateQueries({ queryKey: ["profile-connections", user?.id] }),
+      ]);
     },
   });
   if (profile.isPending) return <p role="status">Loading profile…</p>;
@@ -158,9 +164,13 @@ function PublicCard() {
           )
         }
       >
-        <p aria-live="polite" className="mt-4 text-sm text-muted-foreground">
-          {row.followers} {row.followers === 1 ? "follower" : "followers"}
-        </p>
+        <ProfileConnections
+          key={row.profile_id}
+          profileId={row.profile_id}
+          name={name}
+          followers={row.followers}
+          legacy={row.legacy}
+        />
         {follow.isError && (
           <p role="alert" className="mt-2 text-sm text-destructive">
             Could not change your follow. Try again.
