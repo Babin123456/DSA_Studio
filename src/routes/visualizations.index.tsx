@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Box, Brackets, Layers3, Search } from "lucide-react";
+import { ArrowRight, Box, Brackets, GitCompareArrows, Layers3, Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -60,11 +60,19 @@ function VisualizationsPage() {
               <Box aria-hidden="true" className="size-4 text-primary" />
               {VISUALIZATIONS.length} lessons across {topicLessons.length} topics
             </p>
-            <Button asChild size="sm" className="mt-4">
-              <Link to="/visualizations/custom">
-                <Layers3 /> Create a custom visualization <ArrowRight />
-              </Link>
-            </Button>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button asChild size="sm">
+                <Link to="/visualizations/custom">
+                  <Layers3 aria-hidden="true" /> Create a custom visualization
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/visualizations/compare">
+                  <GitCompareArrows aria-hidden="true" /> Compare sorting
+                </Link>
+              </Button>
+            </div>
           </div>
           <Link
             to="/visualizations/$id"
