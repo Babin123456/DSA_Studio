@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const CARD_STATS_REFRESH_MS = 5 * 60 * 1000;
+
 export const platforms = {
   GitHub: ["https://github.com/", "repos", "stars"],
   LeetCode: ["https://leetcode.com/u/", "solved"],

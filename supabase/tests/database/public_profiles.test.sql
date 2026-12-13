@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(24);
+select plan(25);
 
 insert into auth.users (id, email) values
     ('00000000-0000-4000-8000-000000000131', 'public-profile-a@example.test'),
@@ -44,6 +44,12 @@ insert into public.studio_cards (owner_id, slug, published, snapshot) values
     );
 
 set local role anon;
+select is(
+    (select activity ->> (now() at time zone 'UTC')::date::text
+     from public.read_profile_page('myuserid')),
+    '1',
+    'Visitors can read daily activity without a published card or session'
+);
 select is(
     (select profile_id::text from public.read_public_profile_by_identifier('myuserid')),
     '00000000-0000-4000-8000-000000000131',

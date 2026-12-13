@@ -84,7 +84,7 @@ for (const legacy of [false, true]) {
                 difficulty: { easy: 4, medium: 6, hard: 2 },
               },
             ],
-            stats: { solved: 24, total: 100, currentStreak: 2, longestStreak: 5, activeDays: 8 },
+            stats: { solved: 2, total: 100, currentStreak: 0, longestStreak: 1, activeDays: 1 },
           },
         },
       });
@@ -95,7 +95,13 @@ for (const legacy of [false, true]) {
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { name: "Sample User", level: 1 })).toBeVisible();
     await expect(page).toHaveURL(/\/profile\/sample-user$/);
-    await expect(main.getByRole("heading", { name: "Activity" })).toHaveCount(legacy ? 0 : 1);
+    const activity = main.getByRole("region", { name: "Activity", exact: true });
+    await expect(activity).toBeVisible();
+    await expect(activity.getByText("Daily activity is temporarily unavailable.")).toHaveCount(
+      legacy ? 1 : 0,
+    );
+    if (!legacy)
+      await expect(activity.getByText(/2 problems solved in the last 52 weeks/)).toBeVisible();
     await expect(
       main.getByRole("region", { name: "Learning stats" }).getByText("24"),
     ).toBeVisible();
@@ -104,6 +110,10 @@ for (const legacy of [false, true]) {
     ).toBeVisible();
     await expect(main.getByText("LeetCode difficulty breakdown")).toHaveCount(0);
     await expect(main.getByText(/customize|edit profile/i)).toHaveCount(0);
+    await page.getByRole("button", { name: "Flip to Studio stats", exact: true }).click();
+    await expect(
+      main.getByRole("article", { name: "Studio progress" }).getByText("24", { exact: true }),
+    ).toBeVisible();
     if (!legacy) {
       const following = main.getByRole("button", { name: "1 following" });
       await following.click();

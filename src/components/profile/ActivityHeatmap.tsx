@@ -5,13 +5,6 @@ const CELL_SIZE = 11;
 const CELL_GAP = 3;
 const MONTH_GAP = 10;
 
-function dayKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
 function levelClass(count: number): string {
   if (count === 0) return "bg-muted";
   if (count === 1) return "bg-primary/30";
@@ -45,26 +38,26 @@ export function ActivityHeatmap({ activity }: { activity: Record<string, number>
   const scroller = useRef<HTMLDivElement>(null);
   const { months, total } = useMemo(() => {
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    today.setUTCHours(0, 0, 0, 0);
 
     // Grid starts on the Sunday that is (WEEKS-1) weeks before this week.
     const start = new Date(today);
-    start.setDate(today.getDate() - today.getDay() - (WEEKS - 1) * 7);
+    start.setUTCDate(today.getUTCDate() - today.getUTCDay() - (WEEKS - 1) * 7);
 
     const months: Month[] = [];
     let total = 0;
     // Split partial weeks at month boundaries without shifting the weekday rows.
-    for (const date = new Date(start); date <= today; date.setDate(date.getDate() + 1)) {
-      const key = dayKey(date);
+    for (const date = new Date(start); date <= today; date.setUTCDate(date.getUTCDate() + 1)) {
+      const key = date.toISOString().slice(0, 10);
       const monthKey = key.slice(0, 7);
       let month = months.at(-1);
       if (!month || month.key !== monthKey) {
-        month = { key: monthKey, label: MONTH_NAMES[date.getMonth()], cells: [] };
+        month = { key: monthKey, label: MONTH_NAMES[date.getUTCMonth()], cells: [] };
         months.push(month);
       }
       const count = activity[key] ?? 0;
       total += count;
-      const weekday = date.getDay();
+      const weekday = date.getUTCDay();
       const column =
         Math.floor((month.cells.length + (month.cells[0]?.weekday ?? weekday)) / 7) + 1;
       month.cells.push({ key, count, weekday, column });
