@@ -13,15 +13,15 @@ export const getCardPreview = createServerFn({ method: "GET" })
       const { getSupabaseServerClient } = await import("./supabase/server");
       const { data: row, error } = await getSupabaseServerClient()
         .rpc("read_public_profile_by_identifier", { identifier: data })
-        .select("username,display_name,solved,snapshot")
+        .select("profile_id,username,display_name,solved,snapshot")
         .maybeSingle();
       if (error) throw error;
       if (!row) return null;
       const card = row.snapshot ? cardSchema.safeParse(row.snapshot) : null;
-      if (card && !card.success) return null;
       const name = row.display_name || row.username || "DSA Learner";
       const sites = card?.success ? card.data.links.map((link) => link.site).join(", ") : "";
       return {
+        profileId: row.profile_id as string,
         title: name + " | DSA Studio",
         description:
           row.solved +

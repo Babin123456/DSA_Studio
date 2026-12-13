@@ -1,17 +1,23 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, redirect } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Pencil, UserPlus, UserCheck } from "lucide-react";
 import { getCardPreview } from "@/lib/card-preview.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { cardSchema, isProfilePathSegment, profilePathFor } from "@/lib/studio-card";
+import { cardSchema, isProfilePathSegment } from "@/lib/studio-card";
 import { ProfileCard, ShareCard } from "@/components/profile/ProfileCard";
 import { Button } from "@/components/ui/button";
 import { ProfileHeading, ProfileLearning } from "@/components/profile/ProfileOverview";
 import { UNIQUE_PROBLEM_IDS } from "@/data/problems";
 
 export const Route = createFileRoute("/profile/$slug")({
-  loader: ({ params }) => getCardPreview({ data: params.slug }),
+  loader: async ({ params }) => {
+    const preview = await getCardPreview({ data: params.slug });
+    if (preview && preview.profileId !== params.slug) {
+      throw redirect({ to: "/profile/$slug", params: { slug: preview.profileId }, replace: true });
+    }
+    return preview;
+  },
   head: ({ loaderData }) => ({
     meta: [
       { title: loaderData?.title ?? "Coding profile | DSA Studio" },
@@ -42,18 +48,23 @@ function PublicCard() {
     gcTime: 0,
     queryFn: async () => {
       if (!isProfilePathSegment(slug)) return null;
-      const { data, error } = await getSupabaseBrowserClient()
-        .rpc("read_profile_page", { identifier: slug })
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) return null;
-      const row = data as {
+      const db = getSupabaseBrowserClient();
+      const params = { identifier: slug };
+      const current = await db.rpc("read_profile_page", params).maybeSingle();
+      const legacy = current.error?.code === "PGRST202";
+      const result = legacy
+        ? await db.rpc("read_public_profile_by_identifier", params).maybeSingle()
+        : current;
+      if (result.error) throw result.error;
+      if (!result.data) return null;
+      const row = result.data as {
         profile_id: string;
         username: string | null;
         display_name: string | null;
         avatar_url: string | null;
-        created_at: string;
-        activity: Record<string, number>;
+        created_at?: string;
+        activity?: Record<string, number>;
+        card_slug?: string | null;
         snapshot: unknown | null;
         saved_at: string | null;
         mine: boolean;
@@ -66,17 +77,24 @@ function PublicCard() {
       };
       return {
         ...row,
+        legacy,
         snapshot: cardSchema.safeParse(row.snapshot).data ?? null,
       };
     },
   });
   const follow = useMutation({
-    mutationFn: async ({ target, following }: { target: string; following: boolean }) => {
-      const rel = getSupabaseBrowserClient().from("profile_follows");
-      const { error } = await (following
+    mutationFn: async (row: NonNullable<typeof profile.data>) => {
+      const target = row.legacy ? row.card_slug : row.profile_id;
+      if (!target) return;
+      const rel = getSupabaseBrowserClient().from(
+        row.legacy ? "studio_follows" : "profile_follows",
+      );
+      const { error } = await (row.following
         ? rel.delete().eq("target", target)
-        : rel.upsert({ target }, { onConflict: "follower,target", ignoreDuplicates: true }));
-      if (error) throw error;
+        : row.legacy
+          ? rel.insert({ target })
+          : rel.upsert({ target }, { onConflict: "follower,target", ignoreDuplicates: true }));
+      if (error && !(row.legacy && error.code === "23505")) throw error;
     },
     onSuccess: async () => {
       await profile.refetch();
@@ -94,6 +112,10 @@ function PublicCard() {
     );
   if (!profile.data) return <p role="status">This profile is unavailable.</p>;
   const row = profile.data;
+  if (slug !== row.profile_id) {
+    return <Navigate to="/profile/$slug" params={{ slug: row.profile_id }} replace />;
+  }
+  const canFollow = !row.legacy || Boolean(row.card_slug);
   const name = row.display_name?.trim() || row.username || row.snapshot?.name || "DSA Learner";
   const progressStats = {
     solved: row.solved,
@@ -117,19 +139,19 @@ function PublicCard() {
                 <Pencil /> Edit profile
               </Link>
             </Button>
-          ) : user ? (
+          ) : !canFollow ? null : user ? (
             <Button
               size="sm"
               variant={row.following ? "outline" : "default"}
               disabled={follow.isPending}
-              onClick={() => follow.mutate({ target: row.profile_id, following: row.following })}
+              onClick={() => follow.mutate(row)}
             >
               {row.following ? <UserCheck /> : <UserPlus />}
               {row.following ? "Unfollow" : "Follow"}
             </Button>
           ) : (
             <Button asChild size="sm">
-              <Link to="/login" search={{ next: "/profile/" + slug }}>
+              <Link to="/login" search={{ next: "/profile/" + row.profile_id }}>
                 <UserPlus /> Follow
               </Link>
             </Button>
@@ -157,7 +179,7 @@ function PublicCard() {
           ) : (
             <p className="text-sm text-muted-foreground">No published coding profiles yet.</p>
           )}
-          <ShareCard slug={profilePathFor(row.username, row.profile_id)} />
+          <ShareCard slug={row.profile_id} />
         </div>
       </section>
       <ProfileLearning stats={progressStats} activity={row.activity} />

@@ -20,7 +20,6 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { DifficultyBadge } from "@/components/DifficultyBadge";
 import { ALL_PLACEMENTS, getProblem, TOPICS, UNIQUE_PROBLEM_IDS } from "@/data/problems";
 import { getActivityStats, getDailySolveCounts } from "@/lib/profile-stats";
-import { profilePathFor } from "@/lib/studio-card";
 
 export const Route = createFileRoute("/_authenticated/profile")({
   validateSearch: (search): { edit?: boolean } => (search.edit === true ? { edit: true } : {}),
@@ -140,7 +139,7 @@ function ProfilePage() {
             </Link>
           </Button>
           <Button asChild size="sm" variant="outline">
-            <Link to="/profile/$slug" params={{ slug: profilePathFor(profile?.username, user.id) }}>
+            <Link to="/profile/$slug" params={{ slug: user.id }}>
               View public profile
             </Link>
           </Button>
@@ -150,7 +149,6 @@ function ProfilePage() {
       <CardStudio
         key={user.id}
         owner={user.id}
-        username={profile?.username}
         onPublished={(slug) =>
           void router.navigate({
             to: "/profile/$slug",

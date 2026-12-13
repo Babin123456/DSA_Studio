@@ -98,7 +98,7 @@ export function UserMenu() {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuItem asChild>
-          <Link to="/profile" className="cursor-pointer">
+          <Link to="/profile/$slug" params={{ slug: user.id }} className="cursor-pointer">
             <UserRound className="mr-2 size-4" />
             Profile
           </Link>

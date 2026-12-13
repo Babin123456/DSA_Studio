@@ -65,6 +65,10 @@ jobs:
           npx playwright install --with-deps --only-shell chromium
 
       - name: Build and start the guest workspace
+        env:
+          # Browser tests intercept profile requests to this local test endpoint.
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_profile_test
         run: docker compose --env-file .env.example up --build -d --wait
 
       - name: Verify liveness and server-rendered routes
