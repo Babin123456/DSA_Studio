@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useTheme } from "@/lib/theme";
 import {
   MAX_BOARD_STROKES,
+  MAX_STROKE_POINTS,
   type BoardPoint,
   type BoardStroke,
   type BoardTool,
@@ -190,7 +191,7 @@ export function Blackboard({
       const last = current.stroke.points.at(-1)!;
       if (Math.hypot(next[0] - last[0], next[1] - last[1]) >= 0.0015) {
         // Sample a long uninterrupted stroke evenly instead of dropping its tail.
-        if (current.stroke.points.length === 2048) {
+        if (current.stroke.points.length === MAX_STROKE_POINTS) {
           current.stroke.points = current.stroke.points.filter((_, index) => index % 2 === 0);
         }
         current.stroke.points.push(next);
