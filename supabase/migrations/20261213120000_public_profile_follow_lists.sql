@@ -26,9 +26,10 @@ as $$
     where direction = 'following' and f.follower = subject_id
       and (after_id is null or f.target > after_id)
   )
-  select p.id, p.username, p.display_name
+  select p.id, coalesce(h.handle, p.username), p.display_name
   from connections c
   join public.profiles p on p.id = c.id
+  left join public.profile_handles h on h.profile_id = p.id and h.is_current
   order by c.id
   limit 26;
 $$;

@@ -14,6 +14,15 @@ for (const legacy of [false, true]) {
   }) => {
     const profileId = "36d0399d-36cc-4bcf-99d2-d847ddb119cb";
     const connectionId = "20cb5414-4bc2-41f8-9b19-2a126b440045";
+    await page.route(/\/rpc\/resolve_public_profile_route(?:\?|$)/, (route) =>
+      route.fulfill({
+        status: legacy ? 404 : 200,
+        headers: { "access-control-allow-origin": "*" },
+        json: legacy
+          ? { code: "PGRST202" }
+          : { profile_id: profileId, public_handle: "sample-user" },
+      }),
+    );
     if (legacy) {
       await page.route(/\/rest\/v1\/rpc\/read_profile_page(?:\?|$)/, (route) =>
         route.fulfill({
@@ -80,10 +89,12 @@ for (const legacy of [false, true]) {
         },
       });
     });
-    await page.goto("/profile/sample-user", { waitUntil: "domcontentloaded" });
+    await page.goto("/profile/" + (legacy ? profileId : "old-sample-user"), {
+      waitUntil: "domcontentloaded",
+    });
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { name: "Sample User", level: 1 })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp("/profile/" + profileId + "$"));
+    await expect(page).toHaveURL(/\/profile\/sample-user$/);
     await expect(main.getByRole("heading", { name: "Activity" })).toHaveCount(legacy ? 0 : 1);
     await expect(
       main.getByRole("region", { name: "Learning stats" }).getByText("24"),
@@ -118,6 +129,6 @@ for (const legacy of [false, true]) {
     await expect(follow).toBeVisible();
     await follow.click();
     await expect(page).toHaveURL(/\/login\?/);
-    expect(new URL(page.url()).searchParams.get("next")).toBe("/profile/" + profileId);
+    expect(new URL(page.url()).searchParams.get("next")).toBe("/profile/sample-user");
   });
 }

@@ -5,6 +5,7 @@ import { getCardPreview } from "@/lib/card-preview.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cardSchema, isProfilePathSegment } from "@/lib/studio-card";
+import { profileUrlSegment, resolvePublicProfileRoute } from "@/lib/public-profile";
 import { ProfileCard, ShareCard } from "@/components/profile/ProfileCard";
 import { ProfileConnections } from "@/components/profile/ProfileConnections";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,8 @@ import { UNIQUE_PROBLEM_IDS } from "@/data/problems";
 export const Route = createFileRoute("/profile/$slug")({
   loader: async ({ params }) => {
     const preview = await getCardPreview({ data: params.slug });
-    if (preview && preview.profileId !== params.slug) {
-      throw redirect({ to: "/profile/$slug", params: { slug: preview.profileId }, replace: true });
+    if (preview && preview.urlSegment !== params.slug) {
+      throw redirect({ to: "/profile/$slug", params: { slug: preview.urlSegment }, replace: true });
     }
     return preview;
   },
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/profile/$slug")({
 });
 function PublicCard() {
   const { slug } = Route.useParams();
+  const preview = Route.useLoaderData();
   const { user, status } = useAuth();
   const queryClient = useQueryClient();
   const profile = useQuery({
@@ -51,7 +53,8 @@ function PublicCard() {
     queryFn: async () => {
       if (!isProfilePathSegment(slug)) return null;
       const db = getSupabaseBrowserClient();
-      const params = { identifier: slug };
+      const route = preview ? undefined : await resolvePublicProfileRoute(db, slug);
+      const params = { identifier: preview?.profileId ?? route?.profile_id ?? slug };
       const current = await db.rpc("read_profile_page", params).maybeSingle();
       const legacy = current.error?.code === "PGRST202";
       const result = legacy
@@ -79,6 +82,8 @@ function PublicCard() {
       };
       return {
         ...row,
+        urlSegment: preview?.urlSegment ?? profileUrlSegment(row.profile_id, row.username, route),
+        publicHandle: preview?.publicHandle ?? route?.public_handle,
         legacy,
         snapshot: cardSchema.safeParse(row.snapshot).data ?? null,
       };
@@ -118,8 +123,8 @@ function PublicCard() {
     );
   if (!profile.data) return <p role="status">This profile is unavailable.</p>;
   const row = profile.data;
-  if (slug !== row.profile_id) {
-    return <Navigate to="/profile/$slug" params={{ slug: row.profile_id }} replace />;
+  if (slug !== row.urlSegment) {
+    return <Navigate to="/profile/$slug" params={{ slug: row.urlSegment }} replace />;
   }
   const canFollow = !row.legacy || Boolean(row.card_slug);
   const name = row.display_name?.trim() || row.username || row.snapshot?.name || "DSA Learner";
@@ -135,13 +140,13 @@ function PublicCard() {
     <div className="mx-auto w-full max-w-6xl space-y-5 pb-8">
       <ProfileHeading
         name={name}
-        username={row.username}
+        username={row.publicHandle ?? row.username}
         avatarUrl={row.avatar_url}
         createdAt={row.created_at}
         action={
           row.mine ? (
             <Button asChild size="sm" variant="outline">
-              <Link to="/profile">
+              <Link to="/profile" search={{ edit: true }}>
                 <Pencil /> Edit profile
               </Link>
             </Button>
@@ -157,7 +162,7 @@ function PublicCard() {
             </Button>
           ) : (
             <Button asChild size="sm">
-              <Link to="/login" search={{ next: "/profile/" + row.profile_id }}>
+              <Link to="/login" search={{ next: "/profile/" + row.urlSegment }}>
                 <UserPlus /> Follow
               </Link>
             </Button>
@@ -189,7 +194,7 @@ function PublicCard() {
           ) : (
             <p className="text-sm text-muted-foreground">No published coding profiles yet.</p>
           )}
-          <ShareCard slug={row.profile_id} />
+          <ShareCard slug={row.urlSegment} />
         </div>
       </section>
       <ProfileLearning stats={progressStats} activity={row.activity} />

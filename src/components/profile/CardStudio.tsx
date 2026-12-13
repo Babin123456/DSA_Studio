@@ -28,6 +28,7 @@ import { ProfileCard, ShareCard } from "./ProfileCard";
 type Props = {
   onPublished?: (slug: string) => void;
   owner: string;
+  publicSlug?: string;
   name: string;
   stats: Card["stats"] | null;
 };
@@ -154,7 +155,14 @@ async function avatar(file: File) {
   }
 }
 
-function Editor({ initial, name, stats, owner, onPublished }: Props & { initial: Saved | null }) {
+function Editor({
+  initial,
+  name,
+  stats,
+  owner,
+  publicSlug = owner,
+  onPublished,
+}: Props & { initial: Saved | null }) {
   const photoInput = useRef<HTMLInputElement>(null);
   const [photoError, setPhotoError] = useState("");
   const [saved, setSaved] = useState(initial);
@@ -239,7 +247,7 @@ function Editor({ initial, name, stats, owner, onPublished }: Props & { initial:
         .single();
       if (error) throw error;
       setSaved({ ...data, published, snapshot: check.data });
-      if (published) onPublished?.(owner);
+      if (published) onPublished?.(publicSlug);
       if (!withdraw) {
         set(check.data);
         edit(false);
@@ -290,9 +298,9 @@ function Editor({ initial, name, stats, owner, onPublished }: Props & { initial:
           />
           {saved?.published && (
             <>
-              <ShareCard slug={owner} />
+              <ShareCard slug={publicSlug} />
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <Link to="/profile/$slug" params={{ slug: owner }} className="underline">
+                <Link to="/profile/$slug" params={{ slug: publicSlug }} className="underline">
                   View published profile
                 </Link>
                 <Button
