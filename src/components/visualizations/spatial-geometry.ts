@@ -1,3 +1,5 @@
+import type { SceneCamera } from "@/lib/visualizations/camera";
+
 export type Point = [x: number, y: number, z: number];
 
 export interface ProjectedPoint {
@@ -9,6 +11,27 @@ export interface ProjectedPoint {
 
 export type Projection = (point: Point) => ProjectedPoint;
 export type SceneColor = (variable: string) => string;
+
+export function createSpatialProjection(
+  { yaw, pitch, zoom }: SceneCamera,
+  width: number,
+  height: number,
+): Projection {
+  const turn = (yaw * Math.PI) / 180;
+  const tilt = (pitch * Math.PI) / 180;
+  const cosTurn = Math.cos(turn),
+    sinTurn = Math.sin(turn);
+  const cosTilt = Math.cos(tilt),
+    sinTilt = Math.sin(tilt);
+  return ([x, y, z]: Point) => {
+    const horizontal = x * cosTurn - z * sinTurn;
+    const rotatedDepth = x * sinTurn + z * cosTurn;
+    const vertical = y * cosTilt - rotatedDepth * sinTilt;
+    const depth = y * sinTilt + rotatedDepth * cosTilt;
+    const factor = (950 / (950 - depth)) * (zoom / 100);
+    return { x: width / 2 + horizontal * factor, y: height / 2 - vertical * factor, depth, factor };
+  };
+}
 
 export function shade(color: string, percent: number, background: string) {
   return `color-mix(in srgb, ${color} ${percent}%, ${background})`;
