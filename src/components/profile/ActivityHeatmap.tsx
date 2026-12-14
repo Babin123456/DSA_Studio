@@ -1,129 +1,69 @@
-import { useEffect, useMemo, useRef } from "react";
+import { buildUtcHeatmapGrid } from "@/lib/profile-activity";
 
-const WEEKS = 52;
-const CELL_SIZE = 11;
-const CELL_GAP = 3;
-const MONTH_GAP = 10;
-
-function levelClass(count: number): string {
-  if (count === 0) return "bg-muted";
-  if (count === 1) return "bg-primary/30";
-  if (count === 2) return "bg-primary/50";
-  if (count <= 4) return "bg-primary/75";
-  return "bg-primary";
+export interface ActivityHeatmapProps {
+  activity: Record<string, number> | undefined;
+  unavailable?: boolean;
+  referenceDate?: Date;
 }
 
-const MONTH_NAMES = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
+const LEVEL_CLASSES: Record<0 | 1 | 2 | 3 | 4, string> = {
+  0: "bg-muted/60 border-border/50",
+  1: "bg-emerald-500/30 border-emerald-500/40",
+  2: "bg-emerald-500/55 border-emerald-500/60",
+  3: "bg-emerald-500/80 border-emerald-500/85",
+  4: "bg-emerald-500 border-emerald-600",
+};
 
-interface Month {
-  key: string;
-  label: string;
-  cells: { key: string; count: number; weekday: number; column: number }[];
-}
+export function ActivityHeatmap({
+  activity,
+  unavailable = false,
+  referenceDate,
+}: ActivityHeatmapProps) {
+  if (unavailable || !activity) {
+    return (
+      <section
+        aria-label="Daily activity heatmap"
+        className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground"
+      >
+        Daily activity is currently unavailable.
+      </section>
+    );
+  }
 
-export function ActivityHeatmap({ activity }: { activity: Record<string, number> }) {
-  const scroller = useRef<HTMLDivElement>(null);
-  const { months, total } = useMemo(() => {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+  const columns = buildUtcHeatmapGrid(activity, referenceDate, 52);
+  const totalCount = Object.values(activity).reduce((sum, n) => sum + n, 0);
 
-    // Grid starts on the Sunday that is (WEEKS-1) weeks before this week.
-    const start = new Date(today);
-    start.setUTCDate(today.getUTCDate() - today.getUTCDay() - (WEEKS - 1) * 7);
-
-    const months: Month[] = [];
-    let total = 0;
-    // Split partial weeks at month boundaries without shifting the weekday rows.
-    for (const date = new Date(start); date <= today; date.setUTCDate(date.getUTCDate() + 1)) {
-      const key = date.toISOString().slice(0, 10);
-      const monthKey = key.slice(0, 7);
-      let month = months.at(-1);
-      if (!month || month.key !== monthKey) {
-        month = { key: monthKey, label: MONTH_NAMES[date.getUTCMonth()], cells: [] };
-        months.push(month);
-      }
-      const count = activity[key] ?? 0;
-      total += count;
-      const weekday = date.getUTCDay();
-      const column =
-        Math.floor((month.cells.length + (month.cells[0]?.weekday ?? weekday)) / 7) + 1;
-      month.cells.push({ key, count, weekday, column });
-    }
-    return { months, total };
-  }, [activity]);
-
-  useEffect(() => {
-    const node = scroller.current;
-    if (node) node.scrollLeft = node.scrollWidth;
-  }, []);
-
-  const grid = { display: "grid", gridTemplateRows: `repeat(7, ${CELL_SIZE}px)`, gap: CELL_GAP };
   return (
-    <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">
-        <span className="font-semibold text-foreground">{total}</span> problems solved in the last
-        52 weeks.
-      </p>
-      <div className="flex items-start gap-2 text-xs text-muted-foreground">
-        <div className="shrink-0 pt-5 text-right select-none" style={grid}>
-          {["", "Mon", "", "Wed", "", "Fri", ""].map((label, i) => (
-            <div key={i} style={{ lineHeight: CELL_SIZE + "px" }}>
-              {label}
-            </div>
-          ))}
-        </div>
-        <div
-          ref={scroller}
-          className="flex min-w-0 overflow-x-auto pb-2"
-          style={{ gap: MONTH_GAP }}
-        >
-          {months.map((month) => (
-            <div
-              key={month.key}
-              role="group"
-              aria-label={month.label + " " + month.key.slice(0, 4)}
-              className="shrink-0"
-            >
-              <div className="mb-1 h-4">{month.label}</div>
-              <div style={{ ...grid, gridAutoColumns: CELL_SIZE }}>
-                {month.cells.map((cell) => (
-                  <div
-                    key={cell.key}
-                    title={`${cell.count} solved on ${cell.key}`}
-                    className={`rounded-sm ${levelClass(cell.count)}`}
-                    style={{ gridColumn: cell.column, gridRow: cell.weekday + 1 }}
-                  />
-                ))}
-              </div>
+    <section
+      aria-label="Daily activity heatmap"
+      className="rounded-xl border border-border bg-card p-4"
+    >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-medium text-foreground">Daily activity (UTC)</h2>
+        <span className="text-xs text-muted-foreground">
+          {totalCount} {totalCount === 1 ? "submission" : "submissions"} in the last year
+        </span>
+      </div>
+      <div className="overflow-x-auto pb-1">
+        <div className="inline-flex gap-1" role="grid" aria-label="UTC activity grid">
+          {columns.map((week, weekIdx) => (
+            <div key={weekIdx} className="flex flex-col gap-1" role="row">
+              {week.map((cell) => (
+                <div
+                  key={cell.date}
+                  role="gridcell"
+                  data-date={cell.date}
+                  data-count={cell.count}
+                  data-level={cell.level}
+                  title={`${cell.date} (UTC): ${cell.count} solved`}
+                  aria-label={`${cell.date} UTC: ${cell.count} solved`}
+                  className={`size-3 rounded-[2px] border ${LEVEL_CLASSES[cell.level]}`}
+                />
+              ))}
             </div>
           ))}
         </div>
       </div>
-      {/* Legend */}
-      <div className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
-        <span>Less</span>
-        {[0, 1, 2, 3, 5].map((n) => (
-          <div
-            key={n}
-            className={`rounded-sm ${levelClass(n)}`}
-            style={{ width: CELL_SIZE, height: CELL_SIZE }}
-          />
-        ))}
-        <span>More</span>
-      </div>
-    </div>
+    </section>
   );
 }
