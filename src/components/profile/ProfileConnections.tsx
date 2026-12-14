@@ -39,27 +39,22 @@ export function ProfileConnections({
         "count_public_profile_following",
         { subject_id: profileId },
       );
-      if (error?.code === "PGRST202") return null;
       if (error) throw error;
       return data as number;
     },
   });
   const followerLabel = `${followers} ${followers === 1 ? "follower" : "followers"}`;
-  if (following.data == null) {
+  if (legacy) {
     return (
       <p aria-live="polite" className="mt-4 text-sm text-muted-foreground">
         {followerLabel}
-        {following.isError && (
-          <Button variant="link" size="sm" onClick={() => void following.refetch()}>
-            Retry following count
-          </Button>
-        )}
       </p>
     );
   }
+  const hasFollowingCount = typeof following.data === "number";
   return (
     <Dialog open={direction !== null} onOpenChange={(open) => !open && setDirection(null)}>
-      <div aria-live="polite" className="mt-3 flex flex-wrap gap-2">
+      <div aria-live="polite" className="mt-3 flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
           size="sm"
@@ -71,17 +66,33 @@ export function ProfileConnections({
         >
           {followerLabel}
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          aria-haspopup="dialog"
-          onClick={(event) => {
-            trigger.current = event.currentTarget;
-            setDirection("following");
-          }}
-        >
-          {following.data} following
-        </Button>
+        {hasFollowingCount ? (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              trigger.current = event.currentTarget;
+              setDirection("following");
+            }}
+          >
+            {following.data} following
+          </Button>
+        ) : (
+          following.isError && (
+            <span className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+              <span>Following count unavailable.</span>
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto p-0"
+                onClick={() => void following.refetch()}
+              >
+                Retry following count
+              </Button>
+            </span>
+          )
+        )}
       </div>
       <DialogContent
         className="max-h-[85dvh] overflow-y-auto"
