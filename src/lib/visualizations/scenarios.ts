@@ -99,6 +99,7 @@ const scenarios: Readonly<Record<string, readonly Scenario[]>> = {
     ["First element", "3, 1, 4, 2, 5, 9 | 1"],
     ["Full prefix", "3, 1, 4, 2, 5, 9 | 6"],
   ],
+  "dijkstra-shortest-path": [["Later relaxation", "A-B:8, A-C:2, C-B:1, B-D:2, C-D:9 | A"]],
   "unweighted-shortest-path": [
     ["Cycle", "A-B, B-C, C-A, C-D"],
     ["Disconnected", "A-B, B-C, D-E"],

@@ -513,3 +513,213 @@ export function graphDistances(raw: string) {
   );
   return steps;
 }
+
+export function dijkstra(raw: string) {
+  const parts = raw.split("|");
+
+  if (parts.length !== 2) {
+    invalid("Use weighted edges like A-B:4, A-C:2 | A.");
+  }
+
+  const sourceInput = parts[1].trim();
+
+  if (!/^[A-Za-z]$/.test(sourceInput)) {
+    invalid("The source must be a single letter from A to Z.");
+  }
+
+  const source = sourceInput.toUpperCase();
+  const edgeParts = parts[0].split(",");
+
+  if (edgeParts.length < 1 || edgeParts.length > 15) {
+    invalid("Use between 1 and 15 weighted edges.");
+  }
+
+  const edges: [string, string, number][] = [];
+  const seen = new Set<string>();
+  const adjacency = new Map<string, [string, number][]>();
+
+  for (const part of edgeParts) {
+    const match = part.trim().match(/^([A-Za-z])\s*-\s*([A-Za-z])\s*:\s*(-?\d+)$/);
+
+    if (!match) {
+      invalid("Use weighted edges in the form A-B:4.");
+    }
+
+    const [, fromInput, toInput, weightText] = match;
+    const from = fromInput.toUpperCase();
+    const to = toInput.toUpperCase();
+    const weight = Number(weightText);
+
+    if (!Number.isSafeInteger(weight)) {
+      invalid("Edge weights must be valid integers.");
+    }
+
+    if (weight < 0) {
+      invalid("Negative edge weights are not allowed.");
+    }
+
+    if (weight > 999) {
+      invalid("Edge weights must be at most 999.");
+    }
+
+    if (from === to) {
+      invalid("Self-loops are not allowed.");
+    }
+
+    const key = [from, to].sort().join("-");
+
+    if (seen.has(key)) {
+      invalid("Duplicate edges are not allowed.");
+    }
+
+    seen.add(key);
+    edges.push([from, to, weight]);
+
+    if (!adjacency.has(from)) adjacency.set(from, []);
+    if (!adjacency.has(to)) adjacency.set(to, []);
+
+    adjacency.get(from)!.push([to, weight]);
+    adjacency.get(to)!.push([from, weight]);
+  }
+
+  if (!adjacency.has(source)) {
+    invalid("The source must be a vertex in the graph.");
+  }
+
+  if (adjacency.size > 12) {
+    invalid("Use at most 12 vertices.");
+  }
+
+  const vertices = [...adjacency.keys()].sort();
+  const distances = new Map(vertices.map((node) => [node, Infinity]));
+  const visited = new Set<string>();
+
+  distances.set(source, 0);
+
+  const show = (selected?: string, currentEdge?: string) => {
+    const activeEdgeIndex = currentEdge
+      ? edges.findIndex(
+          ([from, to]) => currentEdge === `${from}-${to}` || currentEdge === `${to}-${from}`,
+        )
+      : -1;
+
+    return [
+      lane(
+        "Weighted edges",
+        edges.map(([from, to, weight]) => `${from}—${to}: ${weight}`),
+        {
+          active: activeEdgeIndex >= 0 ? [activeEdgeIndex] : [],
+        },
+      ),
+
+      lane(
+        "Tentative distances from " + source,
+        vertices.map((node) => (distances.get(node) === Infinity ? "∞" : distances.get(node)!)),
+        {
+          active: selected ? [vertices.indexOf(selected)] : [],
+          captions: vertices,
+        },
+      ),
+
+      lane("Selected / settled", [...visited].sort()),
+    ];
+  };
+
+  const steps = [
+    frame(
+      "Initialize tentative distances",
+      "Set the source to zero. Every other vertex starts at infinity.",
+      1,
+      show(),
+      {
+        Source: source,
+        "Selected vertex": "None",
+      },
+    ),
+  ];
+
+  while (visited.size < vertices.length) {
+    let selected: string | undefined;
+    let minimum = Infinity;
+
+    // Select the unvisited vertex with the smallest tentative distance.
+    for (const node of vertices) {
+      const distance = distances.get(node)!;
+
+      if (!visited.has(node) && distance < minimum) {
+        minimum = distance;
+        selected = node;
+      }
+    }
+
+    // No more reachable vertices remain.
+    if (selected === undefined) break;
+
+    // Settle the selected vertex before relaxing its edges.
+    visited.add(selected);
+
+    steps.push(
+      frame(
+        "Select and settle " + selected,
+        "Choose the unvisited vertex with the smallest finite tentative distance (" +
+          minimum +
+          ") and settle it before relaxing its edges.",
+        2,
+        show(selected),
+        {
+          "Selected vertex": selected,
+          Distance: minimum,
+        },
+      ),
+    );
+
+    // Relax every edge from the selected vertex.
+    for (const [neighbor, weight] of adjacency.get(selected)!) {
+      if (visited.has(neighbor)) continue;
+
+      const candidate = minimum + weight;
+      const previous = distances.get(neighbor)!;
+      const updated = candidate < previous;
+
+      if (updated) {
+        distances.set(neighbor, candidate);
+      }
+
+      steps.push(
+        frame(
+          updated ? "Relax edge " + selected + "—" + neighbor : "Keep distance to " + neighbor,
+          updated
+            ? `The route through ${selected} costs ${minimum} + ${weight} = ${candidate}, improving ${previous === Infinity ? "∞" : previous}.`
+            : `The route through ${selected} costs ${candidate}, which does not improve ${previous}.`,
+          3,
+          show(selected, `${selected}-${neighbor}`),
+          {
+            "Selected vertex": selected,
+            "Current edge": `${selected}-${neighbor}`,
+            "Edge weight": weight,
+            Candidate: candidate,
+            "Previous distance": previous === Infinity ? "∞" : previous,
+            Updated: updated ? "Yes" : "No",
+          },
+        ),
+      );
+    }
+  }
+
+  steps.push(
+    frame(
+      "Final shortest distances",
+      "All reachable vertices are settled. Unreachable vertices remain at infinity.",
+      5,
+      show(),
+      Object.fromEntries(
+        vertices.map((node) => [
+          "Distance to " + node,
+          distances.get(node) === Infinity ? "∞" : distances.get(node)!,
+        ]),
+      ),
+    ),
+  );
+
+  return steps;
+}

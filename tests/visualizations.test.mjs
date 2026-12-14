@@ -149,7 +149,6 @@ test("Sorting steps never mutate earlier snapshots", () => {
     "each recorded step must remain stable for prev/next navigation",
   );
 });
-
 test("Graph input parser accepts valid edges and rejects malformed input", () => {
   const valid = parseGraphInput("A-B, B-C");
   assert.equal(valid.ok, true);
@@ -163,7 +162,64 @@ test("Graph input parser accepts valid edges and rejects malformed input", () =>
   assert.equal(parseGraphInput("AB").ok, false);
   assert.equal(parseGraphInput("A-A").ok, false);
 });
+test("Dijkstra handles weighted shortest paths and edge cases", () => {
+  const definition = getVisualization("dijkstra-shortest-path");
+  assert.ok(definition, "Dijkstra lesson should be registered");
 
+  // Default graph: shortest path A -> C -> B -> D costs 5.
+  const defaultInput = definition.parseInput(definition.defaultValueText);
+  assert.equal(defaultInput.ok, true);
+
+  const defaultSteps = definition.generateSteps(defaultInput.input);
+  assert.ok(defaultSteps.length >= 3);
+
+  const finalFacts = defaultSteps.at(-1).facts;
+  const distance = (node) => finalFacts.find((fact) => fact.label === `Distance to ${node}`)?.value;
+
+  assert.equal(distance("A"), 0);
+  assert.equal(distance("C"), 2);
+  assert.equal(distance("B"), 3);
+  assert.equal(distance("D"), 5);
+  assert.equal(distance("X"), "∞");
+  assert.equal(distance("Y"), "∞");
+
+  // Zero-weight edges are valid.
+  const zeroWeight = definition.parseInput("A-B:0, B-C:2 | A");
+  assert.equal(zeroWeight.ok, true);
+
+  const zeroFacts = definition.generateSteps(zeroWeight.input).at(-1).facts;
+  assert.equal(zeroFacts.find((fact) => fact.label === "Distance to B")?.value, 0);
+  assert.equal(zeroFacts.find((fact) => fact.label === "Distance to C")?.value, 2);
+
+  // A later route must improve B's earlier tentative distance.
+  const improved = definition.parseInput("A-B:10, A-C:1, C-B:1 | A");
+  assert.equal(improved.ok, true);
+
+  const improvedSteps = definition.generateSteps(improved.input);
+  const relaxations = improvedSteps.filter(
+    (step) =>
+      step.facts.some((fact) => fact.label === "Current edge" && fact.value === "C-B") &&
+      step.facts.some((fact) => fact.label === "Updated" && fact.value === "Yes"),
+  );
+
+  assert.ok(relaxations.length > 0, "C-B should improve B's tentative distance");
+  assert.equal(improvedSteps.at(-1).facts.find((fact) => fact.label === "Distance to B")?.value, 2);
+
+  // Invalid inputs.
+  assert.equal(definition.parseInput("A-B:-1 | A").ok, false);
+  assert.equal(definition.parseInput("A-B:abc | A").ok, false);
+  assert.equal(definition.parseInput("A-B:2").ok, false);
+
+  // ASCII lowercase is accepted and normalized.
+  assert.equal(definition.parseInput("a-b:1 | a").ok, true);
+
+  // Unicode characters that uppercase to ASCII letters must be rejected.
+  assert.equal(definition.parseInput("A-ſ:1 | A").ok, false);
+  assert.equal(definition.parseInput("A-S:1 | ſ").ok, false);
+
+  // Duplicate edges are detected regardless of direction and letter case.
+  assert.equal(definition.parseInput("A-B:1, b-a:2 | A").ok, false);
+});
 test("Sorting input parser validates numeric ranges and counts", () => {
   const valid = parseSortingInput("5, 3, 1");
   assert.equal(valid.ok, true);
