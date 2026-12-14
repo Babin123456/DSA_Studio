@@ -92,6 +92,34 @@ export async function readPersonalNotes(owner: string): Promise<PersonalNote[]> 
   return notes.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+export async function visitPersonalNotes(
+  owner: string,
+  visit: (note: PersonalNote) => void,
+): Promise<void> {
+  const db = await openNotes();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const request = db.transaction(STORE).objectStore(STORE).index("owner").openCursor(owner);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) {
+          resolve();
+          return;
+        }
+        try {
+          visit(cursor.value as PersonalNote);
+          cursor.continue();
+        } catch (error) {
+          reject(error);
+        }
+      };
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export async function listPersonalNotes(owner: string) {
   return (await readPersonalNotes(owner)).map(summarizeNote);
 }

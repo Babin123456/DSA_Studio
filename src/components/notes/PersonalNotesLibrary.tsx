@@ -27,7 +27,11 @@ import {
   type NoteDraft,
   type NoteSummary,
 } from "@/lib/personal-notes";
-import { createPersonalNotesBackup, readPersonalNotesBackup } from "@/lib/personal-notes-backup";
+import {
+  createPersonalNotesBackup,
+  PersonalNotesBackupLimitError,
+  readPersonalNotesBackup,
+} from "@/lib/personal-notes-backup";
 import { PersonalNoteEditor } from "./PersonalNoteEditor";
 
 export function PersonalNotesLibrary({ owner }: { owner: string }) {
@@ -100,8 +104,12 @@ export function PersonalNotesLibrary({ owner }: { owner: string }) {
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setStatus("Notes backup downloaded.");
-    } catch {
-      setStatus("Couldn't export the notes backup. Try again.");
+    } catch (error) {
+      setStatus(
+        error instanceof PersonalNotesBackupLimitError
+          ? error.message
+          : "Couldn't export the notes backup. Try again.",
+      );
     } finally {
       setBackupTask(null);
     }
@@ -112,8 +120,12 @@ export function PersonalNotesLibrary({ owner }: { owner: string }) {
     setBackupTask("read");
     try {
       setBackupPreview(await readPersonalNotesBackup(file));
-    } catch {
-      setStatus("This file isn't a valid DSA Studio notes backup. Your saved items are unchanged.");
+    } catch (error) {
+      const reason =
+        error instanceof PersonalNotesBackupLimitError
+          ? error.message
+          : "This file isn't a valid DSA Studio notes backup.";
+      setStatus(reason + " Your saved items are unchanged.");
     } finally {
       setBackupTask(null);
     }

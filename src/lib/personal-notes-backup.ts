@@ -5,7 +5,7 @@ import {
   MAX_NOTE_TEXT,
   MAX_NOTE_TITLE,
   MAX_STROKE_POINTS,
-  readPersonalNotes,
+  visitPersonalNotes,
   type BoardPoint,
   type BoardStroke,
   type NoteAttachment,
@@ -15,6 +15,22 @@ import {
 const FORMAT = "dsa-studio-personal-notes";
 const VERSION = 1;
 const BINARY_CHUNK_SIZE = 32768;
+const MAX_BACKUP_BYTES = 24 * 1024 * 1024;
+const MAX_BACKUP_NOTES = 500;
+
+export class PersonalNotesBackupLimitError extends Error {}
+
+function checkBackupBytes(bytes: number) {
+  if (bytes > MAX_BACKUP_BYTES) {
+    throw new PersonalNotesBackupLimitError("Notes backups are limited to 24 MiB per file.");
+  }
+}
+
+function checkBackupNotes(count: number) {
+  if (count > MAX_BACKUP_NOTES) {
+    throw new PersonalNotesBackupLimitError("Notes backups are limited to 500 items per file.");
+  }
+}
 
 function invalidBackup(): never {
   throw new Error("This file is not a valid DSA Studio notes backup.");
@@ -30,30 +46,62 @@ function text(value: unknown, maxLength: number = Infinity): string {
   return value;
 }
 
-async function encodeAttachment({ id, name, blob }: NoteAttachment) {
+async function encodeAttachment(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const chunks: string[] = [];
   for (let start = 0; start < bytes.length; start += BINARY_CHUNK_SIZE) {
     chunks.push(String.fromCharCode(...bytes.subarray(start, start + BINARY_CHUNK_SIZE)));
   }
-  return { id, name, type: blob.type, data: btoa(chunks.join("")) };
+  return btoa(chunks.join(""));
+}
+
+function base64Length(bytes: number): number {
+  return Math.ceil(bytes / 3) * 4;
 }
 
 export async function createPersonalNotesBackup(owner: string): Promise<Blob> {
-  const notes = [];
-  for (const { id, kind, title, text, strokes, attachments } of await readPersonalNotes(owner)) {
-    notes.push({
-      id,
-      kind,
-      title,
-      text,
-      strokes,
-      attachments: await Promise.all(attachments.map(encodeAttachment)),
+  const header = `{"format":"${FORMAT}","version":${VERSION},"notes":[`;
+  const footer = "]}";
+  const notes: { updatedAt: number; parts: (string | Blob)[] }[] = [];
+  let size = header.length + footer.length;
+
+  await visitPersonalNotes(owner, ({ id, kind, title, text, strokes, attachments, updatedAt }) => {
+    checkBackupNotes(notes.length + 1);
+    if (notes.length) ++size; // Comma between notes.
+    const parts: (string | Blob)[] = [];
+    function append(part: string | Blob) {
+      // The Blob size is the UTF-8 byte length. Binary parts will be written as base64.
+      size += typeof part === "string" ? new Blob([part]).size : base64Length(part.size);
+      checkBackupBytes(size);
+      parts.push(part);
+    }
+
+    append(JSON.stringify({ id, kind, title, text }).slice(0, -1) + ',"strokes":[');
+    strokes.forEach((stroke, index) => {
+      if (index) append(",");
+      append(JSON.stringify(stroke));
     });
-  }
-  return new Blob([JSON.stringify({ format: FORMAT, version: VERSION, notes })], {
-    type: "application/json",
+    append('],"attachments":[');
+    attachments.forEach(({ id, name, blob }, index) => {
+      if (index) append(",");
+      append(JSON.stringify({ id, name, type: blob.type }).slice(0, -1) + ',"data":"');
+      append(blob);
+      append('"}');
+    });
+    append("]}");
+    notes.push({ updatedAt, parts });
   });
+
+  const archive = [header];
+  for (const [index, note] of notes.sort((a, b) => b.updatedAt - a.updatedAt).entries()) {
+    if (index) archive.push(",");
+    for (const part of note.parts) {
+      archive.push(typeof part === "string" ? part : await encodeAttachment(part));
+    }
+  }
+  archive.push(footer);
+
+  return new Blob(archive, { type: "application/json" });
 }
 
 function decodeAttachment(value: unknown): NoteAttachment {
@@ -61,7 +109,7 @@ function decodeAttachment(value: unknown): NoteAttachment {
   const id = text(attachment.id);
   const name = text(attachment.name);
   const type = text(attachment.type);
-  const data = text(attachment.data, Math.ceil(MAX_ATTACHMENT_BYTES / 3) * 4);
+  const data = text(attachment.data, base64Length(MAX_ATTACHMENT_BYTES));
   if (!id || !name) invalidBackup();
   const binary = atob(data);
   if (binary.length > MAX_ATTACHMENT_BYTES) invalidBackup();
@@ -130,15 +178,18 @@ function readNote(value: unknown): NoteDraft {
 }
 
 export async function readPersonalNotesBackup(file: Blob): Promise<NoteDraft[]> {
+  checkBackupBytes(file.size);
   try {
     const backup = object(JSON.parse(await file.text()));
     if (backup.format !== FORMAT || backup.version !== VERSION || !Array.isArray(backup.notes)) {
       invalidBackup();
     }
+    checkBackupNotes(backup.notes.length);
     const notes = backup.notes.map(readNote);
     if (new Set(notes.map((note) => note.id)).size !== notes.length) invalidBackup();
     return notes;
-  } catch {
+  } catch (error) {
+    if (error instanceof PersonalNotesBackupLimitError) throw error;
     return invalidBackup();
   }
 }

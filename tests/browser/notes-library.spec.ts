@@ -264,3 +264,106 @@ test("retains the original library when a backup is invalid or a write fails", a
   await expect(page.getByRole("button", { name: /First backup copy/ })).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Second backup copy/ })).toHaveCount(1);
 });
+
+test("rejects oversized backups before preview and recovers with a valid file", async ({
+  page,
+}) => {
+  await openNotes(page);
+  const original = { format: "dsa-studio-personal-notes", version: 1 };
+  const preview = page.getByRole("dialog", { name: "Review notes backup" });
+  const input = page.getByLabel("Notes backup file");
+
+  await input.evaluate((element) => {
+    const file = new File([new Uint8Array(24 * 1024 * 1024 + 1)], "oversized.json");
+    // If the oversized file is read, it fails with the malformed-backup error instead.
+    const readFile = File.prototype.text;
+    File.prototype.text = function () {
+      if (this.name === "oversized.json") throw new Error("Oversized files must not be read");
+      return readFile.call(this);
+    };
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    (element as HTMLInputElement).files = transfer.files;
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await expect(page.getByRole("status")).toHaveText(
+    "Notes backups are limited to 24 MiB per file. Your saved items are unchanged.",
+  );
+  await expect(preview).toHaveCount(0);
+
+  const item: BackupNote = {
+    id: "first",
+    kind: "note",
+    title: "Recovered after rejection",
+    text: "",
+    strokes: [],
+    attachments: [],
+  };
+  const notes = Array.from({ length: 501 }, (_, index) => ({ ...item, id: String(index) }));
+  await selectBackup(page, { ...original, notes });
+  await expect(page.getByRole("status")).toHaveText(
+    "Notes backups are limited to 500 items per file. Your saved items are unchanged.",
+  );
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Export backup" })).toBeDisabled();
+
+  await selectBackup(page, { ...original, notes: notes.slice(1) });
+  await preview.getByRole("button", { name: "Restore copies" }).click();
+  await expect(page.getByRole("status")).toHaveText("Restored 500 copies.");
+  expect((await downloadBackup(page)).notes).toHaveLength(500);
+
+  await selectBackup(page, { ...original, notes: [item] });
+  await preview.getByRole("button", { name: "Restore copies" }).click();
+  await expect(page.getByRole("status")).toHaveText("Restored 1 copy.");
+  await page.getByRole("button", { name: "Export backup" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Notes backups are limited to 500 items per file.",
+  );
+});
+
+test("export rejects an oversized combined payload before encoding attachments", async ({
+  page,
+}) => {
+  await openNotes(page);
+  const original = { format: "dsa-studio-personal-notes", version: 1 };
+  const preview = page.getByRole("dialog", { name: "Review notes backup" });
+  const note: BackupNote = {
+    id: "file-note",
+    kind: "note",
+    title: "Full-size attachment",
+    text: "A note with Unicode: 多字节",
+    strokes: [],
+    attachments: [
+      {
+        id: "attachment",
+        name: "full-size.txt",
+        type: "text/plain",
+        data: Buffer.alloc(10 * 1024 * 1024, 97).toString("base64"),
+      },
+    ],
+  };
+
+  // Send each backup separately. Each import fits, but the combined export does not.
+  for (const title of ["First attachment", "Second attachment"]) {
+    await selectBackup(page, { ...original, notes: [{ ...note, title }] });
+    await preview.getByRole("button", { name: "Restore copies" }).click();
+    await expect(page.getByRole("status")).toHaveText("Restored 1 copy.");
+    if (title === "First attachment") {
+      expect((await downloadBackup(page)).notes[0].attachments[0].data).toBe(
+        note.attachments[0].data,
+      );
+    }
+  }
+
+  await page.evaluate(() => {
+    Blob.prototype.arrayBuffer = () => {
+      throw new Error("Attachments must not be encoded when the combined backup is too large");
+    };
+  });
+  await page.getByRole("button", { name: "Export backup" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Notes backups are limited to 24 MiB per file.",
+  );
+  await expect(page.getByRole("button", { name: /First attachment/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Second attachment/ })).toBeVisible();
+});
