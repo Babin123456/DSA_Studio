@@ -94,8 +94,8 @@ export const THEME_PRESETS: ThemePreset[] = [
     description: "Classic distraction-free dark and light surfaces without illustration.",
     hasArtwork: false,
     accentColor: {
-      light: "#4F46E5",
-      dark: "#6366F1",
+      light: "#18181B",
+      dark: "#F4F4F5",
     },
   },
 ];
