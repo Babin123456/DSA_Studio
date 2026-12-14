@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Box, ChevronDown, Layers2, Link2, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
@@ -77,6 +77,8 @@ function VisualizationPlayer({
   const [customOpen, setCustomOpen] = useState(false);
   const [linkFeedback, setLinkFeedback] = useState("");
   const inputId = useId();
+  const timelineNavRef = useRef<HTMLElement>(null);
+  const activeStepRef = useRef<HTMLButtonElement>(null);
   const hasArrayOperations = definition.id === ARRAY_OPERATIONS_ID;
   const scenarios = getVisualizationScenarios(definition);
   const activeScenario = scenarios.find(
@@ -121,6 +123,41 @@ function VisualizationPlayer({
     : searchStep
       ? (steps as SortingStep[]).map((item) => item.lesson?.title ?? item.message)
       : [];
+
+  useEffect(() => {
+    const container = timelineNavRef.current;
+    const activeItem = activeStepRef.current;
+    if (!container || !activeItem) return;
+
+    const maxScrollLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+    if (maxScrollLeft <= 0) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const itemRect = activeItem.getBoundingClientRect();
+    const viewportLeft = containerRect.left + container.clientLeft;
+    const viewportRight = viewportLeft + container.clientWidth;
+
+    if (itemRect.left >= viewportLeft && itemRect.right <= viewportRight) return;
+
+    const itemLeftOffset = container.scrollLeft + (itemRect.left - viewportLeft);
+    const targetLeft =
+      itemRect.width >= container.clientWidth
+        ? itemLeftOffset
+        : itemLeftOffset - (container.clientWidth - itemRect.width) / 2;
+    const clampedLeft = Math.max(0, Math.min(maxScrollLeft, targetLeft));
+
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const behavior: ScrollBehavior = prefersReducedMotion ? "auto" : "smooth";
+
+    if (typeof container.scrollTo === "function") {
+      container.scrollTo({ left: clampedLeft, behavior });
+    } else {
+      container.scrollLeft = clampedLeft;
+    }
+  }, [player.index, titles.length]);
   const chartScale = Math.max(
     1,
     ...traceSteps.flatMap((entry) => entry.chart?.map(({ value }) => value) ?? []),
@@ -354,12 +391,14 @@ function VisualizationPlayer({
               </div>
             </div>
             <nav
+              ref={timelineNavRef}
               aria-label="Walkthrough steps"
               className="mt-3 flex gap-2 overflow-x-auto rounded-xl border border-border/70 bg-card p-2"
             >
               {titles.map((title, index) => (
                 <Button
                   key={index}
+                  ref={index === player.index ? activeStepRef : undefined}
                   type="button"
                   size="sm"
                   variant={index === player.index ? "default" : "outline"}

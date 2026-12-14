@@ -1,5 +1,5 @@
-﻿import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { InteractiveVisualizer } from "@/components/visualizations/InteractiveVisualizer";
 import { getProblem, TOPICS } from "@/data/problems";
 import {
@@ -236,5 +236,81 @@ describe("InteractiveVisualizer", () => {
     expect(timeline.value).toBe("0");
     fireEvent.click(screen.getByRole("button", { name: "Pause execution" }));
     expect(screen.getByRole("button", { name: "Play execution" })).toBeDefined();
+  });
+
+  it("scrolls the active walkthrough step into view without stealing focus and respects reduced motion", () => {
+    const originalMatchMedia = window.matchMedia;
+    let reducedMotion = false;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)" ? reducedMotion : false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      const definition = getVisualization("binary-search")!;
+      render(<InteractiveVisualizer definition={definition} />);
+
+      const nav = screen.getByRole("navigation", { name: "Walkthrough steps" });
+      const scrollToSpy = vi.fn();
+      Object.defineProperty(nav, "scrollTo", { configurable: true, value: scrollToSpy });
+      Object.defineProperty(nav, "clientWidth", { configurable: true, value: 360 });
+      Object.defineProperty(nav, "scrollWidth", { configurable: true, value: 1200 });
+      Object.defineProperty(nav, "clientLeft", { configurable: true, value: 0 });
+      Object.defineProperty(nav, "scrollLeft", { configurable: true, value: 0, writable: true });
+      vi.spyOn(nav, "getBoundingClientRect").mockReturnValue({
+        left: 16,
+        right: 376,
+        top: 0,
+        bottom: 48,
+        width: 360,
+        height: 48,
+        x: 16,
+        y: 0,
+        toJSON: () => ({}),
+      });
+
+      const stepButtons = [...nav.querySelectorAll("button")];
+      stepButtons.forEach((button, i) => {
+        vi.spyOn(button, "getBoundingClientRect").mockReturnValue({
+          left: 16 + i * 200,
+          right: 16 + i * 200 + 180,
+          top: 8,
+          bottom: 40,
+          width: 180,
+          height: 32,
+          x: 16 + i * 200,
+          y: 8,
+          toJSON: () => ({}),
+        });
+      });
+
+      const nextButton = screen.getByRole("button", { name: "Next step" });
+      nextButton.focus();
+      fireEvent.click(nextButton);
+      expect(document.activeElement).toBe(nextButton);
+      expect(scrollToSpy).toHaveBeenLastCalledWith({ left: 110, behavior: "smooth" });
+
+      fireEvent.click(nextButton);
+      expect(document.activeElement).toBe(nextButton);
+      expect(scrollToSpy).toHaveBeenLastCalledWith({ left: 310, behavior: "smooth" });
+
+      reducedMotion = true;
+      const slider = screen.getByRole<HTMLInputElement>("slider", { name: "Step timeline" });
+      slider.focus();
+      fireEvent.change(slider, { target: { value: slider.max } });
+      expect(document.activeElement).toBe(slider);
+      expect(scrollToSpy).toHaveBeenLastCalledWith({
+        left: Math.min(840, Number(slider.max) * 200 - 90),
+        behavior: "auto",
+      });
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });
