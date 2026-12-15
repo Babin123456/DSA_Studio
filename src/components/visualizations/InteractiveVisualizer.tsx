@@ -6,6 +6,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { useStepPlayer } from "@/hooks/use-step-player";
 import { DEFAULT_SCENE_CAMERA } from "@/lib/visualizations/camera";
 import { getVisualizationScenarios } from "@/lib/visualizations/scenarios";
+import {
+  clearResumableLesson,
+  readResumableLesson,
+  saveResumableLesson,
+} from "@/lib/visualizations/lesson-resume";
 import { createStepLink } from "@/lib/visualizations/share-link";
 import { ARRAY_OPERATIONS_ID } from "@/lib/visualizations/array-operations";
 import { ArrayOperationControls } from "./ArrayOperationControls";
@@ -30,6 +35,7 @@ export function InteractiveVisualizer(props: {
   initialStep?: number;
   inDialog?: boolean;
   sharedTrace?: string | null;
+  persistResume?: boolean;
 }) {
   return (
     <VisualizationPlayer
@@ -50,12 +56,14 @@ function VisualizationPlayer({
   initialStep,
   inDialog = false,
   sharedTrace,
+  persistResume = false,
 }: {
   definition: VisualizationDefinition;
   className?: string;
   initialStep?: number;
   inDialog?: boolean;
   sharedTrace?: string | null;
+  persistResume?: boolean;
 }) {
   const [restoredTrace] = useState(() =>
     typeof sharedTrace === "string" ? definition.parseInput(sharedTrace) : null,
@@ -97,6 +105,33 @@ function VisualizationPlayer({
   }, [definition, input]);
 
   const player = useStepPlayer(steps.length, speed, invalidSharedLink ? 0 : (initialStep ?? 1) - 1);
+  const isDefaultInput = input === definition.defaultInput;
+  const resumeStateRef = useRef({
+    index: player.index,
+    isDefault: isDefaultInput,
+    lessonId: definition.id,
+  });
+
+  useEffect(() => {
+    const prev = resumeStateRef.current;
+    resumeStateRef.current = {
+      index: player.index,
+      isDefault: isDefaultInput,
+      lessonId: definition.id,
+    };
+
+    if (!persistResume || prev.lessonId !== definition.id || !isDefaultInput) {
+      return;
+    }
+
+    if (player.index > 0 && (player.index !== prev.index || !prev.isDefault)) {
+      saveResumableLesson(definition.id, player.index + 1);
+    } else if (player.index === 0 && prev.index > 0 && prev.isDefault) {
+      if (readResumableLesson()?.definition.id === definition.id) {
+        clearResumableLesson();
+      }
+    }
+  }, [persistResume, definition.id, isDefaultInput, player.index]);
   const step = steps[Math.min(player.index, steps.length - 1)];
   const trace = definition.kind === "trace" ? (step as TraceStep) : undefined;
   const traceSteps = definition.kind === "trace" ? (steps as TraceStep[]) : [];
