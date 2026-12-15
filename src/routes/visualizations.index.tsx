@@ -145,7 +145,7 @@ function VisualizationsPage() {
         {resumed && (
           <section
             aria-label="Resume last lesson"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-card px-4 py-3 shadow-xs"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-4 py-3 shadow-xs"
           >
             <div className="min-w-0 space-y-0.5">
               <p className="text-xs font-semibold uppercase tracking-wide text-primary">
