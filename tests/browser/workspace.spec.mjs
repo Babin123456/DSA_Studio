@@ -132,7 +132,7 @@ test("wallpaper selections update the palette and live 3D scene", async ({ page 
   });
   await page.goto("/visualizations/bubble-sort");
   await expect(page.locator('img[src="/themes/mountain-observatory/night.webp"]')).toHaveCount(1);
-  await page.getByRole("button", { name: "3D" }).click();
+  await page.getByRole("button", { name: "3D", exact: true }).click();
   const canvas = page.getByRole("img", { name: /3D view/ });
   await expect(canvas).toBeVisible();
   const readPalette = () =>

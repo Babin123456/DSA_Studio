@@ -1,5 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Box, ChevronDown, Layers2, Link2, RotateCcw, SlidersHorizontal } from "lucide-react";
+import {
+  Box,
+  ChevronDown,
+  Clock3,
+  Layers2,
+  Link2,
+  RotateCcw,
+  SlidersHorizontal,
+} from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,7 +23,9 @@ import { createStepLink } from "@/lib/visualizations/share-link";
 import { ARRAY_OPERATIONS_ID } from "@/lib/visualizations/array-operations";
 import { ArrayOperationControls } from "./ArrayOperationControls";
 import { GraphVisualization } from "./GraphVisualization";
+import { LessonGuide } from "./LessonGuide";
 import { SortingVisualization } from "./SortingVisualization";
+import { SpatialTimeline } from "./SpatialTimeline";
 import { SpatialVisualization } from "./SpatialVisualization";
 import { TraceDetails, TraceStage } from "./TraceVisualization";
 import { VisualizationControls } from "./VisualizationControls";
@@ -80,7 +90,7 @@ function VisualizationPlayer({
   const [appliedText, setAppliedText] = useState(initialText);
   const [error, setError] = useState<string | null>(null);
   const [speed, setSpeed] = useState(1);
-  const [view, setView] = useState<"2D" | "3D">("2D");
+  const [view, setView] = useState<"2D" | "3D" | "3D + time">("2D");
   const [camera, setCamera] = useState(DEFAULT_SCENE_CAMERA);
   const [customOpen, setCustomOpen] = useState(false);
   const [linkFeedback, setLinkFeedback] = useState("");
@@ -136,6 +146,7 @@ function VisualizationPlayer({
   const trace = definition.kind === "trace" ? (step as TraceStep) : undefined;
   const traceSteps = definition.kind === "trace" ? (steps as TraceStep[]) : [];
   const searchStep = definition.kind === "search" ? (step as SortingStep) : undefined;
+  const showingSpatial = view !== "2D";
   const detail =
     trace ??
     (searchStep?.lesson && searchStep.search
@@ -256,7 +267,7 @@ function VisualizationPlayer({
   );
 
   const stage = trace ? (
-    view === "3D" ? (
+    showingSpatial ? (
       <SpatialVisualization
         scene={{ kind: "trace", step: trace, scale: chartScale }}
         camera={camera}
@@ -270,7 +281,7 @@ function VisualizationPlayer({
       input={input as GraphInput}
       step={step as GraphStep}
       spatial={
-        view === "3D" && (
+        showingSpatial && (
           <SpatialVisualization
             scene={{ kind: "graph", input: input as GraphInput, step: step as GraphStep }}
             camera={camera}
@@ -282,8 +293,11 @@ function VisualizationPlayer({
   ) : (
     <SortingVisualization
       step={step as SortingStep}
+      sequence={steps as SortingStep[]}
+      index={player.index}
+      speed={speed}
       spatial={
-        view === "3D" && (
+        showingSpatial && (
           <SpatialVisualization
             scene={{ kind: "array", step: step as SortingStep }}
             camera={camera}
@@ -384,6 +398,7 @@ function VisualizationPlayer({
             [
               { label: "2D", Icon: Layers2 },
               { label: "3D", Icon: Box },
+              { label: "3D + time", Icon: Clock3 },
             ] as const
           ).map(({ label, Icon }) => (
             <Button
@@ -460,6 +475,17 @@ function VisualizationPlayer({
           </div>
         )}
       </div>
+
+      <LessonGuide
+        key={JSON.stringify([appliedText, player.index])}
+        lessonId={definition.id}
+        step={step}
+        onPause={() => player.seek(player.index)}
+      />
+
+      {view === "3D + time" && (
+        <SpatialTimeline index={player.index} steps={steps} onSeek={player.seek} />
+      )}
 
       {initialStep !== undefined && (
         <div className="flex flex-wrap items-center gap-2">

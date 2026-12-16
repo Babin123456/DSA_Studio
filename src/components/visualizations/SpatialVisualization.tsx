@@ -70,6 +70,7 @@ export function SpatialVisualization({
   const instructionsId = useId();
   const renderedCamera = useRef(camera);
   const renderedBars = useRef<number[]>([]);
+  const graphMotion = useRef<{ step: GraphStep; startedAt: number } | null>(null);
   const [modelLabel, setModelLabel] = useState("");
   const trace = scene.kind === "trace" ? scene.step : undefined;
   const traceScale = scene.kind === "trace" ? scene.scale : 1;
@@ -133,6 +134,11 @@ export function SpatialVisualization({
       values.length === previousBars.length &&
       values.some((value, index) => value !== previousBars[index]);
     const startedAt = performance.now();
+    if (scene.kind === "graph" && graphMotion.current?.step !== scene.step) {
+      graphMotion.current = { step: scene.step, startedAt };
+    }
+    const edgeStart =
+      scene.kind === "graph" && scene.step.activeEdge ? graphMotion.current?.startedAt : undefined;
 
     function draw(now: number) {
       if (!canvas || !ctx) return;
@@ -191,9 +197,15 @@ export function SpatialVisualization({
               );
         drawArray(ctx, project, scene.step, renderedBars.current, color);
       }
-      if (scene.kind === "graph") drawGraph(ctx, project, scene.input, scene.step, color);
+      const edgeProgress =
+        edgeStart === undefined || reducedMotion.matches
+          ? 1
+          : Math.max(0, Math.min(1, (now - edgeStart) / 225));
+      if (scene.kind === "graph") {
+        drawGraph(ctx, project, scene.input, scene.step, color, edgeProgress);
+      }
       if (model) drawTraceModel(ctx, project, model, color);
-      if (moving || progress < 1) frame = requestAnimationFrame(draw);
+      if (moving || progress < 1 || edgeProgress < 1) frame = requestAnimationFrame(draw);
     }
 
     function schedule() {
@@ -453,6 +465,7 @@ function drawGraph(
   input: GraphInput,
   step: GraphStep,
   color: SceneColor,
+  edgeProgress: number,
 ) {
   const nodes = graphNodes(input);
   const positions = new Map(
@@ -473,13 +486,32 @@ function drawGraph(
     const start = positions.get(a);
     const end = positions.get(b);
     if (!start || !end) continue;
-    const active = step.activeEdge?.includes(a) && step.activeEdge.includes(b);
+    const active =
+      (step.activeEdge?.[0] === a && step.activeEdge[1] === b) ||
+      (step.activeEdge?.[0] === b && step.activeEdge[1] === a);
     ctx.strokeStyle = color(active ? "--primary" : "--muted-foreground");
     ctx.lineWidth = active ? 3 : 1.4;
     ctx.beginPath();
     ctx.moveTo(start.x, start.y);
     ctx.lineTo(end.x, end.y);
     ctx.stroke();
+  }
+  if (step.activeEdge) {
+    const from = positions.get(step.activeEdge[0]);
+    const to = positions.get(step.activeEdge[1]);
+    if (from && to) {
+      const distance = 0.2 + 0.6 * (1 - (1 - edgeProgress) ** 2);
+      ctx.fillStyle = color("--warning");
+      ctx.beginPath();
+      ctx.arc(
+        from.x + (to.x - from.x) * distance,
+        from.y + (to.y - from.y) * distance,
+        5,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
   }
   const ordered = [...positions].sort((a, b) => a[1].depth - b[1].depth);
   const radius = nodes.length > 17 ? 12 : nodes.length > 10 ? 16 : 22;

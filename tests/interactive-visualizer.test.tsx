@@ -1,6 +1,9 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InteractiveVisualizer } from "@/components/visualizations/InteractiveVisualizer";
+import { SpatialTimeline } from "@/components/visualizations/SpatialTimeline";
+import { getSwapPair } from "@/lib/visualizations/swap-motion";
+import { generateBubbleSortSteps, generateMergeSortSteps } from "@/lib/visualizations/sorting";
 import {
   clearResumableLesson,
   LESSON_RESUME_STORAGE_KEY,
@@ -18,6 +21,64 @@ import { getVisualizationScenarios } from "@/lib/visualizations/scenarios";
 afterEach(cleanup);
 
 describe("InteractiveVisualizer", () => {
+  it("lets learners predict a binary-search move and clears the answer after seeking", () => {
+    render(<InteractiveVisualizer definition={getVisualization("binary-search")!} />);
+    const next = screen.getByRole("button", { name: "Next step" });
+    fireEvent.click(next);
+    const firstGuide = within(screen.getByRole("complementary", { name: "Step guide" }));
+    fireEvent.click(firstGuide.getByRole("button", { name: "Left half" }));
+    expect(firstGuide.getByRole("status").textContent).toContain("Try again");
+    fireEvent.click(firstGuide.getByRole("button", { name: "Right half" }));
+    expect(firstGuide.getByRole("status").textContent).toContain("Keep the right half");
+
+    fireEvent.click(next);
+    fireEvent.click(next);
+    const nextGuide = within(screen.getByRole("complementary", { name: "Step guide" }));
+    expect(nextGuide.queryByRole("status")).toBeNull();
+    fireEvent.click(nextGuide.getByRole("button", { name: "Left half" }));
+    expect(nextGuide.getByRole("status").textContent).toContain("Keep the left half");
+
+    fireEvent.click(next);
+    fireEvent.click(next);
+    const finalGuide = within(screen.getByRole("complementary", { name: "Step guide" }));
+    fireEvent.click(finalGuide.getByRole("button", { name: "Found it" }));
+    expect(finalGuide.getByRole("status").textContent).toContain("matches the target");
+  });
+
+  it("offers only available frames in the spatial timeline", () => {
+    const onSeek = vi.fn();
+    const { rerender } = render(
+      <SpatialTimeline
+        index={0}
+        steps={[{ message: "Start" }, { message: "Compare" }]}
+        onSeek={onSeek}
+      />,
+    );
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Before/ }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /After.*Compare/ }));
+    expect(onSeek).toHaveBeenCalledWith(1);
+    rerender(
+      <SpatialTimeline
+        index={1}
+        steps={[{ message: "Start" }, { message: "Compare" }]}
+        onSeek={onSeek}
+      />,
+    );
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /After/ }).disabled).toBe(true);
+  });
+
+  it("moves only bars that trade positions and leaves equal values or merge writes still", () => {
+    const [start, swap] = generateBubbleSortSteps({ values: [4, -2, 4] });
+    expect(getSwapPair(start, swap)).toEqual([0, 1]);
+    const [equal, check] = generateBubbleSortSteps({ values: [4, 4] });
+    expect(getSwapPair(equal, check)).toBeNull();
+
+    const merge = generateMergeSortSteps({ values: [4, -2] });
+    expect(merge.slice(1).every((step, index) => getSwapPair(merge[index], step) === null)).toBe(
+      true,
+    );
+  });
+
   it("resolves related practice IDs against the catalog and ignores inherited keys", () => {
     expect(getRelatedPracticeProblems("binary-search", getProblem).map(({ id }) => id)).toEqual([
       "binary-search",
