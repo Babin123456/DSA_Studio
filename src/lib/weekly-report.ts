@@ -29,21 +29,32 @@ export function buildWeeklyProgressReport(
   records: WeeklyCompletionRecord[],
   referenceDate: Date = new Date(),
 ): WeeklyReportSummary {
-  const endUtc = new Date(
+  const startUtc = new Date(
     Date.UTC(
       referenceDate.getUTCFullYear(),
       referenceDate.getUTCMonth(),
-      referenceDate.getUTCDate(),
-      23,
-      59,
-      59,
+      referenceDate.getUTCDate() - 6,
+      0,
+      0,
+      0,
+      0,
     ),
   );
-  const startUtc = new Date(endUtc.getTime() - 6 * 86_400_000);
-  startUtc.setUTCHours(0, 0, 0, 0);
+  const endExclusiveUtc = new Date(
+    Date.UTC(
+      referenceDate.getUTCFullYear(),
+      referenceDate.getUTCMonth(),
+      referenceDate.getUTCDate() + 1,
+      0,
+      0,
+      0,
+      0,
+    ),
+  );
+  const endDisplayUtc = new Date(endExclusiveUtc.getTime() - 86_400_000);
 
   const startMs = startUtc.getTime();
-  const endMs = endUtc.getTime();
+  const endMs = endExclusiveUtc.getTime();
 
   const topicCoverage: Record<string, number> = {};
   let completedThisWeek = 0;
@@ -53,7 +64,7 @@ export function buildWeeklyProgressReport(
     if (r.completedAt) {
       hasHistoricalTimestamps = true;
       const ms = Date.parse(r.completedAt);
-      if (Number.isFinite(ms) && ms >= startMs && ms <= endMs) {
+      if (Number.isFinite(ms) && ms >= startMs && ms < endMs) {
         completedThisWeek += 1;
         topicCoverage[r.topic] = (topicCoverage[r.topic] ?? 0) + 1;
       }
@@ -80,7 +91,7 @@ export function buildWeeklyProgressReport(
 
   return {
     weekStartIso: startUtc.toISOString().slice(0, 10),
-    weekEndIso: endUtc.toISOString().slice(0, 10),
+    weekEndIso: endDisplayUtc.toISOString().slice(0, 10),
     completedThisWeek,
     topicCoverage,
     dueRevisionCount: dueRevisions.length,
