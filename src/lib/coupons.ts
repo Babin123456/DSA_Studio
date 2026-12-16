@@ -53,12 +53,21 @@ export function validateCouponOffer(
     appliesToRenewals: false,
   };
 
+  if (!Number.isSafeInteger(input.baseAmountCents) || input.baseAmountCents < 0) {
+    return { ...baseResult, reason: "Invalid checkout amount." };
+  }
+
   if (!offer || !offer.active || offer.code.toUpperCase() !== normalizedCode) {
     return { ...baseResult, reason: "Coupon code not found or inactive." };
   }
 
   const nowMs = Date.parse(input.nowIso ?? new Date().toISOString());
-  if (nowMs < Date.parse(offer.validFromIso) || nowMs > Date.parse(offer.validUntilIso)) {
+  const fromMs = Date.parse(offer.validFromIso);
+  const untilMs = Date.parse(offer.validUntilIso);
+  if (!Number.isFinite(nowMs) || !Number.isFinite(fromMs) || !Number.isFinite(untilMs)) {
+    return { ...baseResult, reason: "Invalid coupon validity window." };
+  }
+  if (nowMs < fromMs || nowMs > untilMs) {
     return { ...baseResult, reason: "This coupon code has expired or is not yet active." };
   }
 
