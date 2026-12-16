@@ -30,6 +30,7 @@ export interface InteractionRecord {
   opened?: boolean;
   dismissed?: boolean;
   completed?: boolean;
+  needsRevision?: boolean;
 }
 
 export interface OfflineEvaluationMetrics {
@@ -121,11 +122,13 @@ export function evaluateRecommendationsTimeSplit(
   const future = interactions.filter((r) => Date.parse(r.completedAt) > splitMs);
 
   const pastCompletedIds = new Set(past.filter((r) => r.completed).map((r) => r.problemId));
+  const pastRevisionIds = new Set(past.filter((r) => r.needsRevision).map((r) => r.problemId));
   const futureTargetIds = new Set(future.filter((r) => r.completed).map((r) => r.problemId));
 
   const hydratedCandidates = candidates.map((c) => ({
     ...c,
     completed: pastCompletedIds.has(c.id),
+    needsRevision: pastRevisionIds.has(c.id),
   }));
 
   const recs = recommendPracticeProblems(hydratedCandidates, { limit: k });
