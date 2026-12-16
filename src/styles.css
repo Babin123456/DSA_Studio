@@ -853,6 +853,65 @@ body {
   }
 }
 
+.lesson-presentation {
+  position: static;
+  display: block;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  color: inherit;
+  background: transparent;
+}
+
+.lesson-presentation[data-lesson-presentation="expanded"],
+.lesson-presentation:fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100%;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--foreground);
+  background: var(--background);
+  padding: env(safe-area-inset-top) max(0.5rem, env(safe-area-inset-right))
+    max(0.75rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+}
+
+.lesson-presentation:not([data-lesson-presentation="inline"]) > .lesson-presentation-content {
+  width: min(100%, 90rem);
+  margin: 0 auto;
+  padding: 0.5rem;
+}
+
+.lesson-presentation:not([data-lesson-presentation="inline"]) .lesson-presentation-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  padding-block: 0.35rem;
+  background: var(--background);
+}
+
+.lesson-presentation:not([data-lesson-presentation="inline"]) .lesson-playback-controls button {
+  min-height: 2.5rem;
+}
+
+.lesson-presentation:not([data-lesson-presentation="inline"]) .lesson-spatial-canvas {
+  height: clamp(15rem, 52dvh, 44rem);
+  max-width: none;
+  touch-action: none;
+}
+
+@media (orientation: landscape) and (max-height: 550px) {
+  .lesson-presentation:not([data-lesson-presentation="inline"]) .lesson-presentation-toolbar {
+    position: static;
+  }
+}
+
 .visualization-stage {
   position: relative;
   background-color: var(--surface);

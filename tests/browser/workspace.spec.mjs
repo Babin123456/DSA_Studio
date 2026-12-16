@@ -224,3 +224,68 @@ test("Merge Sort exposes splits and Binary Search respects reduced motion", asyn
   await expect(ruledOut).toBeVisible();
   await expect(ruledOut).toHaveCSS("animation-name", "none");
 });
+
+test("fullscreen keeps the 3D step and moves pieces with touch or mouse", async ({
+  page,
+  isMobile,
+  context,
+}) => {
+  if (isMobile) {
+    await page.addInitScript(() => {
+      Object.defineProperty(document, "fullscreenEnabled", { value: false });
+    });
+  }
+  await page.goto("/visualizations/bubble-sort");
+  const player = page.getByRole("region", { name: "Bubble Sort player" });
+  await expect(player).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
+  await player.getByRole("button", { name: "3D", exact: true }).click();
+  await player.getByRole("button", { name: "Enter fullscreen" }).click();
+
+  const presentation = page.getByRole("dialog", { name: "Bubble Sort fullscreen" });
+  await expect(presentation).toBeVisible();
+  if (isMobile) await expect(presentation).toHaveAttribute("data-lesson-presentation", "expanded");
+  await expect(presentation.getByRole("button", { name: "Next step", exact: true })).toBeEnabled();
+  const timeline = presentation.getByRole("slider", { name: "Step timeline" });
+  const previousStep = await timeline.getAttribute("aria-valuetext");
+  await presentation.getByRole("combobox", { name: "3D graphics" }).selectOption("simple");
+  await presentation.getByRole("button", { name: "Move pieces", exact: true }).click();
+  const canvas = presentation.getByRole("img", { name: /3D view/ });
+  await canvas.scrollIntoViewIfNeeded();
+  const point = await canvas.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const scale = Math.min(rect.width / 680, rect.height / 320);
+    return {
+      x: rect.x + (rect.width - 680 * scale) / 2 + 474 * scale,
+      y: rect.y + (rect.height - 320 * scale) / 2 + 153 * scale,
+    };
+  });
+
+  if (isMobile) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ ...point, id: 0 }],
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: point.x + 21, y: point.y - 17, id: 0 }],
+    });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } else {
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    await page.mouse.move(point.x + 35, point.y - 24, { steps: 4 });
+    await page.mouse.up();
+  }
+  const reset = presentation.getByRole("button", { name: "Reset pieces" });
+  await expect(reset).toBeVisible();
+  await expect(timeline).toHaveAttribute("aria-valuetext", previousStep);
+  await reset.click();
+  await expect(reset).toHaveCount(0);
+  await presentation.getByRole("button", { name: "Exit fullscreen" }).click();
+  await expect(player.getByRole("button", { name: "Enter fullscreen" })).toBeVisible();
+  await expect(player.getByRole("slider", { name: "Step timeline" })).toHaveAttribute(
+    "aria-valuetext",
+    previousStep,
+  );
+});

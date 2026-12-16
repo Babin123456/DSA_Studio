@@ -1,9 +1,15 @@
+import { DEFAULT_SCENE_CAMERA } from "@/lib/visualizations/camera";
 import { useMemo, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  FullscreenButton,
+  LessonPresentation,
+} from "@/components/visualizations/LessonPresentation";
+import { SpatialVisualization } from "@/components/visualizations/SpatialVisualization";
 import { SortingVisualization } from "@/components/visualizations/SortingVisualization";
 import { VisualizationControls } from "@/components/visualizations/VisualizationControls";
 import { useStepPlayer } from "@/hooks/use-step-player";
@@ -138,22 +144,31 @@ function SortingComparisonPage() {
           </fieldset>
         </form>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <SortingPanel
-            key={"left-" + left.id + "-" + applied.run}
-            side="Left"
-            lesson={left}
-            input={applied.input}
-            interactive={hydrated}
-          />
-          <SortingPanel
-            key={"right-" + right.id + "-" + applied.run}
-            side="Right"
-            lesson={right}
-            input={applied.input}
-            interactive={hydrated}
-          />
-        </div>
+        <LessonPresentation label="Compare sorting">
+          {(presentation) => (
+            <div className="space-y-3">
+              <div className="lesson-presentation-toolbar flex justify-end">
+                <FullscreenButton presentation={presentation} disabled={!hydrated} />
+              </div>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <SortingPanel
+                  key={"left-" + left.id + "-" + applied.run}
+                  side="Left"
+                  lesson={left}
+                  input={applied.input}
+                  interactive={hydrated}
+                />
+                <SortingPanel
+                  key={"right-" + right.id + "-" + applied.run}
+                  side="Right"
+                  lesson={right}
+                  input={applied.input}
+                  interactive={hydrated}
+                />
+              </div>
+            </div>
+          )}
+        </LessonPresentation>
       </div>
     </AppShell>
   );
@@ -172,6 +187,8 @@ function SortingPanel({
 }) {
   const steps = useMemo(() => lesson.generateSteps(input), [lesson, input]);
   const [speed, setSpeed] = useState(1);
+  const [spatial, setSpatial] = useState(false);
+  const [camera, setCamera] = useState(DEFAULT_SCENE_CAMERA);
   const player = useStepPlayer(steps.length, speed);
   const step = steps[player.index];
   return (
@@ -179,7 +196,19 @@ function SortingPanel({
       aria-label={side + " sorting player"}
       className="min-w-0 space-y-3 rounded-xl border border-border/70 bg-card p-4"
     >
-      <h3 className="text-lg font-semibold">{lesson.name}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-semibold">{lesson.name}</h3>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          aria-pressed={spatial}
+          disabled={!interactive}
+          onClick={() => setSpatial(!spatial)}
+        >
+          3D view
+        </Button>
+      </div>
       <fieldset disabled={!interactive} className="min-w-0">
         <VisualizationControls
           index={player.index}
@@ -196,7 +225,21 @@ function SortingPanel({
           onSpeedChange={setSpeed}
         />
       </fieldset>
-      <SortingVisualization step={step} />
+      <SortingVisualization
+        step={step}
+        sequence={steps}
+        index={player.index}
+        speed={speed}
+        spatial={
+          spatial && (
+            <SpatialVisualization
+              scene={{ kind: "array", step }}
+              camera={camera}
+              setCamera={setCamera}
+            />
+          )
+        }
+      />
     </section>
   );
 }

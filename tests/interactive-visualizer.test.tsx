@@ -1,3 +1,8 @@
+import {
+  createSpatialProjection,
+  unprojectOnPlane,
+} from "@/components/visualizations/spatial-geometry";
+import { constrainOffset, locatePiece } from "@/components/visualizations/spatial-pieces";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InteractiveVisualizer } from "@/components/visualizations/InteractiveVisualizer";
@@ -27,6 +32,27 @@ import { getVisualizationScenarios } from "@/lib/visualizations/scenarios";
 afterEach(cleanup);
 
 describe("InteractiveVisualizer", () => {
+  it("picks the foremost 3D object and keeps its drag center on the stage", () => {
+    const first = { id: "back", left: 10, right: 35, top: 20, bottom: 50, depth: 0 };
+    const second = { ...first, id: "front", depth: 25 };
+    expect(locatePiece([second, first], { x: 22, y: 31 })?.id).toBe("front");
+    expect(locatePiece([second, first], { x: 0, y: 0 })).toBeUndefined();
+    expect(constrainOffset({ x: 800, y: -400 }, second, { x: 0, y: 0 }, 680, 320)).toEqual({
+      x: 635.5,
+      y: -13,
+    });
+  });
+
+  it("maps a dragged screen position back to the same custom scene depth", () => {
+    const camera = { yaw: -22, pitch: 24, zoom: 125 };
+    const project = createSpatialProjection(camera, 680, 320);
+    const original = [107, -33, 49] as const;
+    const screenPoint = project([...original]);
+    const result = unprojectOnPlane(camera, 680, 320, screenPoint, original[2]);
+    expect(result?.x).toBeCloseTo(original[0]);
+    expect(result?.y).toBeCloseTo(original[1]);
+  });
+
   it("lets learners predict a binary-search move and clears the answer after seeking", () => {
     render(<InteractiveVisualizer definition={getVisualization("binary-search")!} />);
     const next = screen.getByRole("button", { name: "Next step" });

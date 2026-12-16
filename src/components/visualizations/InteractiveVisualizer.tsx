@@ -26,6 +26,7 @@ import { DijkstraVisualization } from "./DijkstraVisualization";
 import { MergeSortScene } from "./MergeSortScene";
 import { ArrayOperationControls } from "./ArrayOperationControls";
 import { GraphVisualization } from "./GraphVisualization";
+import { FullscreenButton, LessonPresentation } from "./LessonPresentation";
 import { LessonGuide } from "./LessonGuide";
 import { SortingVisualization } from "./SortingVisualization";
 import { SpatialTimeline } from "./SpatialTimeline";
@@ -328,6 +329,7 @@ function VisualizationPlayer({
   ) : trace ? (
     showingSpatial ? (
       <SpatialVisualization
+        key={appliedText}
         scene={{ kind: "trace", step: trace, scale: chartScale }}
         camera={camera}
         setCamera={setCamera}
@@ -342,6 +344,7 @@ function VisualizationPlayer({
       spatial={
         showingSpatial && (
           <SpatialVisualization
+            key={appliedText}
             scene={{ kind: "graph", input: input as GraphInput, step: step as GraphStep }}
             camera={camera}
             setCamera={setCamera}
@@ -369,6 +372,7 @@ function VisualizationPlayer({
       spatial={
         showingSpatial && (
           <SpatialVisualization
+            key={appliedText}
             scene={{ kind: "array", step: step as SortingStep }}
             camera={camera}
             setCamera={setCamera}
@@ -379,265 +383,282 @@ function VisualizationPlayer({
   );
 
   return (
-    <div
-      role="region"
-      aria-label={definition.name + " player"}
-      aria-busy={!ready}
-      aria-keyshortcuts="ArrowLeft ArrowRight"
-      tabIndex={0}
-      className={
-        "space-y-3.5 rounded-xl pb-[env(safe-area-inset-bottom)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
-        className
-      }
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey)
-          return;
-        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-          event.preventDefault();
-          if (event.key === "ArrowLeft") player.prev();
-          else player.next();
-        }
-      }}
-    >
-      {invalidSharedLink && (
-        <p role="alert" className="text-sm text-muted-foreground">
-          This shared input is invalid. The default example has been loaded.
-        </p>
-      )}
-      {hasArrayOperations && (
-        <ArrayOperationControls
-          defaultText={definition.defaultValueText}
-          initialTrace={restoredTrace?.ok ? initialText : undefined}
-          atEnd={player.atEnd}
-          hasRun={input !== definition.defaultInput}
-          onRun={(input, text) => {
-            player.reset();
-            setInput(input);
-            setAppliedText(text);
+    <LessonPresentation label={definition.name}>
+      {(presentation) => (
+        <div
+          role="region"
+          aria-label={definition.name + " player"}
+          aria-busy={!ready}
+          aria-keyshortcuts="ArrowLeft ArrowRight"
+          tabIndex={0}
+          className={
+            "space-y-3.5 rounded-xl pb-[env(safe-area-inset-bottom)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
+            className
+          }
+          onKeyDown={(event) => {
+            if (
+              event.target !== event.currentTarget ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey
+            )
+              return;
+            if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+              event.preventDefault();
+              if (event.key === "ArrowLeft") player.prev();
+              else player.next();
+            }
           }}
-          onRestore={restoreDefault}
-        />
-      )}
-      {scenarios.length > 0 && (
-        <div className="space-y-1.5">
-          <div
-            role="group"
-            aria-label="Input scenarios"
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            <span className="mr-1 text-xs font-semibold text-muted-foreground">Try a case</span>
-            <Button
-              type="button"
-              size="sm"
-              variant={appliedText === definition.defaultValueText ? "secondary" : "outline"}
-              aria-pressed={appliedText === definition.defaultValueText}
-              onClick={restoreDefault}
-            >
-              Default
-            </Button>
-            {scenarios.map(([label, text, lookFor]) => (
-              <Button
-                key={label}
-                type="button"
-                size="sm"
-                variant={appliedText === text ? "secondary" : "outline"}
-                aria-pressed={appliedText === text}
-                aria-describedby={appliedText === text && lookFor ? scenarioNoteId : undefined}
-                title={lookFor || undefined}
-                onClick={() => applyInput(text)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-          {activeScenario?.[2] && (
-            <p id={scenarioNoteId} className="text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">Look for: </span>
-              {activeScenario[2]}
+        >
+          {invalidSharedLink && (
+            <p role="alert" className="text-sm text-muted-foreground">
+              This shared input is invalid. The default example has been loaded.
             </p>
+          )}
+          {hasArrayOperations && (
+            <ArrayOperationControls
+              defaultText={definition.defaultValueText}
+              initialTrace={restoredTrace?.ok ? initialText : undefined}
+              atEnd={player.atEnd}
+              hasRun={input !== definition.defaultInput}
+              onRun={(input, text) => {
+                player.reset();
+                setInput(input);
+                setAppliedText(text);
+              }}
+              onRestore={restoreDefault}
+            />
+          )}
+          {scenarios.length > 0 && (
+            <div className="space-y-1.5">
+              <div
+                role="group"
+                aria-label="Input scenarios"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                <span className="mr-1 text-xs font-semibold text-muted-foreground">Try a case</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={appliedText === definition.defaultValueText ? "secondary" : "outline"}
+                  aria-pressed={appliedText === definition.defaultValueText}
+                  onClick={restoreDefault}
+                >
+                  Default
+                </Button>
+                {scenarios.map(([label, text, lookFor]) => (
+                  <Button
+                    key={label}
+                    type="button"
+                    size="sm"
+                    variant={appliedText === text ? "secondary" : "outline"}
+                    aria-pressed={appliedText === text}
+                    aria-describedby={appliedText === text && lookFor ? scenarioNoteId : undefined}
+                    title={lookFor || undefined}
+                    onClick={() => applyInput(text)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+              {activeScenario?.[2] && (
+                <p id={scenarioNoteId} className="text-xs text-muted-foreground">
+                  <span className="font-semibold text-foreground">Look for: </span>
+                  {activeScenario[2]}
+                </p>
+              )}
+            </div>
+          )}
+          <div className="lesson-presentation-toolbar">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
+              {presentation.fullscreen && (
+                <h2 className="w-full text-sm font-semibold text-foreground">{definition.name}</h2>
+              )}
+              <FullscreenButton presentation={presentation} disabled={!ready} />
+              <div
+                role="group"
+                aria-label="Visualization view"
+                className="inline-flex items-center gap-0.5 rounded-lg border border-border/70 bg-surface-muted p-0.5"
+              >
+                {(
+                  [
+                    { label: "2D", Icon: Layers2 },
+                    { label: "3D", Icon: Box },
+                    { label: "3D + time", Icon: Clock3 },
+                  ] as const
+                ).map(({ label, Icon }) => (
+                  <Button
+                    key={label}
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className={
+                      "h-8 gap-1.5 rounded-md px-2.5 " +
+                      (label === view
+                        ? "bg-card text-primary shadow-xs hover:bg-card"
+                        : "text-muted-foreground")
+                    }
+                    aria-pressed={label === view}
+                    onClick={() => setView(label)}
+                  >
+                    <Icon aria-hidden="true" className="size-3.5" />
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            {presentation.fullscreen && controls}
+          </div>
+          <div className="@container">
+            {detail ? (
+              <>
+                <div className="grid min-w-0 gap-3 @min-[48rem]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] @min-[48rem]:grid-rows-[auto_1fr]">
+                  <div className="min-w-0 @min-[48rem]:col-start-1">{stage}</div>
+                  <div
+                    className={`self-start sticky ${inDialog ? "top-0" : "top-14"} z-20 min-w-0 @min-[48rem]:static @min-[48rem]:col-start-1`}
+                  >
+                    {!presentation.fullscreen && controls}
+                  </div>
+                  <div className="min-w-0 @min-[48rem]:col-start-2 @min-[48rem]:row-start-1 @min-[48rem]:row-span-2">
+                    <TraceDetails
+                      step={detail}
+                      code={definition.theory.pseudocode}
+                      index={player.index}
+                      total={steps.length}
+                    />
+                  </div>
+                </div>
+                <nav
+                  ref={timelineNavRef}
+                  aria-label="Walkthrough steps"
+                  className="mt-3 flex gap-2 overflow-x-auto rounded-xl border border-border/70 bg-card p-2"
+                >
+                  {titles.map((title, index) => (
+                    <Button
+                      key={index}
+                      ref={index === player.index ? activeStepRef : undefined}
+                      type="button"
+                      size="sm"
+                      variant={index === player.index ? "default" : "outline"}
+                      aria-current={index === player.index ? "step" : undefined}
+                      className="shrink-0"
+                      onClick={() => player.seek(index)}
+                    >
+                      <span className="tabular-nums">{index + 1}.</span> {title}
+                    </Button>
+                  ))}
+                </nav>
+              </>
+            ) : (
+              <div className="space-y-3">
+                {stage}
+                {!presentation.fullscreen && controls}
+                <p
+                  role="status"
+                  className="rounded-lg border border-border/80 bg-surface-muted/80 px-3.5 py-2.5 text-sm text-foreground"
+                >
+                  <span className="mr-1.5 font-semibold text-primary">
+                    Step {player.index + 1}:
+                  </span>
+                  {step.message}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <LessonGuide
+            key={JSON.stringify([appliedText, player.index])}
+            lessonId={definition.id}
+            step={step}
+            onPause={() => player.seek(player.index)}
+          />
+
+          {view === "3D + time" && (
+            <SpatialTimeline
+              key={appliedText}
+              index={player.index}
+              steps={steps}
+              onSeek={player.seek}
+            />
+          )}
+
+          {initialStep !== undefined && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={copyStepLink}>
+                <Link2 aria-hidden="true" />
+                {input === definition.defaultInput ? "Copy step link" : "Copy custom step link"}
+              </Button>
+              <span role="status" className="break-all text-xs text-muted-foreground">
+                {linkFeedback}
+              </span>
+            </div>
+          )}
+
+          {/* Custom Input Accordion */}
+          {!hasArrayOperations && (
+            <Collapsible
+              open={customOpen}
+              onOpenChange={setCustomOpen}
+              className="rounded-lg border border-border/70 bg-surface/80 p-3"
+            >
+              <CollapsibleTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-between text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+                    Custom input
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`h-4 w-4 transition-transform ${customOpen ? "rotate-180" : ""}`}
+                  />
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="pt-3">
+                <div className="space-y-2">
+                  <label htmlFor={inputId} className="text-xs font-medium text-foreground">
+                    {definition.inputHint}
+                  </label>
+                  <Textarea
+                    id={inputId}
+                    value={raw}
+                    onChange={(e) => {
+                      setRaw(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    rows={3}
+                    className="font-mono text-xs bg-surface border-border text-foreground"
+                    aria-invalid={!!error}
+                    aria-describedby={error ? `${inputId}-error` : undefined}
+                  />
+                  {error && (
+                    <p
+                      id={`${inputId}-error`}
+                      role="alert"
+                      className="text-xs font-medium text-destructive"
+                    >
+                      {error}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button type="button" size="sm" onClick={() => applyInput(raw)}>
+                      Apply input
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={restoreDefault}>
+                      <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                      Restore default
+                    </Button>
+                  </div>
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
-        <h2 className="text-sm font-semibold text-foreground">Interactive playback</h2>
-        <div
-          role="group"
-          aria-label="Visualization view"
-          className="inline-flex items-center gap-0.5 rounded-lg border border-border/70 bg-surface-muted p-0.5"
-        >
-          {(
-            [
-              { label: "2D", Icon: Layers2 },
-              { label: "3D", Icon: Box },
-              { label: "3D + time", Icon: Clock3 },
-            ] as const
-          ).map(({ label, Icon }) => (
-            <Button
-              key={label}
-              type="button"
-              size="sm"
-              variant="ghost"
-              className={
-                "h-8 gap-1.5 rounded-md px-2.5 " +
-                (label === view
-                  ? "bg-card text-primary shadow-xs hover:bg-card"
-                  : "text-muted-foreground")
-              }
-              aria-pressed={label === view}
-              onClick={() => setView(label)}
-            >
-              <Icon aria-hidden="true" className="size-3.5" />
-              {label}
-            </Button>
-          ))}
-        </div>
-      </div>
-      <div className="@container">
-        {detail ? (
-          <>
-            <div className="grid min-w-0 gap-3 @min-[48rem]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] @min-[48rem]:grid-rows-[auto_1fr]">
-              <div className="min-w-0 @min-[48rem]:col-start-1">{stage}</div>
-              <div
-                className={`self-start sticky ${inDialog ? "top-0" : "top-14"} z-20 min-w-0 @min-[48rem]:static @min-[48rem]:col-start-1`}
-              >
-                {controls}
-              </div>
-              <div className="min-w-0 @min-[48rem]:col-start-2 @min-[48rem]:row-start-1 @min-[48rem]:row-span-2">
-                <TraceDetails
-                  step={detail}
-                  code={definition.theory.pseudocode}
-                  index={player.index}
-                  total={steps.length}
-                />
-              </div>
-            </div>
-            <nav
-              ref={timelineNavRef}
-              aria-label="Walkthrough steps"
-              className="mt-3 flex gap-2 overflow-x-auto rounded-xl border border-border/70 bg-card p-2"
-            >
-              {titles.map((title, index) => (
-                <Button
-                  key={index}
-                  ref={index === player.index ? activeStepRef : undefined}
-                  type="button"
-                  size="sm"
-                  variant={index === player.index ? "default" : "outline"}
-                  aria-current={index === player.index ? "step" : undefined}
-                  className="shrink-0"
-                  onClick={() => player.seek(index)}
-                >
-                  <span className="tabular-nums">{index + 1}.</span> {title}
-                </Button>
-              ))}
-            </nav>
-          </>
-        ) : (
-          <div className="space-y-3">
-            {stage}
-            {controls}
-            <p
-              role="status"
-              className="rounded-lg border border-border/80 bg-surface-muted/80 px-3.5 py-2.5 text-sm text-foreground"
-            >
-              <span className="mr-1.5 font-semibold text-primary">Step {player.index + 1}:</span>
-              {step.message}
-            </p>
-          </div>
-        )}
-      </div>
-
-      <LessonGuide
-        key={JSON.stringify([appliedText, player.index])}
-        lessonId={definition.id}
-        step={step}
-        onPause={() => player.seek(player.index)}
-      />
-
-      {view === "3D + time" && (
-        <SpatialTimeline
-          key={appliedText}
-          index={player.index}
-          steps={steps}
-          onSeek={player.seek}
-        />
-      )}
-
-      {initialStep !== undefined && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={copyStepLink}>
-            <Link2 aria-hidden="true" />
-            {input === definition.defaultInput ? "Copy step link" : "Copy custom step link"}
-          </Button>
-          <span role="status" className="break-all text-xs text-muted-foreground">
-            {linkFeedback}
-          </span>
-        </div>
-      )}
-
-      {/* Custom Input Accordion */}
-      {!hasArrayOperations && (
-        <Collapsible
-          open={customOpen}
-          onOpenChange={setCustomOpen}
-          className="rounded-lg border border-border/70 bg-surface/80 p-3"
-        >
-          <CollapsibleTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="w-full justify-between text-xs font-medium text-muted-foreground hover:text-foreground"
-            >
-              <span className="flex items-center gap-1.5">
-                <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
-                Custom input
-              </span>
-              <ChevronDown
-                aria-hidden="true"
-                className={`h-4 w-4 transition-transform ${customOpen ? "rotate-180" : ""}`}
-              />
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="pt-3">
-            <div className="space-y-2">
-              <label htmlFor={inputId} className="text-xs font-medium text-foreground">
-                {definition.inputHint}
-              </label>
-              <Textarea
-                id={inputId}
-                value={raw}
-                onChange={(e) => {
-                  setRaw(e.target.value);
-                  if (error) setError(null);
-                }}
-                rows={3}
-                className="font-mono text-xs bg-surface border-border text-foreground"
-                aria-invalid={!!error}
-                aria-describedby={error ? `${inputId}-error` : undefined}
-              />
-              {error && (
-                <p
-                  id={`${inputId}-error`}
-                  role="alert"
-                  className="text-xs font-medium text-destructive"
-                >
-                  {error}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2 pt-1">
-                <Button type="button" size="sm" onClick={() => applyInput(raw)}>
-                  Apply input
-                </Button>
-                <Button type="button" size="sm" variant="outline" onClick={restoreDefault}>
-                  <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                  Restore default
-                </Button>
-              </div>
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
-      )}
-    </div>
+    </LessonPresentation>
   );
 }
