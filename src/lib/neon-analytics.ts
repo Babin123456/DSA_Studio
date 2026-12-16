@@ -24,8 +24,9 @@ export function rollupDailyAnalytics(events: RawAnalyticsEvent[]): DailyFunnelRo
   const byDate = new Map<string, DailyFunnelRollup>();
 
   for (const ev of events) {
-    const utcDate = ev.occurredAt.slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(utcDate)) continue;
+    const parsedMs = Date.parse(ev.occurredAt);
+    if (!Number.isFinite(parsedMs)) continue;
+    const utcDate = new Date(parsedMs).toISOString().slice(0, 10);
 
     let row = byDate.get(utcDate);
     if (!row) {
