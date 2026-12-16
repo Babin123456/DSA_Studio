@@ -1,3 +1,4 @@
+import { Box } from "lucide-react";
 import { DEFAULT_SCENE_CAMERA } from "@/lib/visualizations/camera";
 import { useMemo, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
@@ -10,6 +11,7 @@ import {
   LessonPresentation,
 } from "@/components/visualizations/LessonPresentation";
 import { SpatialVisualization } from "@/components/visualizations/SpatialVisualization";
+import { ImmersivePlayback } from "@/components/visualizations/ImmersivePlayback";
 import { SortingVisualization } from "@/components/visualizations/SortingVisualization";
 import { VisualizationControls } from "@/components/visualizations/VisualizationControls";
 import { useStepPlayer } from "@/hooks/use-step-player";
@@ -150,13 +152,14 @@ function SortingComparisonPage() {
               <div className="lesson-presentation-toolbar flex justify-end">
                 <FullscreenButton presentation={presentation} disabled={!hydrated} />
               </div>
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="lesson-comparison-stage grid gap-4 lg:grid-cols-2">
                 <SortingPanel
                   key={"left-" + left.id + "-" + applied.run}
                   side="Left"
                   lesson={left}
                   input={applied.input}
                   interactive={hydrated}
+                  fullscreen={presentation.fullscreen}
                 />
                 <SortingPanel
                   key={"right-" + right.id + "-" + applied.run}
@@ -164,6 +167,7 @@ function SortingComparisonPage() {
                   lesson={right}
                   input={applied.input}
                   interactive={hydrated}
+                  fullscreen={presentation.fullscreen}
                 />
               </div>
             </div>
@@ -179,11 +183,13 @@ function SortingPanel({
   lesson,
   input,
   interactive,
+  fullscreen,
 }: {
   side: "Left" | "Right";
   lesson: SortingVisualizationDefinition;
   input: SortingInput;
   interactive: boolean;
+  fullscreen: boolean;
 }) {
   const steps = useMemo(() => lesson.generateSteps(input), [lesson, input]);
   const [speed, setSpeed] = useState(1);
@@ -194,9 +200,9 @@ function SortingPanel({
   return (
     <section
       aria-label={side + " sorting player"}
-      className="min-w-0 space-y-3 rounded-xl border border-border/70 bg-card p-4"
+      className="lesson-compare-panel min-w-0 space-y-3 rounded-xl border border-border/70 bg-card p-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="lesson-inline-only flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-lg font-semibold">{lesson.name}</h3>
         <Button
           type="button"
@@ -209,7 +215,7 @@ function SortingPanel({
           3D view
         </Button>
       </div>
-      <fieldset disabled={!interactive} className="min-w-0">
+      <fieldset disabled={!interactive} className="lesson-inline-only min-w-0">
         <VisualizationControls
           index={player.index}
           total={steps.length}
@@ -225,21 +231,43 @@ function SortingPanel({
           onSpeedChange={setSpeed}
         />
       </fieldset>
-      <SortingVisualization
-        step={step}
-        sequence={steps}
-        index={player.index}
-        speed={speed}
-        spatial={
-          spatial && (
-            <SpatialVisualization
-              scene={{ kind: "array", step }}
-              camera={camera}
-              setCamera={setCamera}
-            />
-          )
-        }
-      />
+      {fullscreen && (
+        <ImmersivePlayback
+          player={player}
+          total={steps.length}
+          speed={speed}
+          onSpeedChange={setSpeed}
+        >
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="3D view"
+            title="3D view"
+            aria-pressed={spatial}
+            onClick={() => setSpatial(!spatial)}
+          >
+            <Box aria-hidden="true" />
+          </Button>
+        </ImmersivePlayback>
+      )}
+      <div className="lesson-visual-slot">
+        <SortingVisualization
+          step={step}
+          sequence={steps}
+          index={player.index}
+          speed={speed}
+          spatial={
+            spatial && (
+              <SpatialVisualization
+                scene={{ kind: "array", step }}
+                camera={camera}
+                setCamera={setCamera}
+              />
+            )
+          }
+        />
+      </div>
     </section>
   );
 }

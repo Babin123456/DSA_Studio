@@ -23,7 +23,11 @@ export function LessonPresentation({
   const fullscreen = mode !== "inline";
 
   function restoreFocus() {
-    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => {
+      const control =
+        dialog.current?.querySelector<HTMLElement>("[data-fullscreen-exit]") ?? trigger.current;
+      control?.focus({ preventScroll: true });
+    });
   }
 
   function finishExpansion() {
@@ -147,15 +151,17 @@ export function FullscreenButton({
   return (
     <Button
       type="button"
-      size="sm"
+      size={fullscreen ? "icon" : "sm"}
       variant={fullscreen ? "secondary" : "outline"}
       disabled={disabled}
-      className="min-h-10 shrink-0 gap-1.5 px-2.5"
+      className={fullscreen ? "lesson-fullscreen-exit" : "min-h-10 shrink-0 gap-1.5 px-2.5"}
+      data-fullscreen-exit={fullscreen ? "" : undefined}
+      title={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
       aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
       onClick={(event) => toggle(event.currentTarget)}
     >
       {fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
-      {fullscreen ? "Exit fullscreen" : "Fullscreen"}
+      {!fullscreen && "Fullscreen"}
     </Button>
   );
 }

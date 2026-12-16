@@ -27,7 +27,7 @@ export function DijkstraVisualization({
   const settled = new Set(frame.settled);
   const phase = frame.phase;
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="lesson-graphic-container min-w-0 space-y-3">
       {renderSpatial ? renderSpatial(route) : <WeightedMap frame={frame} route={route} />}
       {edge && (
         <section

@@ -80,9 +80,9 @@ export function SortingVisualization({
   }, [index, sequence, showingSpatial, speed]);
 
   return (
-    <div className="space-y-3">
+    <div className="lesson-graphic-container space-y-3">
       {spatial || alternateStage || (
-        <div className="visualization-stage overflow-x-auto rounded-lg border border-border/70 p-3">
+        <div className="visualization-stage lesson-array-stage overflow-x-auto rounded-lg border border-border/70 p-3">
           <div
             ref={bars}
             className="flex h-52 justify-center gap-1.5 sm:h-64 sm:gap-2"
@@ -123,7 +123,7 @@ export function SortingVisualization({
           </div>
         </div>
       )}
-      {spatial && alternateStage}
+      {spatial && alternateStage && <div className="lesson-inline-only">{alternateStage}</div>}
       {step.mergeOutput && !alternateStage && (
         <div
           className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm"

@@ -72,7 +72,7 @@ export function drawCinematicBackdrop(
   ctx.strokeStyle = frame;
   ctx.lineWidth = 1;
   ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
-  drawCompanion(ctx, width - 42, 43, color, time, moving);
+  drawCompanion(ctx, width - 42, Math.min(74, height * 0.28), color, time, moving);
   ctx.restore();
 }
 

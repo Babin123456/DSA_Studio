@@ -17,7 +17,7 @@ import { graphNodes } from "@/lib/visualizations/graph";
 import { treeLevel } from "@/lib/visualizations/tree";
 import { useTheme } from "@/lib/theme";
 import { arrayLegend, arrayMark } from "@/lib/visualizations/array-mark";
-import { ChevronDown, Hand, Orbit, RotateCcw } from "lucide-react";
+import { ChevronDown, Hand, Orbit, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { drawAccentHalo, drawCinematicBackdrop } from "./cinematic-stage";
 import { playSceneFrames } from "./scene-frames";
@@ -313,10 +313,111 @@ export function SpatialVisualization({
     requestPaint,
   ]);
 
+  const graphicsControl = (
+    <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      Graphics
+      <select
+        aria-label="3D graphics"
+        value={cinematic ? "cinematic" : "simple"}
+        onChange={(event) => setCinematic(event.currentTarget.value === "cinematic")}
+        className="min-h-8 rounded-md border border-border bg-card px-1.5 text-foreground"
+      >
+        <option value="cinematic">Cinematic</option>
+        <option value="simple">Simple</option>
+      </select>
+    </label>
+  );
+  const displayControl =
+    models.length > 1 ? (
+      <label className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">
+        Display
+        <select
+          value={model?.label}
+          onChange={(event) => setModelLabel(event.currentTarget.value)}
+          className="min-h-8 min-w-0 max-w-full rounded-md border border-border bg-card px-2 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {models.map(({ label }) => (
+            <option key={label}>{label}</option>
+          ))}
+        </select>
+      </label>
+    ) : model ? (
+      <span className="text-xs font-medium text-foreground">{model.label}</span>
+    ) : null;
+  const pieceControl = gestures.tool === "move" && movable.length > 0 && (
+    <label className="flex flex-wrap items-center gap-2 px-2 text-xs text-muted-foreground">
+      Pick a piece
+      <select
+        value={selectedPiece}
+        onChange={(event) => {
+          gestures.setSelection(event.currentTarget.value);
+          if (event.currentTarget.value) ref.current?.focus({ preventScroll: true });
+        }}
+        className="min-h-8 max-w-full rounded-md border border-border bg-card px-2 text-foreground"
+      >
+        <option value="">Choose a piece</option>
+        {movable.map(({ id, label }) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const cameraControls = (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pb-3">
+      <label className="flex items-center gap-2 text-xs">
+        Rotate{" "}
+        <input
+          type="range"
+          min={ORBIT_LIMITS.minYaw}
+          max={ORBIT_LIMITS.maxYaw}
+          value={Math.round(camera.yaw)}
+          aria-valuetext={String(Math.round(camera.yaw)) + " degrees"}
+          onChange={(e) => setCamera({ ...camera, yaw: e.target.valueAsNumber })}
+          className="w-20 accent-primary"
+        />
+      </label>
+      <label className="flex items-center gap-2 text-xs">
+        Tilt{" "}
+        <input
+          type="range"
+          min={ORBIT_LIMITS.minPitch}
+          max={ORBIT_LIMITS.maxPitch}
+          value={Math.round(camera.pitch)}
+          aria-valuetext={String(Math.round(camera.pitch)) + " degrees"}
+          onChange={(e) => setCamera({ ...camera, pitch: e.target.valueAsNumber })}
+          className="w-20 accent-primary"
+        />
+      </label>
+      <label className="flex items-center gap-2 text-xs">
+        Zoom
+        <input
+          type="range"
+          min={ORBIT_LIMITS.minZoom}
+          max={ORBIT_LIMITS.maxZoom}
+          step={5}
+          value={camera.zoom}
+          aria-valuetext={String(camera.zoom) + "%"}
+          className="w-20 accent-primary"
+          onChange={(e) => setCamera({ ...camera, zoom: e.target.valueAsNumber })}
+        />
+      </label>
+      <button
+        type="button"
+        className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-foreground hover:bg-accent focus-visible:outline-2"
+        onClick={() => setCamera(DEFAULT_SCENE_CAMERA)}
+      >
+        <RotateCcw aria-hidden="true" className="size-3.5" />
+        Reset view
+      </button>
+    </div>
+  );
+
   return (
-    <div className="min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card">
-      <div className="visualization-stage grid gap-2 px-2 pb-2 pt-3 text-foreground sm:px-4">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-2">
+    <div className="lesson-graphic-container min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card">
+      <div className="visualization-stage lesson-spatial-stage grid gap-2 px-2 pb-2 pt-3 text-foreground sm:px-4">
+        <div className="lesson-inline-only flex min-w-0 flex-wrap items-center justify-between gap-2 px-2">
           <div
             role="group"
             aria-label="3D touch tools"
@@ -347,34 +448,8 @@ export function SpatialVisualization({
               </Button>
             )}
           </div>
-          <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            Graphics
-            <select
-              aria-label="3D graphics"
-              value={cinematic ? "cinematic" : "simple"}
-              onChange={(event) => setCinematic(event.currentTarget.value === "cinematic")}
-              className="min-h-8 rounded-md border border-border bg-card px-1.5 text-foreground"
-            >
-              <option value="cinematic">Cinematic</option>
-              <option value="simple">Simple</option>
-            </select>
-          </label>
-          {models.length > 1 ? (
-            <label className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">
-              Display
-              <select
-                value={model?.label}
-                onChange={(event) => setModelLabel(event.currentTarget.value)}
-                className="min-h-8 min-w-0 max-w-full rounded-md border border-border bg-card px-2 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {models.map(({ label }) => (
-                  <option key={label}>{label}</option>
-                ))}
-              </select>
-            </label>
-          ) : model ? (
-            <span className="text-xs font-medium text-foreground">{model.label}</span>
-          ) : null}
+          {graphicsControl}
+          {displayControl}
           <p id={instructionsId} className="ml-auto text-xs text-muted-foreground">
             {gestures.tool === "move"
               ? "Drag a piece, or choose one and use the arrow keys. Playback stays the same."
@@ -384,26 +459,59 @@ export function SpatialVisualization({
               " Height represents distance from the source."}
           </p>
         </div>
-        {gestures.tool === "move" && movable.length > 0 && (
-          <label className="flex flex-wrap items-center gap-2 px-2 text-xs text-muted-foreground">
-            Pick a piece
-            <select
-              value={selectedPiece}
-              onChange={(event) => {
-                gestures.setSelection(event.currentTarget.value);
-                if (event.currentTarget.value) ref.current?.focus({ preventScroll: true });
-              }}
-              className="min-h-8 max-w-full rounded-md border border-border bg-card px-2 text-foreground"
+        <div className="lesson-inline-only">{pieceControl}</div>
+        <div
+          className="lesson-stage-tools lesson-immersive-only"
+          role="group"
+          aria-label="3D stage tools"
+        >
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Orbit"
+            title="Orbit"
+            aria-pressed={gestures.tool === "orbit"}
+            onClick={() => gestures.setTool("orbit")}
+          >
+            <Orbit aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Move pieces"
+            title="Move pieces"
+            aria-pressed={gestures.tool === "move"}
+            disabled={!movable.length}
+            onClick={() => gestures.setTool("move")}
+          >
+            <Hand aria-hidden="true" />
+          </Button>
+          {gestures.modified && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label="Reset pieces"
+              title="Reset pieces"
+              onClick={gestures.reset}
             >
-              <option value="">Choose a piece</option>
-              {movable.map(({ id, label }) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+              <RotateCcw aria-hidden="true" />
+            </Button>
+          )}
+          <details className="lesson-immersive-options">
+            <summary aria-label="3D settings" title="3D settings">
+              <SlidersHorizontal aria-hidden="true" />
+            </summary>
+            <div className="lesson-immersive-popover">
+              {graphicsControl}
+              {displayControl}
+              {pieceControl}
+              {cameraControls}
+            </div>
+          </details>
+        </div>
         <canvas
           ref={ref}
           width={WIDTH}
@@ -429,11 +537,11 @@ export function SpatialVisualization({
           {scene.step.message}
         </canvas>
         {model && model.kind !== "chart" && model.cells.length === 0 && (
-          <p className="pb-2 text-center text-xs text-muted-foreground">Empty</p>
+          <p className="lesson-inline-only pb-2 text-center text-xs text-muted-foreground">Empty</p>
         )}
         {legend.length > 0 && (
           <ul
-            className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+            className="lesson-inline-only flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
             aria-label="3D visual legend"
           >
             {legend.map(([label, color]) => (
@@ -457,53 +565,7 @@ export function SpatialVisualization({
           />
           Camera controls
         </summary>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pb-3">
-          <label className="flex items-center gap-2 text-xs">
-            Rotate{" "}
-            <input
-              type="range"
-              min={ORBIT_LIMITS.minYaw}
-              max={ORBIT_LIMITS.maxYaw}
-              value={Math.round(camera.yaw)}
-              aria-valuetext={String(Math.round(camera.yaw)) + " degrees"}
-              onChange={(e) => setCamera({ ...camera, yaw: e.target.valueAsNumber })}
-              className="w-20 accent-primary"
-            />
-          </label>
-          <label className="flex items-center gap-2 text-xs">
-            Tilt{" "}
-            <input
-              type="range"
-              min={ORBIT_LIMITS.minPitch}
-              max={ORBIT_LIMITS.maxPitch}
-              value={Math.round(camera.pitch)}
-              aria-valuetext={String(Math.round(camera.pitch)) + " degrees"}
-              onChange={(e) => setCamera({ ...camera, pitch: e.target.valueAsNumber })}
-              className="w-20 accent-primary"
-            />
-          </label>
-          <label className="flex items-center gap-2 text-xs">
-            Zoom
-            <input
-              type="range"
-              min={ORBIT_LIMITS.minZoom}
-              max={ORBIT_LIMITS.maxZoom}
-              step={5}
-              value={camera.zoom}
-              aria-valuetext={String(camera.zoom) + "%"}
-              className="w-20 accent-primary"
-              onChange={(e) => setCamera({ ...camera, zoom: e.target.valueAsNumber })}
-            />
-          </label>
-          <button
-            type="button"
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-foreground hover:bg-accent focus-visible:outline-2"
-            onClick={() => setCamera(DEFAULT_SCENE_CAMERA)}
-          >
-            <RotateCcw aria-hidden="true" className="size-3.5" />
-            Reset view
-          </button>
-        </div>
+        {cameraControls}
       </details>
       {model && (
         <details className="group border-t border-border/70 px-3">

@@ -49,7 +49,7 @@ export function GraphVisualization({
   const activeEdge = step.activeEdge;
 
   return (
-    <div className="space-y-3">
+    <div className="lesson-graphic-container space-y-3">
       {spatial || (
         <div className="visualization-stage overflow-hidden rounded-lg border border-border/70">
           <svg

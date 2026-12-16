@@ -245,12 +245,27 @@ test("fullscreen keeps the 3D step and moves pieces with touch or mouse", async 
   await expect(presentation).toBeVisible();
   if (isMobile) await expect(presentation).toHaveAttribute("data-lesson-presentation", "expanded");
   await expect(presentation.getByRole("button", { name: "Next step", exact: true })).toBeEnabled();
+  await expect(presentation.getByRole("button", { name: "Custom input" })).toHaveCount(0);
+  await expect(presentation.getByRole("list", { name: "3D visual legend" })).toHaveCount(0);
+  const timelineToggle = presentation.locator('summary[aria-label="Timeline and speed"]');
+  await timelineToggle.click();
   const timeline = presentation.getByRole("slider", { name: "Step timeline" });
   const previousStep = await timeline.getAttribute("aria-valuetext");
+  await timelineToggle.click();
+  const settingsToggle = presentation.locator('summary[aria-label="3D settings"]');
+  await settingsToggle.click();
   await presentation.getByRole("combobox", { name: "3D graphics" }).selectOption("simple");
+  await settingsToggle.click();
   await presentation.getByRole("button", { name: "Move pieces", exact: true }).click();
   const canvas = presentation.getByRole("img", { name: /3D view/ });
-  await canvas.scrollIntoViewIfNeeded();
+  const bounds = await canvas.evaluate((element) => {
+    const { width, height, x, y } = element.getBoundingClientRect();
+    return { width, height, x, y, screenWidth: innerWidth, screenHeight: innerHeight };
+  });
+  expect(bounds.x).toBeLessThan(3);
+  expect(bounds.y).toBeLessThan(3);
+  expect(bounds.width).toBeGreaterThanOrEqual(bounds.screenWidth - 3);
+  expect(bounds.height).toBeGreaterThanOrEqual(bounds.screenHeight - 3);
   const point = await canvas.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     const scale = Math.min(rect.width / 680, rect.height / 320);
@@ -279,7 +294,9 @@ test("fullscreen keeps the 3D step and moves pieces with touch or mouse", async 
   }
   const reset = presentation.getByRole("button", { name: "Reset pieces" });
   await expect(reset).toBeVisible();
+  await timelineToggle.click();
   await expect(timeline).toHaveAttribute("aria-valuetext", previousStep);
+  await timelineToggle.click();
   await reset.click();
   await expect(reset).toHaveCount(0);
   await presentation.getByRole("button", { name: "Exit fullscreen" }).click();
@@ -288,4 +305,25 @@ test("fullscreen keeps the 3D step and moves pieces with touch or mouse", async 
     "aria-valuetext",
     previousStep,
   );
+});
+
+test("2D fullscreen keeps the weighted graph and hides the walkthrough", async ({ page }) => {
+  await page.goto("/visualizations/dijkstra-shortest-path");
+  const player = page.getByRole("region", { name: /Dijkstra.* player/ });
+  await expect(player).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
+  await player.getByRole("button", { name: "Enter fullscreen" }).click();
+  const fullscreen = page.getByRole("dialog", { name: /Dijkstra.* fullscreen/ });
+  await expect(fullscreen.getByRole("img", { name: /Weighted graph from/ })).toBeVisible();
+  await expect(fullscreen.getByRole("heading", { name: "Pseudocode" })).toHaveCount(0);
+  await expect(
+    fullscreen.getByRole("region", { name: "Distances and route selection" }),
+  ).toHaveCount(0);
+  const stageBounds = await fullscreen.locator(".visualization-stage").evaluate((stage) => {
+    const { width, height } = stage.getBoundingClientRect();
+    return { width, height, windowWidth: innerWidth, windowHeight: innerHeight };
+  });
+  expect(stageBounds.width).toBeGreaterThanOrEqual(stageBounds.windowWidth - 3);
+  expect(stageBounds.height).toBeGreaterThanOrEqual(stageBounds.windowHeight - 3);
+  await fullscreen.getByRole("button", { name: "Exit fullscreen" }).click();
+  await expect(player.getByRole("heading", { name: "Pseudocode" })).toBeVisible();
 });

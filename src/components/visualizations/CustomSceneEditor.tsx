@@ -1,3 +1,11 @@
+import {
+  Box as SpatialBox,
+  Hand as MoveHand,
+  Layers2 as FlatLayers,
+  Sparkles,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import {
   ArrowDown,
@@ -433,7 +441,98 @@ export function CustomSceneEditor() {
                 aria-label="Scene preview"
                 className="min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card"
               >
-                <div className="lesson-presentation-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-border/70 p-2.5">
+                {presentation.fullscreen && (
+                  <>
+                    <FullscreenButton presentation={presentation} />
+                    <div
+                      className="lesson-immersive-dock"
+                      role="group"
+                      aria-label="Fullscreen scene controls"
+                    >
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        aria-label="2D view"
+                        title="2D view"
+                        aria-pressed={!spatial}
+                        onClick={() => setSpatial(false)}
+                      >
+                        <FlatLayers aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        aria-label="3D view"
+                        title="3D view"
+                        aria-pressed={spatial}
+                        onClick={() => setSpatial(true)}
+                      >
+                        <SpatialBox aria-hidden="true" />
+                      </Button>
+                      {spatial && (
+                        <>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label="Move shapes"
+                            title="Move shapes"
+                            aria-pressed={moveSpatial}
+                            onClick={() => setMoveSpatial(!moveSpatial)}
+                          >
+                            <MoveHand aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label="Cinematic graphics"
+                            title="Cinematic graphics"
+                            aria-pressed={cinematic}
+                            onClick={() => setCinematic(!cinematic)}
+                          >
+                            <Sparkles aria-hidden="true" />
+                          </Button>
+                        </>
+                      )}
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Zoom out"
+                        title="Zoom out"
+                        disabled={camera.zoom <= ORBIT_LIMITS.minZoom}
+                        onClick={() =>
+                          setCamera({
+                            ...camera,
+                            zoom: Math.max(ORBIT_LIMITS.minZoom, camera.zoom - 10),
+                          })
+                        }
+                      >
+                        <ZoomOut aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Zoom in"
+                        title="Zoom in"
+                        disabled={camera.zoom >= ORBIT_LIMITS.maxZoom}
+                        onClick={() =>
+                          setCamera({
+                            ...camera,
+                            zoom: Math.min(ORBIT_LIMITS.maxZoom, camera.zoom + 10),
+                          })
+                        }
+                      >
+                        <ZoomIn aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </>
+                )}
+                <div className="lesson-inline-only flex flex-wrap items-center justify-between gap-2 border-b border-border/70 p-2.5">
                   {!presentation.fullscreen && (
                     <Dialog open={paletteOpen} onOpenChange={setPaletteOpen}>
                       <DialogTrigger asChild>
@@ -545,45 +644,49 @@ export function CustomSceneEditor() {
                     </Button>
                   </div>
                 </div>
-                <div className="visualization-stage relative">
-                  <CustomSceneCanvas
-                    scene={scene}
-                    selection={selected}
-                    spatial={spatial}
-                    cinematic={cinematic}
-                    moveSpatial={moveSpatial}
-                    camera={camera}
-                    setCamera={setCamera}
-                    select={setSelected}
-                    instructions={instructions}
-                    move={(entry, x, y, record) =>
-                      updateObject(
-                        entry.id,
-                        {
-                          x: clampPosition("x", x),
-                          y: clampPosition("y", y),
-                        },
-                        record,
-                      )
-                    }
-                  />
-                  {count === 0 && (
-                    <div className="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center">
-                      <div className="pointer-events-auto rounded-xl border border-border/70 bg-card p-4 shadow-sm">
-                        <p className="text-sm font-medium">Add a shape or start from an example.</p>
-                        <Button
-                          className="mt-2"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openScene(exampleScene())}
-                        >
-                          Load graph example
-                        </Button>
+                <div className="lesson-visual-slot">
+                  <div className="visualization-stage lesson-custom-canvas-stage relative">
+                    <CustomSceneCanvas
+                      scene={scene}
+                      selection={selected}
+                      spatial={spatial}
+                      cinematic={cinematic}
+                      moveSpatial={moveSpatial}
+                      camera={camera}
+                      setCamera={setCamera}
+                      select={setSelected}
+                      instructions={instructions}
+                      move={(entry, x, y, record) =>
+                        updateObject(
+                          entry.id,
+                          {
+                            x: clampPosition("x", x),
+                            y: clampPosition("y", y),
+                          },
+                          record,
+                        )
+                      }
+                    />
+                    {count === 0 && (
+                      <div className="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center">
+                        <div className="pointer-events-auto rounded-xl border border-border/70 bg-card p-4 shadow-sm">
+                          <p className="text-sm font-medium">
+                            Add a shape or start from an example.
+                          </p>
+                          <Button
+                            className="mt-2"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openScene(exampleScene())}
+                          >
+                            Load graph example
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
-                <div className="space-y-2 border-t border-border/70 p-3">
+                <div className="lesson-inline-only space-y-2 border-t border-border/70 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     {spatial && (
                       <div role="group" aria-label="Orbit controls" className="flex gap-0.5">
