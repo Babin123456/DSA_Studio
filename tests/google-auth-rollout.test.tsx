@@ -32,10 +32,10 @@ describe("Google sign-in rollout (Issue #111)", () => {
     expect(mockSignInWithOAuth).toHaveBeenCalledWith("google", "/");
   });
 
-  it("triggers GitHub OAuth with redirectTo when provided", () => {
-    render(<OAuthSignInButtons redirectTo="/pricing" />);
+  it("triggers GitHub OAuth with next path when provided", () => {
+    render(<OAuthSignInButtons next="/pricing" />);
 
     fireEvent.click(screen.getByRole("button", { name: /Continue with GitHub/i }));
-    expect(mockSignInWithOAuth).toHaveBeenCalledWith("github", "/");
+    expect(mockSignInWithOAuth).toHaveBeenCalledWith("github", "/pricing");
   });
 });
