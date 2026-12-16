@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Route } from "@/routes/profile.$slug";
 import { useAuth } from "@/hooks/useAuth";
@@ -335,6 +335,39 @@ it("does not carry in-flight pending or late-failing Follow mutation state acros
     </QueryClientProvider>,
   );
 
+  async function settleAdaMutation(
+    result: { error: { message: string } | null },
+    expectedStatus: "error" | "success",
+  ) {
+    const pending = queryClient
+      .getMutationCache()
+      .getAll()
+      .filter((mutation) => mutation.state.status === "pending");
+    expect(pending).toHaveLength(1);
+    const [adaMutation] = pending;
+    expect((adaMutation.state.variables as { profile_id?: string } | undefined)?.profile_id).toBe(
+      profileId,
+    );
+
+    resolveUpsert(result);
+
+    await waitFor(() => {
+      expect(adaMutation.state.status).toBe(expectedStatus);
+      expect(queryClient.isMutating()).toBe(0);
+    });
+
+    // Flush TanStack Query's macrotask observer notifications and resulting React updates.
+    await act(async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
+  }
+
+  function expectBobFollowIdle() {
+    expect(screen.queryByText("Could not change your follow. Try again.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unfollow" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Follow" }).hasAttribute("disabled")).toBe(false);
+  }
+
   const adaFollow = await screen.findByRole("button", { name: "Follow" });
   fireEvent.click(adaFollow);
   await waitFor(() => expect(adaFollow.hasAttribute("disabled")).toBe(true));
@@ -349,16 +382,11 @@ it("does not carry in-flight pending or late-failing Follow mutation state acros
   );
 
   expect(await screen.findByRole("heading", { name: "Bob", level: 1 })).toBeTruthy();
-  const bobFollow = screen.getByRole("button", { name: "Follow" });
-  expect(bobFollow.hasAttribute("disabled")).toBe(false);
+  expectBobFollowIdle();
 
   // Settle Ada's mutation with a failure after navigation.
-  resolveUpsert({ error: { message: "Late failure" } });
-  await Promise.resolve();
-  await Promise.resolve();
-
-  expect(screen.queryByText("Could not change your follow. Try again.")).toBeNull();
-  expect(screen.getByRole("button", { name: "Follow" }).hasAttribute("disabled")).toBe(false);
+  await settleAdaMutation({ error: { message: "Late failure" } }, "error");
+  expectBobFollowIdle();
 
   // Navigate back to Ada, start another Follow mutation, switch to Bob before it settles, and verify late success settles cleanly.
   routeState.slug = "ada";
@@ -380,12 +408,8 @@ it("does not carry in-flight pending or late-failing Follow mutation state acros
     </QueryClientProvider>,
   );
   expect(await screen.findByRole("heading", { name: "Bob", level: 1 })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Follow" }).hasAttribute("disabled")).toBe(false);
+  expectBobFollowIdle();
 
-  resolveUpsert({ error: null });
-  await Promise.resolve();
-  await Promise.resolve();
-
-  expect(screen.getByRole("button", { name: "Follow" }).hasAttribute("disabled")).toBe(false);
-  expect(screen.queryByText("Could not change your follow. Try again.")).toBeNull();
+  await settleAdaMutation({ error: null }, "success");
+  expectBobFollowIdle();
 });
