@@ -33,6 +33,7 @@ export interface SortingStep {
   swapped: boolean;
   sortedIndices: number[];
   mergeOutput?: number[];
+  merge?: MergeSortFrame;
   metrics?: SortingStepMetrics;
   search?: { left: number; right: number; mid: number | null; target: number; found: boolean };
   pointers?: { left: number; right: number; target: number; sum: number | null; found: boolean };
@@ -40,6 +41,42 @@ export interface SortingStep {
   monotonic?: { current: number | null; stack: number[]; next: Array<number | null> };
   lesson?: { title: string; line: number; comparisons: number };
   message: string;
+}
+
+export interface MergeSortFrame {
+  phase: "start" | "split" | "single" | "merge" | "take" | "write" | "done";
+  range: readonly [number, number];
+  depth: number;
+  middle?: number;
+  leftRun?: readonly number[];
+  rightRun?: readonly number[];
+  leftCursor?: number;
+  rightCursor?: number;
+  taken?: { side: "left" | "right"; index: number };
+}
+
+export interface WeightedGraph {
+  source: string;
+  vertices: readonly string[];
+  edges: readonly (readonly [from: string, to: string, weight: number])[];
+}
+
+export interface DijkstraFrame {
+  graph: WeightedGraph;
+  phase: "start" | "settle" | "check" | "done";
+  distances: Readonly<Partial<Record<string, number | null>>>;
+  predecessors: Readonly<Partial<Record<string, string>>>;
+  settled: readonly string[];
+  selected?: string;
+  edge?: {
+    from: string;
+    to: string;
+    weight: number;
+    fromDistance: number;
+    previous: number | null;
+    candidate: number;
+    improved: boolean;
+  };
 }
 
 export type ParseResult<T> = { ok: true; input: T } | { ok: false; error: string };
@@ -115,6 +152,7 @@ export interface TraceLane {
 export interface TraceStep {
   title: string;
   message: string;
+  dijkstra?: DijkstraFrame;
   line: number;
   lanes: TraceLane[];
   facts?: { label: string; value: string | number }[];

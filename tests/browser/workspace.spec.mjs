@@ -132,7 +132,7 @@ test("wallpaper selections update the palette and live 3D scene", async ({ page 
   });
   await page.goto("/visualizations/bubble-sort");
   await expect(page.locator('img[src="/themes/mountain-observatory/night.webp"]')).toHaveCount(1);
-  await page.getByRole("button", { name: "3D" }).click();
+  await page.getByRole("button", { name: "3D", exact: true }).click();
   const canvas = page.getByRole("img", { name: /3D view/ });
   await expect(canvas).toBeVisible();
   const readPalette = () =>
@@ -169,4 +169,161 @@ test("guest visitors are redirected from private routes and OAuth navigation sta
   expect(new URL(location, page.url()).searchParams.get("next")).toBe("/");
   expect(callback.headers()["referrer-policy"]).toBe("no-referrer");
   expect(callback.headers()["cache-control"]).toContain("no-store");
+});
+
+test("Dijkstra explores a corrected path and pins a comparison frame in 3D", async ({ page }) => {
+  await page.goto("/visualizations/dijkstra-shortest-path");
+
+  const player = page.getByRole("region", { name: /Dijkstra.* player/ });
+  await expect(player).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
+  await player.getByRole("button", { name: "Later relaxation", exact: true }).click();
+  await expect(player.getByRole("img", { name: /Weighted graph from A/ })).toBeVisible();
+
+  const walkthrough = player.getByRole("navigation", { name: "Walkthrough steps" });
+  await walkthrough.getByRole("button", { name: /Relax edge A.B/ }).click();
+  await player.getByRole("button", { name: "B, distance 8, Tentative", exact: true }).click();
+  await expect(player.getByText(/A . B .* Total 8/)).toBeVisible();
+
+  await player.getByRole("button", { name: "3D + time", exact: true }).click();
+  const time = player.getByRole("region", { name: "3D time view" });
+  await time.getByRole("button", { name: "Pin current step" }).click();
+  const operations = time.getByRole("combobox", { name: "Jump to an operation" });
+  const correctedFrame = await operations
+    .getByRole("option", { name: /Improve B/ })
+    .last()
+    .getAttribute("value");
+  await operations.selectOption(correctedFrame);
+  await expect(player.getByRole("img", { name: /3D view/ })).toBeVisible();
+  await expect(player.getByText(/A . C . B .* Total 3/)).toBeVisible();
+  await expect(time.getByRole("list", { name: "State changes" })).toContainText(/B distance 8 . 3/);
+  await time.getByRole("button", { name: "Go to pinned step" }).click();
+  await expect(player.getByText(/A . B .* Total 8/)).toBeVisible();
+});
+
+test("Merge Sort exposes splits and Binary Search respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/visualizations/merge-sort");
+  const merge = page.getByRole("region", { name: "Merge Sort player" });
+  await expect(merge).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
+  await merge.getByRole("button", { name: "Next step", exact: true }).click();
+  const tree = merge.getByRole("region", { name: "Merge sort recursion and working arrays" });
+  await expect(tree.getByText("Split into two smaller ranges")).toBeVisible();
+  await expect(tree.getByRole("region", { name: "Left half" })).toBeVisible();
+  await expect(tree.getByRole("region", { name: "Right half" })).toBeVisible();
+
+  await page.goto("/visualizations/binary-search");
+  const search = page.getByRole("region", { name: "Binary Search player" });
+  await expect(search).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
+  const next = search.getByRole("button", { name: "Next step", exact: true });
+  await next.click();
+  await search.getByRole("button", { name: "Right half", exact: true }).click();
+  await next.click();
+  const board = search.getByRole("region", { name: "Binary Search candidate range" });
+  await expect(board.getByText("3 possible positions")).toBeVisible();
+  const ruledOut = board.locator(".lesson-search-drop").first();
+  await expect(ruledOut).toBeVisible();
+  await expect(ruledOut).toHaveCSS("animation-name", "none");
+});
+
+test("fullscreen keeps the 3D step and moves pieces with touch or mouse", async ({
+  page,
+  isMobile,
+  context,
+}) => {
+  if (isMobile) {
+    await page.addInitScript(() => {
+      Object.defineProperty(document, "fullscreenEnabled", { value: false });
+    });
+  }
+  await page.goto("/visualizations/bubble-sort");
+  const player = page.getByRole("region", { name: "Bubble Sort player" });
+  await expect(player).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
+  await player.getByRole("button", { name: "3D", exact: true }).click();
+  await player.getByRole("button", { name: "Enter fullscreen" }).click();
+
+  const presentation = page.getByRole("dialog", { name: "Bubble Sort fullscreen" });
+  await expect(presentation).toBeVisible();
+  if (isMobile) await expect(presentation).toHaveAttribute("data-lesson-presentation", "expanded");
+  await expect(presentation.getByRole("button", { name: "Next step", exact: true })).toBeEnabled();
+  await expect(presentation.getByRole("button", { name: "Custom input" })).toHaveCount(0);
+  await expect(presentation.getByRole("list", { name: "3D visual legend" })).toHaveCount(0);
+  const timelineToggle = presentation.locator('summary[aria-label="Timeline and speed"]');
+  await timelineToggle.click();
+  const timeline = presentation.getByRole("slider", { name: "Step timeline" });
+  const previousStep = await timeline.getAttribute("aria-valuetext");
+  await timelineToggle.click();
+  const settingsToggle = presentation.locator('summary[aria-label="3D settings"]');
+  await settingsToggle.click();
+  await presentation.getByRole("combobox", { name: "3D graphics" }).selectOption("simple");
+  await settingsToggle.click();
+  await presentation.getByRole("button", { name: "Move pieces", exact: true }).click();
+  const canvas = presentation.getByRole("img", { name: /3D view/ });
+  const bounds = await canvas.evaluate((element) => {
+    const { width, height, x, y } = element.getBoundingClientRect();
+    return { width, height, x, y, screenWidth: innerWidth, screenHeight: innerHeight };
+  });
+  expect(bounds.x).toBeLessThan(3);
+  expect(bounds.y).toBeLessThan(3);
+  expect(bounds.width).toBeGreaterThanOrEqual(bounds.screenWidth - 3);
+  expect(bounds.height).toBeGreaterThanOrEqual(bounds.screenHeight - 3);
+  const point = await canvas.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const scale = Math.min(rect.width / 680, rect.height / 320);
+    return {
+      x: rect.x + (rect.width - 680 * scale) / 2 + 474 * scale,
+      y: rect.y + (rect.height - 320 * scale) / 2 + 153 * scale,
+    };
+  });
+
+  if (isMobile) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ ...point, id: 0 }],
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: point.x + 21, y: point.y - 17, id: 0 }],
+    });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } else {
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    await page.mouse.move(point.x + 35, point.y - 24, { steps: 4 });
+    await page.mouse.up();
+  }
+  const reset = presentation.getByRole("button", { name: "Reset pieces" });
+  await expect(reset).toBeVisible();
+  await timelineToggle.click();
+  await expect(timeline).toHaveAttribute("aria-valuetext", previousStep);
+  await timelineToggle.click();
+  await reset.click();
+  await expect(reset).toHaveCount(0);
+  await presentation.getByRole("button", { name: "Exit fullscreen" }).click();
+  await expect(player.getByRole("button", { name: "Enter fullscreen" })).toBeVisible();
+  await expect(player.getByRole("slider", { name: "Step timeline" })).toHaveAttribute(
+    "aria-valuetext",
+    previousStep,
+  );
+});
+
+test("2D fullscreen keeps the weighted graph and hides the walkthrough", async ({ page }) => {
+  await page.goto("/visualizations/dijkstra-shortest-path");
+  const player = page.getByRole("region", { name: /Dijkstra.* player/ });
+  await expect(player).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
+  await player.getByRole("button", { name: "Enter fullscreen" }).click();
+  const fullscreen = page.getByRole("dialog", { name: /Dijkstra.* fullscreen/ });
+  await expect(fullscreen.getByRole("img", { name: /Weighted graph from/ })).toBeVisible();
+  await expect(fullscreen.getByRole("heading", { name: "Pseudocode" })).toHaveCount(0);
+  await expect(
+    fullscreen.getByRole("region", { name: "Distances and route selection" }),
+  ).toHaveCount(0);
+  const stageBounds = await fullscreen.locator(".visualization-stage").evaluate((stage) => {
+    const { width, height } = stage.getBoundingClientRect();
+    return { width, height, windowWidth: innerWidth, windowHeight: innerHeight };
+  });
+  expect(stageBounds.width).toBeGreaterThanOrEqual(stageBounds.windowWidth - 3);
+  expect(stageBounds.height).toBeGreaterThanOrEqual(stageBounds.windowHeight - 3);
+  await fullscreen.getByRole("button", { name: "Exit fullscreen" }).click();
+  await expect(player.getByRole("heading", { name: "Pseudocode" })).toBeVisible();
 });
