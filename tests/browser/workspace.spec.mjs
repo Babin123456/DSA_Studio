@@ -172,8 +172,10 @@ test("guest visitors are redirected from private routes and OAuth navigation sta
 });
 
 test("Dijkstra explores a corrected path and pins a comparison frame in 3D", async ({ page }) => {
-  await page.goto("/visualizations/dijkstra-shortest-path", { waitUntil: "networkidle" });
+  await page.goto("/visualizations/dijkstra-shortest-path");
+
   const player = page.getByRole("region", { name: /Dijkstra.* player/ });
+  await expect(player).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
   await player.getByRole("button", { name: "Later relaxation", exact: true }).click();
   await expect(player.getByRole("img", { name: /Weighted graph from A/ })).toBeVisible();
 
@@ -200,16 +202,18 @@ test("Dijkstra explores a corrected path and pins a comparison frame in 3D", asy
 
 test("Merge Sort exposes splits and Binary Search respects reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/visualizations/merge-sort", { waitUntil: "networkidle" });
+  await page.goto("/visualizations/merge-sort");
   const merge = page.getByRole("region", { name: "Merge Sort player" });
+  await expect(merge).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
   await merge.getByRole("button", { name: "Next step", exact: true }).click();
   const tree = merge.getByRole("region", { name: "Merge sort recursion and working arrays" });
   await expect(tree.getByText("Split into two smaller ranges")).toBeVisible();
   await expect(tree.getByRole("region", { name: "Left half" })).toBeVisible();
   await expect(tree.getByRole("region", { name: "Right half" })).toBeVisible();
 
-  await page.goto("/visualizations/binary-search", { waitUntil: "networkidle" });
+  await page.goto("/visualizations/binary-search");
   const search = page.getByRole("region", { name: "Binary Search player" });
+  await expect(search).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
   const next = search.getByRole("button", { name: "Next step", exact: true });
   await next.click();
   await search.getByRole("button", { name: "Right half", exact: true }).click();

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Box,
   ChevronDown,
@@ -42,6 +42,10 @@ import type {
   VisualizationDefinition,
 } from "@/lib/visualizations/types";
 
+const subscribeToHydration = () => () => {};
+const clientIsReady = () => true;
+const serverIsReady = () => false;
+
 export function InteractiveVisualizer(props: {
   definition: VisualizationDefinition;
   className?: string;
@@ -78,6 +82,7 @@ function VisualizationPlayer({
   sharedTrace?: string | null;
   persistResume?: boolean;
 }) {
+  const ready = useSyncExternalStore(subscribeToHydration, clientIsReady, serverIsReady);
   const [restoredTrace] = useState(() =>
     typeof sharedTrace === "string" ? definition.parseInput(sharedTrace) : null,
   );
@@ -266,20 +271,22 @@ function VisualizationPlayer({
   }
 
   const controls = (
-    <VisualizationControls
-      index={player.index}
-      total={steps.length}
-      playing={player.playing}
-      speed={speed}
-      atStart={player.atStart}
-      atEnd={player.atEnd}
-      onToggle={player.toggle}
-      onNext={player.next}
-      onPrev={player.prev}
-      onReset={player.reset}
-      onSeek={player.seek}
-      onSpeedChange={setSpeed}
-    />
+    <fieldset disabled={!ready} className="min-w-0 border-0 p-0">
+      <VisualizationControls
+        index={player.index}
+        total={steps.length}
+        playing={player.playing}
+        speed={speed}
+        atStart={player.atStart}
+        atEnd={player.atEnd}
+        onToggle={player.toggle}
+        onNext={player.next}
+        onPrev={player.prev}
+        onReset={player.reset}
+        onSeek={player.seek}
+        onSpeedChange={setSpeed}
+      />
+    </fieldset>
   );
 
   const dijkstra = trace?.dijkstra;
@@ -375,6 +382,7 @@ function VisualizationPlayer({
     <div
       role="region"
       aria-label={definition.name + " player"}
+      aria-busy={!ready}
       aria-keyshortcuts="ArrowLeft ArrowRight"
       tabIndex={0}
       className={
