@@ -1,6 +1,11 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InteractiveVisualizer } from "@/components/visualizations/InteractiveVisualizer";
+import {
+  clearResumableLesson,
+  LESSON_RESUME_STORAGE_KEY,
+  readResumableLesson,
+} from "@/lib/visualizations/lesson-resume";
 import { getProblem, TOPICS } from "@/data/problems";
 import {
   getRelatedPracticeProblems,
@@ -312,5 +317,56 @@ describe("InteractiveVisualizer", () => {
     } finally {
       window.matchMedia = originalMatchMedia;
     }
+  });
+
+  it("persists default-trace steps, preserves them at the end, and ignores custom traces", () => {
+    clearResumableLesson();
+    window.localStorage.setItem("dsa-sheet-progress-v1", '{"two-sum":{"completed":true}}');
+    const binary = getVisualization("binary-search")!;
+
+    const { unmount } = render(<InteractiveVisualizer definition={binary} persistResume />);
+    expect(readResumableLesson()).toBeNull();
+
+    // Stepping forward persists the 1-based step
+    fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    expect(readResumableLesson()).toMatchObject({
+      definition: { id: "binary-search" },
+      step: 2,
+    });
+
+    // Reaching the last step keeps it resumable (Option A)
+    const slider = screen.getByRole<HTMLInputElement>("slider", { name: "Step timeline" });
+    fireEvent.change(slider, { target: { value: slider.max } });
+    const lastStep = Number(slider.max) + 1;
+    expect(readResumableLesson()).toMatchObject({
+      definition: { id: "binary-search" },
+      step: lastStep,
+    });
+
+    // Switching to a preset/custom trace does not overwrite the saved default-trace step
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate values" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    expect(readResumableLesson()).toMatchObject({
+      definition: { id: "binary-search" },
+      step: lastStep,
+    });
+
+    // Restoring default and stepping to step 2 updates, then Reset clears
+    fireEvent.click(screen.getByRole("button", { name: "Default" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    expect(readResumableLesson()?.step).toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: "Reset visualization" }));
+    expect(readResumableLesson()).toBeNull();
+    unmount();
+
+    // Without persistResume (e.g. topic dialog), stepping does not save resume state
+    const bfs = getVisualization("bfs")!;
+    render(<InteractiveVisualizer definition={bfs} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    expect(window.localStorage.getItem(LESSON_RESUME_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem("dsa-sheet-progress-v1")).toBe(
+      '{"two-sum":{"completed":true}}',
+    );
+    window.localStorage.removeItem("dsa-sheet-progress-v1");
   });
 });
