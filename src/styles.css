@@ -740,7 +740,7 @@ body {
   --secondary: #f4f4f5;
   --secondary-foreground: #18181b;
   --muted: #f4f4f5;
-  --muted-foreground: #52525b;
+  --muted-foreground: #525252;
   --accent: #f4f4f5;
   --accent-foreground: #18181b;
   --border: #e4e4e7;
@@ -760,7 +760,7 @@ body {
   --secondary: #18181b;
   --secondary-foreground: #fafafa;
   --muted: #18181b;
-  --muted-foreground: #a1a1aa;
+  --muted-foreground: #a1a1a1;
   --accent: #18181b;
   --accent-foreground: #fafafa;
   --border: #27272a;
