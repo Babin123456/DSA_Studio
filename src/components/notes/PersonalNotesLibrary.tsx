@@ -1,14 +1,37 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, FilePlus2, NotebookPen, Paperclip, PenTool, Search } from "lucide-react";
+import {
+  ArrowUpRight,
+  Download,
+  FilePlus2,
+  NotebookPen,
+  Paperclip,
+  PenTool,
+  Search,
+  Upload,
+} from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   getPersonalNote,
   listPersonalNotes,
+  restorePersonalNoteCopies,
   type NoteDraft,
   type NoteSummary,
 } from "@/lib/personal-notes";
+import {
+  createPersonalNotesBackup,
+  PersonalNotesBackupLimitError,
+  readPersonalNotesBackup,
+} from "@/lib/personal-notes-backup";
 import { PersonalNoteEditor } from "./PersonalNoteEditor";
 
 export function PersonalNotesLibrary({ owner }: { owner: string }) {
@@ -18,6 +41,10 @@ export function PersonalNotesLibrary({ owner }: { owner: string }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [opening, setOpening] = useState(false);
+  const [backupTask, setBackupTask] = useState<"export" | "read" | "restore" | null>(null);
+  const [backupPreview, setBackupPreview] = useState<NoteDraft[] | null>(null);
+  const importFile = useRef<HTMLInputElement>(null);
+  const importButton = useRef<HTMLButtonElement>(null);
   const [editor, setEditor] = useState<{ draft: NoteDraft; revision: number | null } | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const newNote = useRef<HTMLButtonElement>(null);
@@ -65,11 +92,67 @@ export function PersonalNotesLibrary({ owner }: { owner: string }) {
     }
   }
 
+  async function exportBackup() {
+    setStatus("");
+    setBackupTask("export");
+    try {
+      const file = await createPersonalNotesBackup(owner);
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "dsa-studio-notes-backup.json";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus("Notes backup downloaded.");
+    } catch (error) {
+      setStatus(
+        error instanceof PersonalNotesBackupLimitError
+          ? error.message
+          : "Couldn't export the notes backup. Try again.",
+      );
+    } finally {
+      setBackupTask(null);
+    }
+  }
+
+  async function previewBackup(file: File) {
+    setStatus("");
+    setBackupTask("read");
+    try {
+      setBackupPreview(await readPersonalNotesBackup(file));
+    } catch (error) {
+      const reason =
+        error instanceof PersonalNotesBackupLimitError
+          ? error.message
+          : "This file isn't a valid DSA Studio notes backup.";
+      setStatus(reason + " Your saved items are unchanged.");
+    } finally {
+      setBackupTask(null);
+    }
+  }
+
+  async function restoreBackup() {
+    if (!backupPreview?.length) return;
+    setBackupTask("restore");
+    try {
+      const restored = await restorePersonalNoteCopies(owner, backupPreview);
+      setNotes((items) => [...restored, ...(items ?? [])]);
+      setStatus(
+        restored.length === 1 ? "Restored 1 copy." : "Restored " + restored.length + " copies.",
+      );
+    } catch {
+      setStatus("Couldn't restore the backup. Your saved items are unchanged.");
+    } finally {
+      setBackupPreview(null);
+      setBackupTask(null);
+    }
+  }
+
   const term = query.trim().toLocaleLowerCase();
   const shown = notes?.filter((note) =>
     (note.title + " " + note.searchText).toLocaleLowerCase().includes(term),
   );
-  const ready = notes !== null && !loadError && !opening;
+  const ready = notes !== null && !loadError && !opening && backupTask === null;
 
   return (
     <section aria-label="Personal notes and boards" className="space-y-4">
@@ -99,8 +182,101 @@ export function PersonalNotesLibrary({ owner }: { owner: string }) {
           >
             <PenTool aria-hidden="true" /> New board
           </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!ready || !notes?.length}
+            onClick={() => void exportBackup()}
+          >
+            <Download aria-hidden="true" /> Export backup
+          </Button>
+          <Button
+            ref={importButton}
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!ready}
+            onClick={() => importFile.current?.click()}
+          >
+            <Upload aria-hidden="true" /> Import backup
+          </Button>
+          <input
+            ref={importFile}
+            type="file"
+            aria-label="Notes backup file"
+            accept=".json,application/json"
+            hidden
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void previewBackup(file);
+            }}
+          />
         </div>
       </div>
+
+      <Dialog
+        open={backupPreview !== null}
+        onOpenChange={(open) => {
+          if (!open && backupTask !== "restore") setBackupPreview(null);
+        }}
+      >
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            importButton.current?.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Review notes backup</DialogTitle>
+            <DialogDescription>
+              Restore these items as copies without replacing anything in your library.
+            </DialogDescription>
+          </DialogHeader>
+          {backupPreview?.length ? (
+            <ul aria-label="Items in backup" className="max-h-56 space-y-2 overflow-y-auto">
+              {backupPreview.map((item) => (
+                <li key={item.id} className="rounded-md border border-border p-2">
+                  <p className="break-words text-sm font-medium">
+                    {item.title.trim() ||
+                      (item.kind === "board" ? "Untitled board" : "Untitled note")}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {item.kind === "board" ? "Blackboard" : "Note"}
+                    {item.attachments.length
+                      ? " · " +
+                        item.attachments.length +
+                        (item.attachments.length === 1 ? " attachment" : " attachments")
+                      : ""}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              This backup has no notes or blackboards.
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={backupTask === "restore"}
+              onClick={() => setBackupPreview(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={!backupPreview?.length || backupTask === "restore"}
+              onClick={() => void restoreBackup()}
+            >
+              {backupTask === "restore" ? "Restoring…" : "Restore copies"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {status && (
         <p role="status" className="text-sm text-muted-foreground">

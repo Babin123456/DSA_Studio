@@ -49,7 +49,7 @@ export function GraphVisualization({
   const activeEdge = step.activeEdge;
 
   return (
-    <div className="space-y-3">
+    <div className="lesson-graphic-container space-y-3">
       {spatial || (
         <div className="visualization-stage overflow-hidden rounded-lg border border-border/70">
           <svg
@@ -67,15 +67,29 @@ export function GraphVisualization({
                 ((activeEdge[0] === a && activeEdge[1] === b) ||
                   (activeEdge[0] === b && activeEdge[1] === a));
               return (
-                <line
-                  key={`${a}-${b}-${i}`}
-                  x1={from.x}
-                  y1={from.y}
-                  x2={to.x}
-                  y2={to.y}
-                  className={isActive ? "stroke-primary" : "stroke-border"}
-                  strokeWidth={isActive ? 3 : 1.5}
-                />
+                <g key={`${a}-${b}-${i}`}>
+                  <line
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                    className={isActive ? "stroke-primary" : "stroke-border"}
+                    strokeWidth={isActive ? 3 : 1.5}
+                  />
+                  {isActive && (
+                    <line
+                      key={step.message}
+                      x1={activeEdge?.[0] === a ? from.x : to.x}
+                      y1={activeEdge?.[0] === a ? from.y : to.y}
+                      x2={activeEdge?.[0] === a ? to.x : from.x}
+                      y2={activeEdge?.[0] === a ? to.y : from.y}
+                      pathLength={1}
+                      strokeWidth={4}
+                      strokeLinecap="round"
+                      className="lesson-edge-flow stroke-warning"
+                    />
+                  )}
+                </g>
               );
             })}
             {nodes.map((node) => {
@@ -100,6 +114,16 @@ export function GraphVisualization({
               return (
                 <g key={node}>
                   <title>{node}</title>
+                  {(isCurrent || isFrontier) && (
+                    <circle
+                      cx={pos.x}
+                      cy={pos.y}
+                      r={nodeRadius + 4}
+                      fill="none"
+                      strokeDasharray={isCurrent ? undefined : "3 3"}
+                      className={isCurrent ? "lesson-node-halo stroke-warning" : "stroke-primary"}
+                    />
+                  )}
                   <circle
                     cx={pos.x}
                     cy={pos.y}

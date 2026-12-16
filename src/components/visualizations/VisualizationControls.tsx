@@ -29,7 +29,7 @@ export function VisualizationControls({
   onSpeedChange: (speed: number) => void;
 }) {
   return (
-    <div className="space-y-3 rounded-lg border border-border/70 bg-card/95 p-3 backdrop-blur-sm">
+    <div className="lesson-playback-controls space-y-3 rounded-lg border border-border/70 bg-card/95 p-3 backdrop-blur-sm">
       <div className="flex items-center gap-3">
         <input
           type="range"
