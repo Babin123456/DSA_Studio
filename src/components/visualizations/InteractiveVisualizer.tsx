@@ -21,6 +21,9 @@ import {
 } from "@/lib/visualizations/lesson-resume";
 import { createStepLink } from "@/lib/visualizations/share-link";
 import { ARRAY_OPERATIONS_ID } from "@/lib/visualizations/array-operations";
+import { BinarySearchScene } from "./BinarySearchScene";
+import { DijkstraVisualization } from "./DijkstraVisualization";
+import { MergeSortScene } from "./MergeSortScene";
 import { ArrayOperationControls } from "./ArrayOperationControls";
 import { GraphVisualization } from "./GraphVisualization";
 import { LessonGuide } from "./LessonGuide";
@@ -145,6 +148,19 @@ function VisualizationPlayer({
   const step = steps[Math.min(player.index, steps.length - 1)];
   const trace = definition.kind === "trace" ? (step as TraceStep) : undefined;
   const traceSteps = definition.kind === "trace" ? (steps as TraceStep[]) : [];
+  const distanceScale = useMemo(() => {
+    if (definition.kind !== "trace") return 1;
+    return (steps as TraceStep[]).reduce(
+      (scale, entry) =>
+        entry.dijkstra
+          ? Math.max(
+              scale,
+              ...Object.values(entry.dijkstra.distances).map((distance) => distance ?? 0),
+            )
+          : scale,
+      1,
+    );
+  }, [definition.kind, steps]);
   const searchStep = definition.kind === "search" ? (step as SortingStep) : undefined;
   const showingSpatial = view !== "2D";
   const detail =
@@ -266,7 +282,43 @@ function VisualizationPlayer({
     />
   );
 
-  const stage = trace ? (
+  const dijkstra = trace?.dijkstra;
+  const stage = dijkstra ? (
+    <DijkstraVisualization
+      key={appliedText}
+      frame={dijkstra}
+      renderSpatial={
+        showingSpatial
+          ? (route) => (
+              <SpatialVisualization
+                scene={{
+                  kind: "graph",
+                  input: {
+                    start: dijkstra.graph.source,
+                    edges: dijkstra.graph.edges.map(([from, to]) => [from, to]),
+                  },
+                  step: {
+                    current: dijkstra.selected ?? null,
+                    visited: [...dijkstra.settled],
+                    frontier: dijkstra.graph.vertices.filter(
+                      (node) =>
+                        dijkstra.distances[node] != null && !dijkstra.settled.includes(node),
+                    ),
+                    order: [...dijkstra.settled],
+                    activeEdge: dijkstra.edge ? [dijkstra.edge.from, dijkstra.edge.to] : null,
+                    frontierLabel: "Queue",
+                    message: step.message,
+                  },
+                  weighted: { frame: dijkstra, route, scale: distanceScale },
+                }}
+                camera={camera}
+                setCamera={setCamera}
+              />
+            )
+          : undefined
+      }
+    />
+  ) : trace ? (
     showingSpatial ? (
       <SpatialVisualization
         scene={{ kind: "trace", step: trace, scale: chartScale }}
@@ -296,6 +348,17 @@ function VisualizationPlayer({
       sequence={steps as SortingStep[]}
       index={player.index}
       speed={speed}
+      alternateStage={
+        definition.id === "binary-search" ? (
+          <BinarySearchScene
+            key={appliedText}
+            step={step as SortingStep}
+            previous={(steps as SortingStep[])[player.index - 1]}
+          />
+        ) : definition.id === "merge-sort" ? (
+          <MergeSortScene steps={steps as SortingStep[]} index={player.index} />
+        ) : undefined
+      }
       spatial={
         showingSpatial && (
           <SpatialVisualization
@@ -484,7 +547,12 @@ function VisualizationPlayer({
       />
 
       {view === "3D + time" && (
-        <SpatialTimeline index={player.index} steps={steps} onSeek={player.seek} />
+        <SpatialTimeline
+          key={appliedText}
+          index={player.index}
+          steps={steps}
+          onSeek={player.seek}
+        />
       )}
 
       {initialStep !== undefined && (

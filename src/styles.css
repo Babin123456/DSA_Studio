@@ -757,6 +757,102 @@ body {
   }
 }
 
+.lesson-panel-enter {
+  animation: lesson-panel-enter 220ms ease-out both;
+}
+
+.lesson-cell-focus {
+  animation: lesson-cell-focus 260ms cubic-bezier(0.2, 0.75, 0.3, 1) both;
+}
+
+.lesson-cell-write {
+  animation: lesson-cell-write 290ms ease-out both;
+}
+
+.lesson-search-drop {
+  animation: lesson-search-drop 230ms ease-out both;
+}
+
+.lesson-search-band {
+  transition:
+    left 230ms ease-out,
+    width 230ms ease-out,
+    opacity 160ms ease-out;
+}
+
+[data-arriving-from] {
+  --lesson-entry-x: -16px;
+  animation: lesson-output-arrive 260ms cubic-bezier(0.2, 0.75, 0.3, 1) both;
+}
+
+[data-arriving-from="right"] {
+  --lesson-entry-x: 16px;
+}
+
+@keyframes lesson-panel-enter {
+  from {
+    opacity: 0.55;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lesson-cell-focus {
+  45% {
+    transform: translateY(-3px) scale(1.07);
+  }
+}
+
+@keyframes lesson-cell-write {
+  from {
+    transform: translateY(-7px);
+    opacity: 0.55;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes lesson-search-drop {
+  from {
+    transform: scale(1.08);
+    opacity: 0.55;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes lesson-output-arrive {
+  from {
+    transform: translate(var(--lesson-entry-x), -12px) scale(0.9);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-panel-enter,
+  .lesson-cell-focus,
+  .lesson-cell-write,
+  .lesson-search-drop,
+  [data-arriving-from] {
+    animation: none;
+  }
+
+  .lesson-search-band {
+    transition: none;
+  }
+}
+
 .visualization-stage {
   position: relative;
   background-color: var(--surface);

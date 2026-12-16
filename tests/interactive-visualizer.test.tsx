@@ -2,6 +2,12 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InteractiveVisualizer } from "@/components/visualizations/InteractiveVisualizer";
 import { SpatialTimeline } from "@/components/visualizations/SpatialTimeline";
+import { DijkstraVisualization } from "@/components/visualizations/DijkstraVisualization";
+import { MergeSortScene } from "@/components/visualizations/MergeSortScene";
+import { dijkstra } from "@/lib/visualizations/trace-structures";
+import { mergeTreeAt } from "@/lib/visualizations/merge-tree";
+import { pathTo } from "@/lib/visualizations/weighted-graph";
+import { sliceChanges } from "@/lib/visualizations/time-slices";
 import { getSwapPair } from "@/lib/visualizations/swap-motion";
 import { generateBubbleSortSteps, generateMergeSortSteps } from "@/lib/visualizations/sorting";
 import {
@@ -50,7 +56,10 @@ describe("InteractiveVisualizer", () => {
     const { rerender } = render(
       <SpatialTimeline
         index={0}
-        steps={[{ message: "Start" }, { message: "Compare" }]}
+        steps={[
+          { title: "Start", message: "Start", line: 1, lanes: [] },
+          { title: "Compare", message: "Compare", line: 2, lanes: [] },
+        ]}
         onSeek={onSeek}
       />,
     );
@@ -60,7 +69,10 @@ describe("InteractiveVisualizer", () => {
     rerender(
       <SpatialTimeline
         index={1}
-        steps={[{ message: "Start" }, { message: "Compare" }]}
+        steps={[
+          { title: "Start", message: "Start", line: 1, lanes: [] },
+          { title: "Compare", message: "Compare", line: 2, lanes: [] },
+        ]}
         onSeek={onSeek}
       />,
     );
@@ -77,6 +89,89 @@ describe("InteractiveVisualizer", () => {
     expect(merge.slice(1).every((step, index) => getSwapPair(merge[index], step) === null)).toBe(
       true,
     );
+  });
+
+  it("replaces a tentative Dijkstra route and leaves disconnected vertices unreachable", () => {
+    const steps = dijkstra("A-B:8, A-C:2, C-B:1, B-D:2, C-D:9, E-F:0 | A");
+    const prior = steps.find((step) => step.dijkstra?.edge?.to === "B")!.dijkstra!;
+    const improved = steps.find(
+      (step) => step.dijkstra?.edge?.from === "C" && step.dijkstra.edge.to === "B",
+    )!.dijkstra!;
+    const final = steps.at(-1)!.dijkstra!;
+    expect(prior.distances.B).toBe(8);
+    expect(pathTo(prior, "B")).toEqual(["A", "B"]);
+    expect(improved.edge).toMatchObject({
+      fromDistance: 2,
+      previous: 8,
+      candidate: 3,
+      improved: true,
+    });
+    expect(pathTo(improved, "B")).toEqual(["A", "C", "B"]);
+    expect(pathTo(final, "D")).toEqual(["A", "C", "B", "D"]);
+    expect(final.distances).toMatchObject({ A: 0, B: 3, C: 2, D: 5, E: null, F: null });
+    expect(pathTo(final, "E")).toEqual([]);
+
+    const { rerender } = render(<DijkstraVisualization frame={prior} />);
+    fireEvent.click(screen.getByRole("button", { name: "B, distance 8, Tentative" }));
+    expect(screen.getByText(/A . B .* Total 8/)).toBeTruthy();
+    rerender(<DijkstraVisualization frame={improved} />);
+    expect(screen.getByText(/A . C . B .* Total 3/)).toBeTruthy();
+    rerender(<DijkstraVisualization frame={final} />);
+    fireEvent.click(screen.getByRole("button", { name: "E, distance unknown, Unreached" }));
+    expect(screen.getByText("Unreachable from the source.")).toBeTruthy();
+  });
+
+  it("keeps the first predecessor for equally short zero-weight routes", () => {
+    const final = dijkstra("A-B:0, A-C:0, B-C:0 | A").at(-1)!.dijkstra!;
+    expect(final.settled).toEqual(["A", "B", "C"]);
+    expect(final.distances).toEqual({ A: 0, B: 0, C: 0 });
+    expect(pathTo(final, "C")).toEqual(["A", "C"]);
+  });
+
+  it("shows merge splits, stable copy order, and writeback without exposing future ranges", () => {
+    const steps = generateMergeSortSteps({ values: [3, -2, 3, 1] });
+    expect(mergeTreeAt(steps, 0)).toHaveLength(1);
+    expect(
+      mergeTreeAt(steps, 1)
+        .at(1)
+        ?.map(({ range }) => range),
+    ).toEqual([
+      [0, 1],
+      [2, 3],
+    ]);
+    expect(mergeTreeAt(steps, 1)).toHaveLength(2);
+
+    const index = steps.findIndex(
+      ({ merge }) => merge?.taken?.side === "left" && merge.depth === 0 && merge.taken.index === 1,
+    );
+    const step = steps[index];
+    expect(step.merge?.leftRun).toEqual([-2, 3]);
+    expect(step.merge?.rightRun).toEqual([1, 3]);
+    expect(step.mergeOutput).toEqual([-2, 1, 3]);
+    expect(step.array).toEqual([-2, 3, 1, 3]);
+    expect(steps.at(-1)?.array).toEqual([-2, 1, 3, 3]);
+    render(<MergeSortScene index={index} steps={steps} />);
+    expect(
+      within(screen.getByRole("region", { name: "Temporary merge output" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["-2", "1", "3"]);
+  });
+
+  it("pins a spatial frame, reports state changes, and restores the pinned step", () => {
+    const steps = generateBubbleSortSteps({ values: [4, -2] });
+    const onSeek = vi.fn();
+    const { rerender } = render(<SpatialTimeline index={0} steps={steps} onSeek={onSeek} />);
+    fireEvent.click(screen.getByRole("button", { name: "Pin current step" }));
+    rerender(<SpatialTimeline index={1} steps={steps} onSeek={onSeek} />);
+    expect(screen.getByText("Pinned step 1")).toBeTruthy();
+    const changes = within(screen.getByRole("list", { name: "State changes" }));
+    expect(changes.getAllByRole("listitem").map((item) => item.textContent)).toEqual(
+      sliceChanges(steps[0], steps[1]),
+    );
+    expect(changes.getAllByRole("listitem")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Go to pinned step" }));
+    expect(onSeek).toHaveBeenCalledWith(0);
   });
 
   it("resolves related practice IDs against the catalog and ignores inherited keys", () => {

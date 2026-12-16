@@ -19,7 +19,19 @@ import { treeLevel } from "@/lib/visualizations/tree";
 import { useTheme } from "@/lib/theme";
 import { arrayLegend, arrayMark } from "@/lib/visualizations/array-mark";
 import { ChevronDown, RotateCcw } from "lucide-react";
-import type { GraphInput, GraphStep, SortingStep, TraceStep } from "@/lib/visualizations/types";
+import {
+  distanceText,
+  edgeKey,
+  getWeightedEdgeLabels,
+  weightedGraphLayout,
+} from "@/lib/visualizations/weighted-graph";
+import type {
+  DijkstraFrame,
+  GraphInput,
+  GraphStep,
+  SortingStep,
+  TraceStep,
+} from "@/lib/visualizations/types";
 import {
   createSpatialProjection,
   drawBoxes,
@@ -31,8 +43,10 @@ import {
 } from "./spatial-geometry";
 import { drawTraceModel, traceColors, traceModels } from "./spatial-trace";
 
+type WeightedView = { frame: DijkstraFrame; route: readonly string[]; scale: number };
+
 type Scene =
-  | { kind: "graph"; input: GraphInput; step: GraphStep }
+  | { kind: "graph"; input: GraphInput; step: GraphStep; weighted?: WeightedView }
   | { kind: "array"; step: SortingStep }
   | { kind: "trace"; step: TraceStep; scale: number };
 
@@ -44,6 +58,8 @@ const arrayColors = {
   outside: "--border",
   pending: "--spatial-pending",
 } as const;
+
+const WEIGHTED_FLOOR = -85;
 
 const graphColors = {
   Current: "--warning",
@@ -70,7 +86,13 @@ export function SpatialVisualization({
   const instructionsId = useId();
   const renderedCamera = useRef(camera);
   const renderedBars = useRef<number[]>([]);
-  const graphMotion = useRef<{ step: GraphStep; startedAt: number } | null>(null);
+  const graphMotion = useRef<{ step: GraphStep | DijkstraFrame; startedAt: number } | null>(null);
+  const renderedDistances = useRef<Readonly<Record<string, number>>>({});
+  const distanceMotion = useRef<{
+    frame: DijkstraFrame;
+    from: Readonly<Record<string, number>>;
+    startedAt: number;
+  } | null>(null);
   const [modelLabel, setModelLabel] = useState("");
   const trace = scene.kind === "trace" ? scene.step : undefined;
   const traceScale = scene.kind === "trace" ? scene.scale : 1;
@@ -134,9 +156,19 @@ export function SpatialVisualization({
       values.length === previousBars.length &&
       values.some((value, index) => value !== previousBars[index]);
     const startedAt = performance.now();
-    if (scene.kind === "graph" && graphMotion.current?.step !== scene.step) {
-      graphMotion.current = { step: scene.step, startedAt };
+    const graphStep = scene.kind === "graph" ? (scene.weighted?.frame ?? scene.step) : undefined;
+    if (graphStep && graphMotion.current?.step !== graphStep) {
+      graphMotion.current = { step: graphStep, startedAt };
     }
+    const weighted = scene.kind === "graph" ? scene.weighted : undefined;
+    if (weighted && distanceMotion.current?.frame !== weighted.frame) {
+      distanceMotion.current = {
+        frame: weighted.frame,
+        from: renderedDistances.current,
+        startedAt,
+      };
+    }
+    const distanceTween = weighted && distanceMotion.current;
     const edgeStart =
       scene.kind === "graph" && scene.step.activeEdge ? graphMotion.current?.startedAt : undefined;
 
@@ -179,11 +211,13 @@ export function SpatialVisualization({
       renderedCamera.current = view;
       const project = createSpatialProjection(view, WIDTH, HEIGHT);
       const floor =
-        scene.kind === "array" && !scene.step.array.some((value) => value < 0)
-          ? -62
-          : model?.kind === "matrix"
-            ? -32
-            : -110;
+        scene.kind === "graph" && scene.weighted
+          ? WEIGHTED_FLOOR
+          : scene.kind === "array" && !scene.step.array.some((value) => value < 0)
+            ? -62
+            : model?.kind === "matrix"
+              ? -32
+              : -110;
       drawGrid(ctx, project, floor, shade(color("--primary"), 18, color("--border")));
       const progress =
         reducedMotion.matches || !tweenBars ? 1 : Math.max(0, Math.min(1, (now - startedAt) / 170));
@@ -201,11 +235,35 @@ export function SpatialVisualization({
         edgeStart === undefined || reducedMotion.matches
           ? 1
           : Math.max(0, Math.min(1, (now - edgeStart) / 225));
+      const distanceProgress =
+        reducedMotion.matches || !distanceTween || !Object.keys(distanceTween.from).length
+          ? 1
+          : Math.max(0, Math.min(1, (now - distanceTween.startedAt) / 220));
+      if (weighted && distanceTween) {
+        const ease = 1 - (1 - distanceProgress) ** 3;
+        renderedDistances.current = Object.fromEntries(
+          weighted.frame.graph.vertices.map((vertex) => {
+            const target = weighted.frame.distances[vertex] ?? 0;
+            const from = distanceTween.from[vertex] ?? target;
+            return [vertex, from + (target - from) * ease];
+          }),
+        );
+      }
       if (scene.kind === "graph") {
-        drawGraph(ctx, project, scene.input, scene.step, color, edgeProgress);
+        drawGraph(
+          ctx,
+          project,
+          scene.input,
+          scene.step,
+          color,
+          edgeProgress,
+          scene.weighted,
+          renderedDistances.current,
+        );
       }
       if (model) drawTraceModel(ctx, project, model, color);
-      if (moving || progress < 1 || edgeProgress < 1) frame = requestAnimationFrame(draw);
+      if (moving || progress < 1 || edgeProgress < 1 || distanceProgress < 1)
+        frame = requestAnimationFrame(draw);
     }
 
     function schedule() {
@@ -245,7 +303,9 @@ export function SpatialVisualization({
             <span className="text-xs font-medium text-foreground">{model.label}</span>
           ) : null}
           <p id={instructionsId} className="ml-auto text-xs text-muted-foreground">
-            Drag to orbit
+            {scene.kind === "graph" && scene.weighted
+              ? "Drag to orbit. Height represents distance from the source."
+              : "Drag to orbit"}
           </p>
         </div>
         <canvas
@@ -466,10 +526,22 @@ function drawGraph(
   step: GraphStep,
   color: SceneColor,
   edgeProgress: number,
+  weighted: WeightedView | undefined,
+  renderedDistances: Readonly<Record<string, number>>,
 ) {
   const nodes = graphNodes(input);
+  const layout = weighted && weightedGraphLayout(weighted.frame.graph);
+  const bases = new Map<string, ReturnType<Projection>>();
   const positions = new Map(
     nodes.map((id, index) => {
+      const point = layout?.get(id);
+      if (point && weighted) {
+        const x = (point.x - 280) * 0.9;
+        const z = (point.y - 190) * 0.92;
+        const height = ((renderedDistances[id] ?? 0) / weighted.scale) * 116;
+        bases.set(id, project([x, WEIGHTED_FLOOR, z]));
+        return [id, project([x, WEIGHTED_FLOOR + 20 + height, z])] as const;
+      }
       const angle = (2 * Math.PI * index) / nodes.length - Math.PI / 2;
       if (input.treeSlots) {
         const slot = input.treeSlots.indexOf(id);
@@ -482,6 +554,19 @@ function drawGraph(
       ] as const;
     }),
   );
+  const route = weighted?.route ?? [];
+  const pathEdges = new Set(route.slice(1).map((vertex, index) => edgeKey(route[index], vertex)));
+  for (const [id, base] of bases) {
+    const node = positions.get(id)!;
+    ctx.strokeStyle = color("--muted-foreground");
+    ctx.lineWidth = 0.8;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.moveTo(base.x, base.y);
+    ctx.lineTo(node.x, node.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   for (const [a, b] of input.edges) {
     const start = positions.get(a);
     const end = positions.get(b);
@@ -489,12 +574,20 @@ function drawGraph(
     const active =
       (step.activeEdge?.[0] === a && step.activeEdge[1] === b) ||
       (step.activeEdge?.[0] === b && step.activeEdge[1] === a);
-    ctx.strokeStyle = color(active ? "--primary" : "--muted-foreground");
-    ctx.lineWidth = active ? 3 : 1.4;
+    const onPath = pathEdges.has(edgeKey(a, b));
+    ctx.strokeStyle = color(active ? "--warning" : onPath ? "--primary" : "--muted-foreground");
+    ctx.lineWidth = active || onPath ? 3 : 1.4;
+    if (onPath && !active) ctx.setLineDash([5, 3]);
     ctx.beginPath();
     ctx.moveTo(start.x, start.y);
     ctx.lineTo(end.x, end.y);
     ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (weighted) {
+    for (const { x, y, weight } of getWeightedEdgeLabels(weighted.frame.graph, positions)) {
+      drawLabel(ctx, x, y, String(weight), color, 14);
+    }
   }
   if (step.activeEdge) {
     const from = positions.get(step.activeEdge[0]);
@@ -553,5 +646,17 @@ function drawGraph(
     ctx.strokeText(label, pos.x, pos.y);
     ctx.fillStyle = color("--foreground");
     ctx.fillText(label, pos.x, pos.y);
+    if (weighted) {
+      if (route.includes(id)) {
+        ctx.strokeStyle = color("--primary");
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, r + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      drawLabel(ctx, pos.x, pos.y + r + 11, distanceText(weighted.frame.distances[id]), color, 15);
+    }
   }
 }

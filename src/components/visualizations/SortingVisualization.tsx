@@ -15,12 +15,14 @@ const colors = {
 export function SortingVisualization({
   step,
   spatial,
+  alternateStage,
   sequence,
   index = 0,
   speed = 1,
 }: {
   step: SortingStep;
   spatial?: React.ReactNode;
+  alternateStage?: React.ReactNode;
   sequence?: readonly SortingStep[];
   index?: number;
   speed?: number;
@@ -79,7 +81,7 @@ export function SortingVisualization({
 
   return (
     <div className="space-y-3">
-      {spatial || (
+      {spatial || alternateStage || (
         <div className="visualization-stage overflow-x-auto rounded-lg border border-border/70 p-3">
           <div
             ref={bars}
@@ -121,7 +123,8 @@ export function SortingVisualization({
           </div>
         </div>
       )}
-      {step.mergeOutput && (
+      {spatial && alternateStage}
+      {step.mergeOutput && !alternateStage && (
         <div
           className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm"
           aria-label="Temporary merge output"
@@ -149,7 +152,7 @@ export function SortingVisualization({
           </div>
         </dl>
       )}
-      {!spatial && (
+      {!spatial && !alternateStage && (
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           {arrayLegend(step).map(([mark, label]) => (
             <LegendItem key={mark} className={colors[mark]} label={label} />
@@ -158,7 +161,7 @@ export function SortingVisualization({
       )}
       <div className="space-y-1 rounded-lg border border-border/60 bg-surface-muted/50 p-2.5 font-mono text-xs break-words">
         <p>[{step.array.join(", ")}]</p>
-        {step.search && (
+        {step.search && !alternateStage && (
           <p>
             Target {step.search.target} ·{" "}
             {step.search.left <= step.search.right

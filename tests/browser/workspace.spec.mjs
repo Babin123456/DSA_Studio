@@ -170,3 +170,53 @@ test("guest visitors are redirected from private routes and OAuth navigation sta
   expect(callback.headers()["referrer-policy"]).toBe("no-referrer");
   expect(callback.headers()["cache-control"]).toContain("no-store");
 });
+
+test("Dijkstra explores a corrected path and pins a comparison frame in 3D", async ({ page }) => {
+  await page.goto("/visualizations/dijkstra-shortest-path", { waitUntil: "networkidle" });
+  const player = page.getByRole("region", { name: /Dijkstra.* player/ });
+  await player.getByRole("button", { name: "Later relaxation", exact: true }).click();
+  await expect(player.getByRole("img", { name: /Weighted graph from A/ })).toBeVisible();
+
+  const walkthrough = player.getByRole("navigation", { name: "Walkthrough steps" });
+  await walkthrough.getByRole("button", { name: /Relax edge A.B/ }).click();
+  await player.getByRole("button", { name: "B, distance 8, Tentative", exact: true }).click();
+  await expect(player.getByText(/A . B .* Total 8/)).toBeVisible();
+
+  await player.getByRole("button", { name: "3D + time", exact: true }).click();
+  const time = player.getByRole("region", { name: "3D time view" });
+  await time.getByRole("button", { name: "Pin current step" }).click();
+  const operations = time.getByRole("combobox", { name: "Jump to an operation" });
+  const correctedFrame = await operations
+    .getByRole("option", { name: /Improve B/ })
+    .last()
+    .getAttribute("value");
+  await operations.selectOption(correctedFrame);
+  await expect(player.getByRole("img", { name: /3D view/ })).toBeVisible();
+  await expect(player.getByText(/A . C . B .* Total 3/)).toBeVisible();
+  await expect(time.getByRole("list", { name: "State changes" })).toContainText(/B distance 8 . 3/);
+  await time.getByRole("button", { name: "Go to pinned step" }).click();
+  await expect(player.getByText(/A . B .* Total 8/)).toBeVisible();
+});
+
+test("Merge Sort exposes splits and Binary Search respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/visualizations/merge-sort", { waitUntil: "networkidle" });
+  const merge = page.getByRole("region", { name: "Merge Sort player" });
+  await merge.getByRole("button", { name: "Next step", exact: true }).click();
+  const tree = merge.getByRole("region", { name: "Merge sort recursion and working arrays" });
+  await expect(tree.getByText("Split into two smaller ranges")).toBeVisible();
+  await expect(tree.getByRole("region", { name: "Left half" })).toBeVisible();
+  await expect(tree.getByRole("region", { name: "Right half" })).toBeVisible();
+
+  await page.goto("/visualizations/binary-search", { waitUntil: "networkidle" });
+  const search = page.getByRole("region", { name: "Binary Search player" });
+  const next = search.getByRole("button", { name: "Next step", exact: true });
+  await next.click();
+  await search.getByRole("button", { name: "Right half", exact: true }).click();
+  await next.click();
+  const board = search.getByRole("region", { name: "Binary Search candidate range" });
+  await expect(board.getByText("3 possible positions")).toBeVisible();
+  const ruledOut = board.locator(".lesson-search-drop").first();
+  await expect(ruledOut).toBeVisible();
+  await expect(ruledOut).toHaveCSS("animation-name", "none");
+});
