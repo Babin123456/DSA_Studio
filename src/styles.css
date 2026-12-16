@@ -881,9 +881,10 @@ body {
 }
 
 .lesson-presentation:not([data-lesson-presentation="inline"]) > .lesson-presentation-content {
-  position: relative;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
+  display: flow-root;
+  margin: 0;
 }
 
 .lesson-presentation[data-lesson-presentation="inline"] .lesson-immersive-only {
@@ -906,6 +907,7 @@ body {
   position: absolute;
   inset: 0;
   display: grid;
+  margin: 0;
   min-width: 0;
   min-height: 0;
 }
