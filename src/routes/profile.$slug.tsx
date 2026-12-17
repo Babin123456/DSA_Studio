@@ -60,6 +60,12 @@ export const Route = createFileRoute("/profile/$slug")({
 });
 function PublicCard() {
   const { slug } = Route.useParams();
+  const { user } = useAuth();
+  return <PublicCardContent key={`${slug}:${user?.id ?? "guest"}`} />;
+}
+
+function PublicCardContent() {
+  const { slug } = Route.useParams();
   const { edit } = Route.useSearch();
   const preview = Route.useLoaderData();
   const { user, status } = useAuth();
@@ -132,7 +138,7 @@ function PublicCard() {
     },
     onSuccess: async (_, row) => {
       await Promise.all([
-        profile.refetch(),
+        queryClient.invalidateQueries({ queryKey: profileKey }),
         queryClient.invalidateQueries({ queryKey: ["profile-connections", row.profile_id] }),
         queryClient.invalidateQueries({ queryKey: ["profile-connections", user?.id] }),
       ]);

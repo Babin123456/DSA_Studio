@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Copy,
@@ -110,8 +110,17 @@ function compact(value: number) {
 export function ProfileCard({ card, date }: { card: Card; date?: string }) {
   const [back, flip] = useState(false);
   const face = useRef<HTMLElement>(null);
+  const frontFlip = useRef<HTMLButtonElement>(null);
+  const backFlip = useRef<HTMLButtonElement>(null);
+  const focusOnFlip = useRef(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => {
+    if (!focusOnFlip.current) return;
+    focusOnFlip.current = false;
+    const target = back ? backFlip.current : frontFlip.current;
+    target?.focus({ preventScroll: true });
+  }, [back]);
   async function download() {
     const node = face.current;
     if (!node || exporting) return;
@@ -202,10 +211,14 @@ export function ProfileCard({ card, date }: { card: Card; date?: string }) {
                 <StudioLogo className="absolute top-1/2 left-1/2 h-[95%] w-[78%] -translate-x-1/2 -translate-y-1/2 object-contain opacity-[0.38] brightness-150 saturate-125 mix-blend-screen" />
               </div>
               <button
+                ref={reverse ? backFlip : frontFlip}
                 type="button"
                 aria-label={reverse ? "Flip card to profiles" : "Flip card to progress"}
                 disabled={exporting}
-                onClick={() => flip((current) => !current)}
+                onClick={() => {
+                  focusOnFlip.current = true;
+                  flip((current) => !current);
+                }}
                 className="absolute inset-0 z-10 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
               />
               <header className="flex items-center justify-between gap-2 text-xs font-bold">

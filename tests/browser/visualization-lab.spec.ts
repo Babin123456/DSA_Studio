@@ -1,4 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
+
+async function expectBinarySearchValues(player: Locator, values: number[]) {
+  const board = player.getByRole("region", { name: "Binary Search candidate range" });
+  await expect(board).toBeVisible();
+  const items = board.getByRole("listitem");
+  await expect(items).toHaveCount(values.length);
+  for (const [index, value] of values.entries()) {
+    await expect(
+      board.getByRole("listitem", { name: new RegExp(`^Index ${index}, value ${value},`) }),
+    ).toBeVisible();
+  }
+}
 
 test("a guest can filter lessons and try custom algorithm input", async ({
   page,
@@ -42,7 +54,7 @@ test("a guest can filter lessons and try custom algorithm input", async ({
   await apply.click();
   await expect(player.getByRole("alert")).toHaveCount(0);
   await expect(timeline).toHaveValue("0");
-  await expect(player.getByRole("img", { name: /^Array: -2, 0, 4, 9/ })).toBeVisible();
+  await expectBinarySearchValues(player, [-2, 0, 4, 9]);
 
   if (isMobile && viewport) {
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(viewport.width);
@@ -84,7 +96,7 @@ test("shares the applied custom input and step in a fresh browser", async ({ pag
     ).toBeVisible();
     const restored = fresh.getByRole("region", { name: "Binary Search player" });
     await expect(restored.getByRole("slider", { name: "Step timeline" })).toHaveValue("1");
-    await expect(restored.getByRole("img", { name: /^Array: -2, 0, 4, 9/ })).toBeVisible();
+    await expectBinarySearchValues(restored, [-2, 0, 4, 9]);
     await restored.getByRole("button", { name: "Custom input" }).click();
     await expect(restored.getByRole("textbox")).toHaveValue("4 | -2, 0, 4, 9");
   } finally {
@@ -161,7 +173,7 @@ test("explores a spatial matrix without losing the current lesson step", async (
 
   const player = page.getByRole("region", { name: /player$/ });
   const step = player.getByRole("slider", { name: "Step timeline" });
-  await player.getByRole("button", { name: "3D" }).click();
+  await player.getByRole("button", { name: "3D", exact: true }).click();
   const scene = player.getByRole("img", { name: /^3D view\. Matrix/ });
   await expect(scene).toBeVisible();
   const frame = () =>
@@ -184,12 +196,12 @@ test("explores a spatial matrix without losing the current lesson step", async (
 
   await player.getByRole("button", { name: "Next step", exact: true }).click();
   await expect(step).toHaveValue("1");
-  await player.getByLabel("Display").selectOption("Traversal");
+  await player.getByRole("combobox", { name: "Display" }).selectOption("Traversal");
   await expect(player.getByRole("img", { name: /^3D view\. Traversal/ })).toBeVisible();
   await player.getByText("Scene values", { exact: true }).click();
   await expect(player.getByRole("list", { name: "Traversal" })).toContainText("1");
 
-  await player.getByRole("button", { name: "2D" }).click();
+  await player.getByRole("button", { name: "2D", exact: true }).click();
   await expect(step).toHaveValue("1");
   await expect(player.getByRole("region", { name: "Row 0" })).toBeVisible();
 });
