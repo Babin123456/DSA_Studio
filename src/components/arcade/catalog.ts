@@ -1,4 +1,14 @@
+import type { FarmAction, FarmView } from "./farm/garden";
+
 export const games = {
+  farm: {
+    name: "Pocket Earth",
+    mood: "Idle farming",
+    color: "#a5f7a5",
+    summary: "Plant crops around the globe. Rain doubles growth, even while you’re away.",
+    controls: "Drag to spin Earth · Tap a field to zoom · ← → switch fields",
+    unit: "Coins",
+  },
   bloom: {
     name: "Bubble Bloom",
     mood: "Unwind",
@@ -28,6 +38,7 @@ export const games = {
 export type GameId = keyof typeof games;
 
 export interface Stats {
+  farm?: FarmView;
   score: number;
   lives?: number;
   perfect?: boolean;
@@ -35,6 +46,7 @@ export interface Stats {
 }
 
 export interface Player {
+  action: (command: FarmAction) => void;
   pause: (paused: boolean) => void;
   sound: (enabled: boolean) => void;
   dispose: () => void;

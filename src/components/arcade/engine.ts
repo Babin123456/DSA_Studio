@@ -2,11 +2,14 @@ import * as T from "three";
 import { bloom } from "./bloom";
 import { stack } from "./stack";
 import { rush } from "./rush";
-import type { GameId, Player, Stats } from "./catalog";
+import type { Player, Stats } from "./catalog";
+import type { GameScene, World } from "./scene";
+
+export const scenes = { bloom, stack, rush };
 
 export function start(
   canvas: HTMLCanvasElement,
-  id: GameId,
+  createScene: (world: World) => GameScene,
   update: (stats: Stats) => void,
   fail: () => void,
 ): Player {
@@ -37,7 +40,7 @@ export function start(
     wave.stop(now + duration);
   }
 
-  const game = { bloom, stack, rush }[id]({ scene, update, tone, reduced });
+  const game = createScene({ scene, update, tone, reduced });
   let paused = false,
     frame = 0,
     last = 0,
@@ -72,20 +75,23 @@ export function start(
     renderer.render(scene, game.camera);
   }
   function pointer(event: PointerEvent) {
+    if (game.release && !event.isPrimary) return;
     const drag = event.type === "pointermove";
     if (paused || (drag && !canvas.hasPointerCapture(event.pointerId))) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (2 * (event.clientX - rect.left)) / rect.width - 1;
+    const y = 1 - (2 * (event.clientY - rect.top)) / rect.height;
+    if (event.type === "pointerup") {
+      if (canvas.hasPointerCapture(event.pointerId)) game.release?.(x, y);
+      return;
+    }
     if (!drag) {
       if (event.button !== 0) return;
       canvas.focus({ preventScroll: true });
       canvas.setPointerCapture(event.pointerId);
       unlock();
     }
-    const rect = canvas.getBoundingClientRect();
-    game.tap(
-      (2 * (event.clientX - rect.left)) / rect.width - 1,
-      1 - (2 * (event.clientY - rect.top)) / rect.height,
-      drag,
-    );
+    game.tap(x, y, drag);
   }
   function key(event: KeyboardEvent) {
     if (paused || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -100,10 +106,16 @@ export function start(
   canvas.addEventListener("keydown", key);
   canvas.addEventListener("pointerdown", pointer);
   canvas.addEventListener("pointermove", pointer);
+  if (game.release) canvas.addEventListener("pointerup", pointer);
   canvas.addEventListener("webglcontextlost", fail);
   resize();
   frame = requestAnimationFrame(animate);
   return {
+    action(command) {
+      if (paused) return;
+      unlock();
+      game.action?.(command);
+    },
     pause(value) {
       if (value === paused) return;
       paused = value;
@@ -122,6 +134,7 @@ export function start(
       canvas.removeEventListener("keydown", key);
       canvas.removeEventListener("pointerdown", pointer);
       canvas.removeEventListener("pointermove", pointer);
+      canvas.removeEventListener("pointerup", pointer);
       canvas.removeEventListener("webglcontextlost", fail);
       void audio?.close();
       const resources = new Set<T.BufferGeometry | T.Material>();

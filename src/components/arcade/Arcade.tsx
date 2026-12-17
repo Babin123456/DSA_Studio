@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { games, type GameId, type Player, type Stats } from "./catalog";
+import { FarmPanel } from "./farm/FarmPanel";
 import "./arcade.css";
 
 export function Arcade() {
@@ -99,10 +100,15 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
     function fail() {
       if (!cancelled) setStatus("error");
     }
-    import("./engine")
-      .then(({ start }) => {
+    Promise.all([import("./engine"), id === "farm" ? import("./farm/farm") : null])
+      .then(([{ start, scenes }, planet]) => {
         if (cancelled || !canvas.current) return;
-        player.current = start(canvas.current, id, update, fail);
+        player.current = start(
+          canvas.current,
+          id === "farm" ? planet!.farm : scenes[id],
+          update,
+          fail,
+        );
         setStatus("ready");
         canvas.current.focus({ preventScroll: true });
       })
@@ -148,9 +154,11 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
         >
           {audio ? <Volume2 /> : <VolumeX />}
         </button>
-        <button className="arcade-icon" aria-label="Restart" title="Restart" onClick={restart}>
-          <RotateCcw />
-        </button>
+        {id !== "farm" && (
+          <button className="arcade-icon" aria-label="Restart" title="Restart" onClick={restart}>
+            <RotateCcw />
+          </button>
+        )}
         <button
           className="arcade-icon"
           aria-label={paused ? "Resume game" : "Pause game"}
@@ -161,9 +169,16 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
           {paused ? <Play /> : <Pause />}
         </button>
       </div>
-      <div className="arcade-stage">
+      <div className="arcade-stage" data-farm={id === "farm"}>
         <canvas ref={canvas} tabIndex={0} aria-label={config.name + " — " + config.controls} />
-        {ready && !paused && (
+        {ready && !paused && stats.farm && (
+          <FarmPanel
+            info={stats.farm}
+            coins={stats.score}
+            action={(command) => player.current?.action(command)}
+          />
+        )}
+        {ready && !paused && !stats.farm && (
           <div className="arcade-score">
             {config.unit} <b>{stats.score}</b>
             {stats.lives !== undefined && (
@@ -201,6 +216,7 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
             ) : (
               <>
                 <strong>Paused</strong>
+                {id === "farm" && <span>Your crops keep growing.</span>}
                 <button onClick={() => setPaused(false)}>Resume</button>
               </>
             )}

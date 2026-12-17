@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Stats } from "./catalog";
+import type { FarmAction } from "./farm/garden";
 
 export interface World {
   scene: T.Scene;
@@ -9,6 +10,8 @@ export interface World {
 }
 
 export interface GameScene {
+  release?: (x: number, y: number) => void;
+  action?: (command: FarmAction) => void;
   camera: T.Camera;
   resize: (aspect: number) => void;
   tick: (dt: number, time: number) => void;
@@ -43,7 +46,7 @@ export function sky(scene: T.Scene, fragment: string) {
   return uniforms;
 }
 
-export function sparks(scene: T.Scene) {
+export function sparks(scene: T.Object3D) {
   const capacity = 160;
   const mesh = new T.InstancedMesh(
     new T.OctahedronGeometry(1),
