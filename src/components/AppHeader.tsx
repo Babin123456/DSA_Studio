@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { ThemeSelector } from "./ThemeSelector";
 import { SoundscapeControl } from "./SoundscapeControl";
+import { MiniGames } from "./arcade/MiniGames";
 import { GitHubStarsButton } from "./GitHubStarsButton";
 import { useGlobalSearch } from "@/lib/search-context";
 import { UserMenu } from "@/components/auth/UserMenu";
@@ -282,6 +283,7 @@ export function AppHeader({ title }: { title: string }) {
         </h1>
         <div className="col-span-full row-start-2 flex min-w-0 flex-wrap items-center gap-1 max-sm:border-t max-sm:pt-1.5 sm:justify-end">
           <WorkspaceSearch title={title} />
+          <MiniGames />
           <SoundscapeControl />
           <ThemeSelector />
           <div className="hidden xl:block">
