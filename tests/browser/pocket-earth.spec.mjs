@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+
+test("spin, zoom and harvest on a persistent Earth", async ({ page }) => {
+  test.slow();
+  await page.goto("/");
+  const picker = page.getByRole("button", { name: "Mini games", exact: true });
+  const game = page.getByRole("button", { name: /Pocket Earth/ });
+  await picker.click();
+  await game.click();
+  const field = page.locator(".farm-panel");
+  await expect(field.getByText("Congo Grove")).toBeVisible({ timeout: 30000 });
+  const canvas = page.locator(".arcade-stage canvas");
+  await expect(canvas).toBeInViewport();
+  const size = await canvas.boundingBox();
+  expect(size.height).toBeGreaterThan(150);
+  expect(size.width).toBeGreaterThan(200);
+  await page.getByRole("button", { name: "Zoom into field" }).click();
+  await expect(page.getByRole("button", { name: "View globe" })).toBeVisible();
+  const center = { x: size.x + size.width * 0.5, y: size.y + size.height * 0.5 };
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(center.x - 80, center.y + 20, { steps: 3 });
+  await page.mouse.up();
+  await expect(page.getByRole("button", { name: "Zoom into field" })).toBeVisible();
+  await field.getByRole("button", { name: "Next field" }).click();
+  await field.getByRole("button", { name: "Next field" }).click();
+  await expect(field.getByText("Danube Vale")).toBeVisible();
+  await field.getByRole("button", { name: /Pumpkins/ }).click();
+  await field.getByRole("button", { name: "Plant pumpkins" }).click();
+  await expect(field.getByRole("button", { name: /Growing pumpkins/ })).toBeDisabled();
+  await page.getByRole("button", { name: "Close mini games" }).click();
+  // Advance the saved clock by an hour with the arcade closed.
+  await page.evaluate(() => {
+    const key = "dsa-studio:pocket-earth:v1";
+    const farm = JSON.parse(localStorage.getItem(key));
+    farm.epoch -= 3600000;
+    localStorage.setItem(key, JSON.stringify(farm));
+  });
+  await page.reload();
+  await picker.click();
+  await game.click();
+  await expect(field.getByText("Congo Grove")).toBeVisible({ timeout: 30000 });
+  await field.getByRole("button", { name: "Next field" }).click();
+  await field.getByRole("button", { name: "Next field" }).click();
+  await field.getByRole("button", { name: "Collect 240 & replant" }).click();
+  await expect(page.locator(".farm-balance")).toContainText("240");
+  await field.getByRole("button", { name: "Next field" }).click();
+  await field.getByRole("button", { name: "Unlock for 30 coins" }).click();
+  await expect(page.locator(".farm-balance")).toContainText("210");
+  await expect(field.getByText("Ready to plant")).toBeVisible();
+});
