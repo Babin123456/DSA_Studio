@@ -22,12 +22,83 @@ export interface Garden {
   epoch: number;
   coins: number;
   plots: (Plot | null)[];
+  cities: City[];
+}
+
+interface City {
+  level: number;
+  departed: number | null;
+}
+export const projects = [
+  { name: "Wind park", price: 12, benefit: "Double ferry income" },
+  { name: "Freight dock", price: 48, benefit: "Run up to 12 trips offline" },
+  { name: "Skyline", price: 144, benefit: "Double income again" },
+];
+const tripSeconds = 20;
+function newCities() {
+  return sites.map(() => ({ level: 0, departed: null }));
+}
+
+export function route(city: City, now: number) {
+  const age = city.departed === null ? 0 : Math.max(0, (now - city.departed) / 1000);
+  const limit = city.level >= 2 ? 12 : 1;
+  const trips = Math.min(limit, Math.floor(age / tripSeconds));
+  const fare = city.level === 3 ? 48 : city.level ? 24 : 12;
+  return {
+    level: city.level,
+    sailing: city.departed !== null,
+    fare,
+    income: fare * trips,
+    trips,
+    limit,
+    progress: trips === limit ? 1 : (age % tripSeconds) / tripSeconds,
+    remaining: trips === limit ? 0 : Math.ceil(tripSeconds - (age % tripSeconds)),
+  };
+}
+
+export type CityAction = "dispatch" | "collect" | "build";
+export function manage(garden: Garden, index: number, command: CityAction, now: number): Garden {
+  const city = garden.cities[index];
+  const trip = route(city, now);
+  const cities = garden.cities.slice();
+  if (command === "dispatch") {
+    if (trip.sailing) return garden;
+    cities[index] = { ...city, departed: now };
+    return { ...garden, cities };
+  }
+  if (command === "collect") {
+    if (!trip.income) return garden;
+    // Automated routes keep their fractional progress until the store fills up.
+    const departed =
+      trip.trips === trip.limit ? null : city.departed! + trip.trips * tripSeconds * 1000;
+    cities[index] = { ...city, departed };
+    return { ...garden, cities, coins: garden.coins + trip.income };
+  }
+  const project = projects[city.level];
+  if (!project || garden.coins < project.price || trip.income) return garden;
+  cities[index] = { ...city, level: city.level + 1 };
+  return { ...garden, cities, coins: garden.coins - project.price };
 }
 
 export const saveKey = "dsa-studio:pocket-earth:v1";
 export const capacity = 12;
-export type FarmAction = "previous" | "next" | "focus" | "zoom" | "unlock" | Crop;
+export type FarmAction =
+  | "previous"
+  | "next"
+  | "focus"
+  | "zoom"
+  | "lighting"
+  | "unlock"
+  | "city"
+  | "farm"
+  | CityAction
+  | Crop;
 export interface FarmView {
+  night: boolean;
+  tab: "city" | "farm";
+  route: ReturnType<typeof route>;
+  completed: number;
+  earnings: number[];
   index: number;
   progress: number;
   crop: Crop | null;
@@ -45,6 +116,7 @@ export function newGarden(now: number): Garden {
   return {
     epoch: now,
     coins: 0,
+    cities: newCities(),
     plots: sites.map((site, i) =>
       site.price
         ? null
@@ -77,6 +149,20 @@ export function readGarden(): Garden | null {
       )
     )
       return null;
+    // Upgrade original farm saves without changing the crop clock or wallet.
+    if (
+      !Array.isArray(data.cities) ||
+      data.cities.length !== sites.length ||
+      !data.cities.every(
+        (c) =>
+          c &&
+          Number.isInteger(c.level) &&
+          c.level >= 0 &&
+          c.level <= projects.length &&
+          (c.departed === null || (Number.isSafeInteger(c.departed) && c.departed >= 0)),
+      )
+    )
+      data.cities = newCities();
     return data;
   } catch {
     return null;
