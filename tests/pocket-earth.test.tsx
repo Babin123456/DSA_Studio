@@ -69,6 +69,14 @@ it("adds cities to old saves without resetting the clock, fields or wallet", () 
   expect(readGarden()).toEqual(data);
 });
 
+it("repairs individual cities without erasing a neighboring dock and voyage", () => {
+  const data = newGarden(1000);
+  data.cities[1] = { level: 2, departed: 1200 };
+  const damaged = [{ level: -1, departed: null }, data.cities[1], { level: 1, departed: -1 }];
+  localStorage.setItem(saveKey, JSON.stringify({ ...data, cities: damaged }));
+  expect(readGarden()).toEqual(data);
+});
+
 it("allows independent voyages, pays only once and unlocks regional upgrades", () => {
   const start = newGarden(0);
   expect(manage(start, 0, "build", 0)).toBe(start);

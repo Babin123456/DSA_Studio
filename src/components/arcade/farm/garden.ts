@@ -150,19 +150,19 @@ export function readGarden(): Garden | null {
     )
       return null;
     // Upgrade original farm saves without changing the crop clock or wallet.
-    if (
-      !Array.isArray(data.cities) ||
-      data.cities.length !== sites.length ||
-      !data.cities.every(
-        (c) =>
-          c &&
-          Number.isInteger(c.level) &&
-          c.level >= 0 &&
-          c.level <= projects.length &&
-          (c.departed === null || (Number.isSafeInteger(c.departed) && c.departed >= 0)),
+    const cities = Array.isArray(data.cities) ? data.cities : [];
+    data.cities = newCities().map((fallback, i) => {
+      const city = cities[i];
+      if (
+        !city ||
+        !Number.isInteger(city.level) ||
+        city.level < 0 ||
+        city.level > projects.length ||
+        (city.departed !== null && (!Number.isSafeInteger(city.departed) || city.departed < 0))
       )
-    )
-      data.cities = newCities();
+        return fallback;
+      return city;
+    });
     return data;
   } catch {
     return null;

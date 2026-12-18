@@ -236,7 +236,8 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
       }
       if (zoomed || !earth.root.visible) return;
       picker.setFromCamera(point.set(x, y), camera);
-      const hit = picker.intersectObjects([...earth.targets, earth.surface], false)[0];
+      const visible = earth.targets.filter((target) => target.parent?.visible);
+      const hit = picker.intersectObjects([...visible, earth.surface], false)[0];
       const selected = earth.targets.findIndex((mesh) => mesh === hit?.object);
       if (selected >= 0) {
         index = selected;
