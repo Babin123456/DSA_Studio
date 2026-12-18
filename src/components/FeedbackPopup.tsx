@@ -66,11 +66,15 @@ export function FeedbackPopup({
       return;
     }
 
+    if (!onSubmitFeedback) {
+      setStatus("error");
+      setErrorText("Feedback submission is currently unavailable. Your draft has been preserved.");
+      return;
+    }
+
     setStatus("submitting");
     try {
-      if (onSubmitFeedback) {
-        await onSubmitFeedback(parsed.data);
-      }
+      await onSubmitFeedback(parsed.data);
       setStatus("success");
       setMessage("");
     } catch (err) {
