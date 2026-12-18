@@ -41,6 +41,8 @@ export function start(
   }
 
   const game = createScene({ scene, update, tone, reduced });
+  renderer.shadowMap.enabled = !!game.shadows;
+  renderer.shadowMap.type = T.PCFShadowMap;
   let paused = false,
     frame = 0,
     last = 0,
@@ -137,6 +139,7 @@ export function start(
       canvas.removeEventListener("pointerup", pointer);
       canvas.removeEventListener("webglcontextlost", fail);
       void audio?.close();
+      game.dispose?.();
       const resources = new Set<T.BufferGeometry | T.Material>();
       scene.traverse((obj) => {
         if (obj instanceof T.InstancedMesh) obj.dispose();

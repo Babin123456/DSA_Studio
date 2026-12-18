@@ -1,194 +1,202 @@
 import * as T from "three";
-import { forest, peaks, cloud } from "./models";
-import { sites } from "./garden";
-import { sky } from "../scene";
-// Longitude crossings at each degree of latitude, south to north, derived from
-// Natural Earth 1:110m land (public domain). https://www.naturalearthdata.com/
+import { sites, type Garden } from "./garden";
+// Coastline fallback during loading. Natural Earth 1:110m, public domain.
 import spans from "./land.json";
 
 export const rad = Math.PI / 180;
-const radius = 3;
-function isLand(lon: number, lat: number) {
-  const row = spans[Math.min(179, Math.max(0, Math.floor(lat + 90)))];
-  for (let i = 0; i < row.length; i += 2) {
-    if (lon < row[i]) return false;
-    if (lon <= row[i + 1]) return true;
-  }
-  return false;
-}
 
-export function siteFrame(lon: number, lat: number, height = 3.1) {
-  const frame = new T.Group();
-  frame.rotation.set(Math.PI / 2 - lat * rad, lon * rad, 0, "YXZ");
-  frame.position.set(0, height, 0).applyQuaternion(frame.quaternion);
-  return frame;
-}
-
-function globe() {
-  const geometry = new T.IcosahedronGeometry(radius, 52);
-  const vertices = geometry.getAttribute("position");
-  const colors = new Float32Array(vertices.count * 3);
-  const p = new T.Vector3(),
-    color = new T.Color();
-  for (let i = 0; i < vertices.count; i++) {
-    p.fromBufferAttribute(vertices, i).normalize();
-    const lon = Math.atan2(p.x, p.z) / rad,
-      lat = Math.asin(p.y) / rad;
-    const land = isLand(lon, lat);
-    const v =
-      Math.sin(lon * 0.21 + lat * 0.15) * Math.cos(lat * 0.23) +
-      0.5 * Math.sin(lon * 0.44 - lat * 0.31);
-    const ice = lat < -65 || lat > 72 || (lat > 60 && lon < -22 && lon > -52);
-    const arid =
-      (lat > 12 && lat < 32 && lon < 56 && lon > -18) ||
-      (lon > 115 && lon < 147 && lat < -19 && lat > -32);
-    let height = radius;
-    if (land || Math.abs(lat) > 83) {
-      height += 0.087 + v * 0.018;
-      color.set(
-        ice
-          ? "#e8fbff"
-          : arid
-            ? "#f7c878"
-            : Math.abs(lat) < 16
-              ? "#45bd64"
-              : lat > 54
-                ? "#4dbe91"
-                : "#94d752",
-      );
-      color.offsetHSL(v * 0.017, 0, v * 0.047);
-    } else {
-      const coast =
-        isLand(lon + 2, lat) ||
-        isLand(lon - 2, lat) ||
-        isLand(lon, lat + 2) ||
-        isLand(lon, lat - 2);
-      color.set(coast ? "#4de6de" : "#128bd5").offsetHSL(v * 0.013, 0, v * 0.039);
-      height += v * 0.006;
+function coastline() {
+  const data = new Uint8Array(360 * 180 * 4);
+  for (let y = 0; y < 180; y++) {
+    const row = spans[y];
+    for (let x = 0; x < 360; x++) {
+      let land = false;
+      for (let i = 0; i < row.length; i += 2)
+        if (x - 180 >= row[i] && x - 180 <= row[i + 1]) land = true;
+      data.set(land ? [102, 133, 77, 255] : [14, 55, 115, 255], (360 * y + x) * 4);
     }
-    p.multiplyScalar(height);
-    vertices.setXYZ(i, p.x, p.y, p.z);
-    color.toArray(colors, i * 3);
   }
-  geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
-  geometry.computeVertexNormals();
-  return new T.Mesh(
-    geometry,
-    new T.MeshPhongMaterial({
-      vertexColors: true,
-      shininess: 25,
-      specular: 0x184052,
-      flatShading: true,
-    }),
-  );
+  const map = new T.DataTexture(data, 360, 180);
+  map.needsUpdate = true;
+  return map;
 }
+
+// All the atlas textures use display-space RGB. Keep the lighting and
+// atmospheric scattering in the same space and output directly to the canvas.
+const vertexShader = `
+varying vec2 tex;
+varying vec3 n, eye;
+void main(){
+  vec4 pos=modelViewMatrix*vec4(position,1.);
+  n=normalMatrix*normal;
+  eye=-pos.xyz;
+  tex=uv;
+  gl_Position=projectionMatrix*pos;
+}`;
+const header = `
+varying vec2 tex;
+varying vec3 n, eye;
+uniform vec3 sun;
+uniform sampler2D day, night, clouds, moon, stars;
+uniform float drift;
+`;
 
 export function makeEarth(scene: T.Scene, reduced: boolean) {
-  const background = sky(
-    scene,
+  const root = new T.Group(),
+    planet = new T.Group();
+  root.add(planet);
+  scene.add(root);
+  const fallback = coastline();
+  const textures: T.Texture[] = [fallback];
+  const loader = new T.TextureLoader();
+  let disposed = false;
+  function atlas(name: string, initial: T.Texture | null = null) {
+    const slot: { value: T.Texture | null } = { value: initial };
+    const texture = loader.load("/arcade/earth/2k_" + name + ".jpg", (t) => {
+      if (disposed) return;
+      t.wrapS = T.RepeatWrapping;
+      slot.value = t;
+    });
+    textures.push(texture);
+    return slot;
+  }
+  const uniforms = {
+    day: atlas("earth_daymap", fallback),
+    night: atlas("earth_nightmap"),
+    clouds: atlas("earth_clouds"),
+    moon: atlas("moon"),
+    stars: atlas("stars_milky_way"),
+    drift: { value: 0 },
+    sun: { value: new T.Vector3() },
+  };
+  function sphere(radius: number, fragment: string, options: T.ShaderMaterialParameters = {}) {
+    const geometry = new T.SphereGeometry(radius, 128, 80).rotateY(-Math.PI / 2);
+    return new T.Mesh(
+      geometry,
+      new T.ShaderMaterial({
+        vertexShader,
+        fragmentShader: header + fragment,
+        uniforms,
+        ...options,
+      }),
+    );
+  }
+  const surface = sphere(
+    3,
     `
-    vec3 color=mix(vec3(.026,.049,.15),vec3(.13,.17,.36),1.-y);
-    color+=vec3(.07,.22,.3)*exp(-4.*abs(length(p)-.29));
-    color+=vec3(.12,.04,.2)*exp(-3.*length(p-vec2(.43,.34)));
-    vec2 cell=p*65.;
-    float point=fract(sin(dot(floor(cell),vec2(13.7,72.95)))*4137.);
-    vec2 q=fract(cell)-.5;
-    float star=1.-smoothstep(.0,.1,length(q));
-    star+=step(.991,point)*max(0.,1.-min(abs(q.x)*4.+abs(q.y),abs(q.y)*4.+abs(q.x))*3.);
-    color+=step(.943,point)*star*(.65+.3*sin(time*1.3+point*341.));
-  `,
+ void main(){
+  vec3 N=normalize(n), V=normalize(eye);
+  float light=dot(N,sun);
+  float lit=smoothstep(-.16,.26,light);
+  vec3 base=texture2D(day,tex).rgb;
+  float ocean=smoothstep(.025,.13,base.b-base.r);
+  vec3 cities=texture2D(night,tex).rgb*vec3(1.4,1.05,.82);
+  float shadow=texture2D(clouds,tex+vec2(drift-.002,.001)).r;
+  float spec=pow(max(dot(normalize(V+sun),N),0.),64.);
+  vec3 noon=(base*vec3(1.07,1.12,1.17)+ocean*vec3(.01,.06,.14))*
+    (.48+.62*sqrt(max(0.,light)))*(1.-shadow*.42)+ocean*spec*vec3(.58,.58,.52);
+  vec3 color=mix(cities+base*.065,noon,lit);
+  float edge=1.-max(0.,dot(V,N));
+  color+=vec3(.16,.51,1.)*(.09+pow(edge,2.9)*1.15)*(.22+.78*lit);
+  gl_FragColor=vec4(color,1.);
+ }`,
   );
-  const planet = new T.Group();
-  planet.rotation.order = "XYZ";
-  scene.add(planet);
-  const surface = globe();
-  planet.add(surface);
-  const glow = new T.Mesh(
-    new T.SphereGeometry(3.225, 64, 48),
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: T.BackSide,
-      blending: T.AdditiveBlending,
-      vertexShader: `varying float edge;
-      void main(){edge=abs((normalMatrix*normal).z);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying float edge;
-      void main(){gl_FragColor=vec4(.17,.77,1.,smoothstep(.0,.35,edge)*.62);}`,
-    }),
+  const weather = sphere(
+    3.027,
+    `
+ void main(){
+  float light=dot(normalize(n),sun);
+  float cover=texture2D(clouds,tex+vec2(drift,0.)).r;
+  vec3 tint=mix(vec3(.055,.11,.22),vec3(1.05,1.08,1.12),smoothstep(-.14,.68,light));
+  gl_FragColor=vec4(tint, min(1.,cover*1.2));
+ }`,
+    { transparent: true, depthWrite: false },
   );
-  planet.add(glow);
-  const sun = new T.DirectionalLight(0xfff0cd, 2.05);
-  sun.position.set(-5, 7, 5);
-  const rim = new T.DirectionalLight(0x77d6ff, 2);
-  rim.position.set(4, 2, -4);
-  scene.add(sun, rim, new T.HemisphereLight(0xfffaff, 0xa2bfff, 1.6));
-
-  // Instancing keeps the forests, mountains and ocean glints to three draw calls.
-  let seed = 149;
-  function random() {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  }
-  const positions = sites.map((s) => siteFrame(s.lon, s.lat).position);
-  const tree = forest(),
-    rock = peaks();
-  const trees = new T.InstancedMesh(tree.geometry, tree.material, 240);
-  const mountains = new T.InstancedMesh(rock.geometry, rock.material, 50);
-  const waves = new T.InstancedMesh(
-    new T.BoxGeometry(1, 1, 1),
-    new T.MeshBasicMaterial({ color: 0xb6fffb, transparent: true, opacity: 0.55 }),
-    180,
+  const air = sphere(
+    3.17,
+    `
+ void main(){
+  float thickness=smoothstep(0.,.32,-dot(normalize(n),normalize(eye)));
+  float light=smoothstep(-.55,.48,dot(normalize(n),sun));
+  gl_FragColor=vec4(vec3(.11,.47,1.),thickness*thickness*(.15+.75*light));
+ }`,
+    { transparent: true, side: T.BackSide, depthWrite: false, blending: T.AdditiveBlending },
   );
-  planet.add(trees, mountains, waves);
-  trees.count = mountains.count = waves.count = 0;
-  for (let i = 0; i < 1800; i++) {
-    const lon = random() * 360 - 180,
-      lat = Math.asin(random() * 2 - 1) / rad;
-    const land = isLand(lon, lat);
-    const frame = siteFrame(lon, lat, land ? 3.055 : 3.015);
-    if (positions.some((p) => p.distanceToSquared(frame.position) < 0.87)) continue;
-    let group;
-    if (!land) {
-      if (waves.count >= 180) continue;
-      group = waves;
-      frame.scale.set(0.03 + random() * 0.105, 0.011, 0.018);
-    } else {
-      const peak = Math.abs(lat) > 58 || random() < 0.14;
-      if ((peak && mountains.count >= 50) || (!peak && trees.count >= 240)) continue;
-      if (!peak && lat > 12 && lat < 32 && lon < 56 && lon > -18) continue;
-      group = peak ? mountains : trees;
-      frame.scale.setScalar(0.29 + random() * 0.45);
-    }
-    frame.updateMatrix();
-    group.setMatrixAt(group.count++, frame.matrix);
-  }
-  const puff = cloud();
-  const skies = Array.from({ length: 14 }, (_, i) => {
-    const ring = siteFrame(i * 137.508, Math.asin((i + 0.5) / 7 - 1) / rad, 3.44);
-    const c = puff.clone();
-    c.scale.setScalar(0.45 + random() * 0.56);
-    ring.add(c);
-    return ring;
+  planet.add(surface, weather, air);
+  const sky = sphere(
+    76,
+    `
+ void main(){
+   vec3 space=texture2D(stars,tex).rgb;
+   gl_FragColor=vec4(space*vec3(.77,.9,1.18)+vec3(.003,.009,.032),1.);
+ }`,
+    { side: T.BackSide, depthWrite: false },
+  );
+  const moon = sphere(
+    0.36,
+    `
+ void main(){
+  float light=dot(normalize(n),sun);
+  gl_FragColor=vec4(texture2D(moon,tex).rgb*(.065+1.42*sqrt(max(0.,light)))+vec3(.02,.03,.065),1.);
+ }`,
+  );
+  root.add(sky, moon);
+  const markers = sites.map((site) => {
+    const marker = new T.Group();
+    marker.rotation.set(0, site.lon * rad, 0);
+    marker.rotateX(-site.lat * rad);
+    marker.translateZ(3.045);
+    const dot = new T.Mesh(new T.SphereGeometry(0.042, 12, 8), new T.MeshBasicMaterial());
+    const ring = new T.Mesh(
+      new T.RingGeometry(0.078, 0.09, 48),
+      new T.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+    );
+    const target = new T.Mesh(
+      new T.SphereGeometry(0.145, 8, 6),
+      new T.MeshBasicMaterial({ visible: false }),
+    );
+    marker.add(dot, ring, target);
+    planet.add(marker);
+    return { marker, dot, ring, target };
   });
-  const wind = new T.Group();
-  planet.add(wind);
-  wind.add(...skies);
-  const anchor = new T.Vector3();
+  const targets = markers.map((m) => m.target);
   return {
+    root,
     planet,
     surface,
-    background,
-    animate(time: number) {
-      if (reduced) time = 0;
-      wind.rotation.y = time * 0.032;
-      background.time.value = time;
-      waves.material.opacity = 0.42 + 0.2 * Math.sin(time * 2);
-      skies.forEach((group, i) => {
-        anchor.copy(group.position).applyQuaternion(wind.quaternion);
-        let nearest = Infinity;
-        for (const p of positions) nearest = Math.min(nearest, anchor.distanceToSquared(p));
-        group.scale.setScalar(T.MathUtils.smoothstep(nearest, 0.8, 1.8));
-        group.children[0].position.y = Math.sin(time + i) * 0.04;
+    targets,
+    dispose() {
+      disposed = true;
+      textures.forEach((t) => t.dispose());
+    },
+    animate(
+      time: number,
+      index: number,
+      aspect: number,
+      garden: Garden,
+      span: number,
+      zoom: number,
+      darkness: number,
+    ) {
+      const t = reduced ? 0 : time;
+      uniforms.drift.value = t * 0.0014;
+      uniforms.sun.value
+        .set(-0.87, 0.35, 0.53 + 0.29 * Math.sin(t * 0.065) - 1.55 * darkness)
+        .normalize();
+      sky.rotation.set(0.25, 1.85 + t * 0.001, 0.36);
+      moon.position.set(span * aspect * 0.71, span * 0.64, 0);
+      moon.scale.setScalar(span * 0.24);
+      moon.rotation.y = t * 0.018;
+      markers.forEach(({ marker, ring, dot }, i) => {
+        const selected = i === index;
+        marker.visible = zoom < 0.75;
+        dot.material.color.set(
+          selected ? "#ffcd68" : garden.cities[i].departed !== null ? "#53ffe6" : "#e5f6ff",
+        );
+        dot.scale.setScalar(selected ? 1.35 : 0.84);
+        ring.material.color.copy(dot.material.color);
+        ring.material.opacity = selected ? 0.96 : 0.6;
+        ring.scale.setScalar(selected ? 1.45 + Math.sin(t * 3) * 0.22 : 0.84);
       });
     },
   };

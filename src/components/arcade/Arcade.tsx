@@ -216,7 +216,7 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
             ) : (
               <>
                 <strong>Paused</strong>
-                {id === "farm" && <span>Your crops keep growing.</span>}
+                {id === "farm" && <span>Ferries and crops keep going.</span>}
                 <button onClick={() => setPaused(false)}>Resume</button>
               </>
             )}
