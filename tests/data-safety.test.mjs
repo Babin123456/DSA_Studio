@@ -169,7 +169,21 @@ test("progressRepo.setNotes() patches notes without overwriting completed or boo
   assert.equal(e001.bookmarked, true, "bookmarked must not be overwritten");
 });
 
-// Test 6: progressRepo.toggleBookmarked() on sibling
+// Test 6: whiteboards are saved per problem and persist alongside progress
+test("progressRepo.setWhiteboard() saves only the selected problem's drawing", () => {
+  const drawing = JSON.stringify([
+    { tool: "pen", color: "#1d4ed8", size: 3, points: [[100, 200]] },
+  ]);
+  assert.equal(progressRepo.setWhiteboard("prob-001", drawing), true);
+
+  assert.equal(getEntry("prob-001").whiteboard, drawing);
+  assert.equal(getEntry("prob-004").whiteboard, "");
+
+  const parsed = JSON.parse(mockLocalStorage.getItem("dsa-sheet-progress-v1"));
+  assert.equal(parsed["prob-001"].whiteboard, drawing);
+});
+
+// Test 7: progressRepo.toggleBookmarked() on sibling
 test("progressRepo.toggleBookmarked() preserves other fields", () => {
   progressRepo.toggleBookmarked("prob-004"); // was true -> toggles to false
   const e004 = getEntry("prob-004");
@@ -178,7 +192,7 @@ test("progressRepo.toggleBookmarked() preserves other fields", () => {
   assert.equal(e004.notes, "Try again later", "notes preserved");
 });
 
-// Test 7: progressRepo.toggleNeedsRevision() on new problem creates entry safely
+// Test 8: progressRepo.toggleNeedsRevision() on new problem creates entry safely
 test("progressRepo.toggleNeedsRevision() on an unseeded problem initializes safely", () => {
   progressRepo.toggleNeedsRevision("prob-new-999");
   const e = getEntry("prob-new-999");
@@ -193,7 +207,7 @@ test("progressRepo.toggleNeedsRevision() on an unseeded problem initializes safe
   assert.equal(e001.completed, true, "prob-001 still intact after adding new problem");
 });
 
-// Test 8: Underlying localStorage key is verified as production key and persists serialization
+// Test 9: Underlying localStorage key is verified as production key and persists serialization
 test("production store writes to the exact key 'dsa-sheet-progress-v1' and preserves serialization", () => {
   const raw = mockLocalStorage.getItem("dsa-sheet-progress-v1");
   assert.ok(raw, "dsa-sheet-progress-v1 must exist in localStorage");
@@ -201,6 +215,7 @@ test("production store writes to the exact key 'dsa-sheet-progress-v1' and prese
   const parsed = JSON.parse(raw);
   assert.ok(parsed["prob-001"], "stored JSON must contain prob-001");
   assert.equal(parsed["prob-001"].notes, "Updated note for binary search variant");
+  assert.ok(parsed["prob-001"].whiteboard, "stored JSON must contain the selected problem's drawing");
   assert.equal(parsed["prob-001"].completed, true);
 
   assert.ok(parsed["prob-004"], "stored JSON must contain unchanged sibling prob-004");
@@ -211,7 +226,7 @@ test("production store writes to the exact key 'dsa-sheet-progress-v1' and prese
   assert.equal(parsed["prob-new-999"].needsRevision, true);
 });
 
-// Test 9: restricted browser storage must not crash progress operations
+// Test 10: restricted browser storage must not crash progress operations
 test("progress store operations do not throw when localStorage access is denied", () => {
   const localStorageDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 

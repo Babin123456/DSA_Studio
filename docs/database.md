@@ -58,6 +58,11 @@ npx supabase@3.5.0 stop
 
 ## Database Architecture
 
+The `user_progress` table keeps each user's completion, revision, bookmark,
+notes, and problem-specific whiteboard data together. Whiteboards are saved
+through an authenticated, field-specific RPC so a drawing update cannot
+overwrite unrelated progress fields.
+
 ```mermaid
 erDiagram
     AUTH_USERS ||--o| PROFILES : has

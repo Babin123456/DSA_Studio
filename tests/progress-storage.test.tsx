@@ -20,6 +20,7 @@ function entry(patch: Partial<ProgressEntry> = {}): ProgressEntry {
     bookmarked: false,
     needsRevision: false,
     notes: "",
+    whiteboard: "",
     completedAt: null,
     lastRevisedAt: null,
     ...patch,
@@ -42,6 +43,9 @@ describe("account-specific progress cache", () => {
       "two-sum": entry({
         completed: true,
         notes: "Hash map solution",
+        whiteboard: JSON.stringify([
+          { tool: "pen", color: "#1d4ed8", size: 3, points: [[100, 200]] },
+        ]),
       }),
     });
 
@@ -51,6 +55,9 @@ describe("account-specific progress cache", () => {
       entry({
         completed: true,
         notes: "Hash map solution",
+        whiteboard: JSON.stringify([
+          { tool: "pen", color: "#1d4ed8", size: 3, points: [[100, 200]] },
+        ]),
       }),
     );
 

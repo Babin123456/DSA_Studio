@@ -8,6 +8,7 @@ export interface ProgressEntry {
   needsRevision: boolean;
   bookmarked: boolean;
   notes: string;
+  whiteboard: string;
   completedAt: string | null;
   lastRevisedAt: string | null;
 }
@@ -19,6 +20,7 @@ const exportEntrySchema = z.object({
   needsRevision: z.boolean(),
   bookmarked: z.boolean(),
   notes: z.string(),
+  whiteboard: z.string().max(250_000).default(""),
   completedAt: z.string().nullable(),
   lastRevisedAt: z.string().nullable(),
 });
@@ -367,6 +369,7 @@ export function defaultEntry(): ProgressEntry {
     needsRevision: false,
     bookmarked: false,
     notes: "",
+    whiteboard: "",
     completedAt: null,
     lastRevisedAt: null,
   };
@@ -456,6 +459,12 @@ export const progressRepo = {
 
   setNotes(id: string, notes: string): void {
     update(id, { notes });
+  },
+
+  setWhiteboard(id: string, whiteboard: string): boolean {
+    if (whiteboard.length > 250_000) return false;
+    update(id, { whiteboard });
+    return true;
   },
 
   importProgress(imported: ProgressMap, mode: "merge" | "replace"): boolean {
@@ -600,6 +609,14 @@ export function useProgressActions() {
         }
 
         update(id, { notes }, null);
+      },
+      setWhiteboard(id: string, whiteboard: string): boolean {
+        if (!ready || whiteboard.length > 250_000) return false;
+        if (repository) {
+          return repository.patch(id, { whiteboard });
+        }
+        update(id, { whiteboard }, null);
+        return true;
       },
     };
   }, [repository, ready]);

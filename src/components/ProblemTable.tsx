@@ -4,6 +4,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DifficultyBadge } from "./DifficultyBadge";
 import { PlatformBadge } from "./PlatformBadge";
 import { ProblemNotes } from "./ProblemNotes";
+import { ProblemWhiteboard } from "./ProblemWhiteboard";
 import { hasNotes, useProgress, useProgressAccess, useProgressActions } from "@/lib/progress-store";
 import type { Problem } from "@/data/problems";
 
@@ -114,6 +115,7 @@ export function ProblemTable({
                       )}
                       <div className="ml-auto flex items-center gap-2">
                         <VisualizationLink problem={problem} visualizationId={visualizationId} />
+                        <ProblemWhiteboard problemId={problem.id} problemTitle={problem.title} />
                         <ProblemNotes
                           problemId={problem.id}
                           problemTitle={problem.title}
@@ -257,6 +259,7 @@ export function ProblemTable({
                     </div>
                     <div className="flex flex-wrap items-center gap-0.5 sm:gap-1">
                       <VisualizationLink problem={problem} visualizationId={visualizationId} />
+                      <ProblemWhiteboard problemId={problem.id} problemTitle={problem.title} />
                       <ProblemNotes
                         problemId={problem.id}
                         problemTitle={problem.title}

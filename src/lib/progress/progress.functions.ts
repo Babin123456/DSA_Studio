@@ -6,6 +6,7 @@ import {
   progressSessionSchema,
   saveProgressMutationSchema,
   resetProgressMutationSchema,
+  saveWhiteboardSchema,
 } from "./progress.schemas";
 
 import {
@@ -19,6 +20,34 @@ import {
 const PAGE_SIZE = 200;
 
 const PROGRESS_RPC = "apply_user_progress_operation";
+const WHITEBOARD_RPC = "save_user_progress_whiteboard";
+
+export const saveUserWhiteboard = createServerFn({
+  method: "POST",
+})
+  .middleware([authMiddleware])
+  .validator(saveWhiteboardSchema)
+  .handler(async ({ context, data }): Promise<ProgressRecord> => {
+    const { user, supabase } = context;
+
+    assertExpectedUser(user.id, data.expectedUserId);
+
+    const { data: row, error } = await supabase.rpc(WHITEBOARD_RPC, {
+      p_expected_user_id: user.id,
+      p_problem_id: data.problemId,
+      p_whiteboard: data.whiteboard,
+    });
+
+    if (error) {
+      throw new Error("Unable to save your whiteboard.");
+    }
+
+    if (!row || row.problem_id !== data.problemId) {
+      throw new Error("Unexpected whiteboard response.");
+    }
+
+    return toProgressRecord(row);
+  });
 
 /**
  * Load all progress belonging to the verified user.
@@ -52,19 +81,19 @@ export const getUserProgress = createServerFn({
       const { data: rows, error } = await query;
 
       if (error) {
-  console.error("[Progress Server] Failed to load progress:", {
-    code: error.code,
-    message: error.message,
-    details: error.details,
-    hint: error.hint,
-  });
+        console.error("[Progress Server] Failed to load progress:", {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+        });
 
-  throw new Error("Unable to load your progress.");
-}
+        throw new Error("Unable to load your progress.");
+      }
 
-if (!rows) {
-  throw new Error("No progress response received.");
-}
+      if (!rows) {
+        throw new Error("No progress response received.");
+      }
 
       if (rows.length === 0) {
         break;

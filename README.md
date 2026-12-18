@@ -30,7 +30,7 @@ Two quick tours recorded in the app with sample guest progress. The previews loo
 | Start here | What it does |
 | --- | --- |
 | [Visualization Lab](https://dsa-studio-nine.vercel.app/visualizations) | Step through an algorithm, inspect its live state, try a custom input, and open a related practice topic. Guided lessons highlight pseudocode. Selected lessons have an interactive 3D view. |
-| [Problem Library](https://dsa-studio-nine.vercel.app/problems) | Search and share problem filters by topic, difficulty, platform, and status. Problems link to their original judges, including LeetCode, GeeksforGeeks, CSES, and AtCoder. |
+| [Problem Library](https://dsa-studio-nine.vercel.app/problems) | Search and share problem filters by topic, difficulty, platform, and status. Each problem has its own auto-saved whiteboard for sketching an approach. Problems link to their original judges, including LeetCode, GeeksforGeeks, CSES, and AtCoder. |
 | [Study Sessions](https://dsa-studio-nine.vercel.app/study) | Build a short practice queue, set a focus timer, and work through new or flagged problems. The dashboard tracks your weekly goal. |
 | [Notes and revision](https://dsa-studio-nine.vercel.app/notes) | Keep approaches alongside problems. Use bookmarks to find them again and the revision queue to revisit what needs work. |
 | [My Sheets](https://dsa-studio-nine.vercel.app/sheets) | Sign in to save and reorder personal problem lists, practice them in order, and publish a revocable unlisted snapshot. |

@@ -213,7 +213,13 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
       if (!entry || typeof entry !== "object") continue;
       const e = entry as ProgressEntry;
       // Skip default/empty entries — nothing worth migrating.
-      if (!e.completed && !e.bookmarked && !e.needsRevision && !e.notes?.trim()) {
+      if (
+        !e.completed &&
+        !e.bookmarked &&
+        !e.needsRevision &&
+        !e.notes?.trim() &&
+        !(typeof e.whiteboard === "string" && e.whiteboard.trim())
+      ) {
         continue;
       }
       const patch: ProgressPatch = {};
@@ -221,6 +227,7 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
       if (e.bookmarked !== undefined) patch.bookmarked = e.bookmarked;
       if (e.needsRevision !== undefined) patch.needsRevision = e.needsRevision;
       if (e.notes !== undefined) patch.notes = e.notes;
+      if (typeof e.whiteboard === "string") patch.whiteboard = e.whiteboard;
       if (e.completedAt !== undefined) patch.completedAt = e.completedAt;
       if (e.lastRevisedAt !== undefined) patch.lastRevisedAt = e.lastRevisedAt;
       repo.patch(problemId, patch);

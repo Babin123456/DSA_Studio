@@ -48,6 +48,7 @@ vi.mock("@tanstack/react-start", () => ({
 import {
   getUserProgress,
   saveUserProgress,
+  saveUserWhiteboard,
   resetUserProgress,
 } from "../src/lib/progress/progress.functions";
 
@@ -55,6 +56,7 @@ import {
   progressPatchSchema,
   progressSessionSchema,
   saveProgressSchema,
+  saveProgressMutationSchema,
 } from "../src/lib/progress/progress.schemas";
 
 import {
@@ -74,6 +76,7 @@ const row = {
   bookmarked: false,
   needs_revision: true,
   notes: "Use a hash map",
+  whiteboard: "",
   completed_at: "2026-12-05T10:00:00Z",
   last_revised_at: null,
 };
@@ -123,6 +126,29 @@ describe("progress input validation", () => {
       progressPatchSchema.safeParse({
         completed: true,
         user_id: USER_B,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("accepts queued whiteboards but keeps them out of the atomic progress RPC", () => {
+    const whiteboard = JSON.stringify([
+      { tool: "pen", color: "#1d4ed8", size: 3, points: [[100, 200]] },
+    ]);
+
+    expect(progressPatchSchema.safeParse({ whiteboard }).success).toBe(true);
+    expect(
+      saveProgressSchema.safeParse({
+        expectedUserId: USER_A,
+        problemId: "two-sum",
+        patch: { whiteboard },
+      }).success,
+    ).toBe(true);
+    expect(
+      saveProgressMutationSchema.safeParse({
+        expectedUserId: USER_A,
+        problemId: "two-sum",
+        operationId: OPERATION_ID,
+        patch: { whiteboard },
       }).success,
     ).toBe(false);
   });
@@ -206,6 +232,7 @@ describe("progress database mapping", () => {
         bookmarked: false,
         needsRevision: true,
         notes: "Use a hash map",
+        whiteboard: "",
         completedAt: "2026-12-05T10:00:00Z",
         lastRevisedAt: null,
       },
@@ -236,6 +263,16 @@ describe("progress database mapping", () => {
       notes: "",
       completed_at: null,
     });
+  });
+
+  it("maps a whiteboard update as an independent progress field", () => {
+    const whiteboard = JSON.stringify([
+      { tool: "pen", color: "#1d4ed8", size: 3, points: [[100, 200]] },
+    ]);
+
+    expect(progressPatchSchema.safeParse({ whiteboard }).success).toBe(true);
+    expect(progressPatchSchema.safeParse({ whiteboard: "not-json" }).success).toBe(false);
+    expect(toDatabasePatch({ whiteboard })).toEqual({ whiteboard });
   });
 
   it("allows matching session identity", () => {
@@ -318,6 +355,27 @@ describe("authenticated progress functions", () => {
 
     expect(result?.entry.bookmarked).toBe(true);
     expect(result?.entry.notes).toBe("Use a hash map");
+  });
+
+  it("saves a whiteboard through the field-specific RPC", async () => {
+    const whiteboard = JSON.stringify([
+      { tool: "pen", color: "#1d4ed8", size: 3, points: [[100, 200]] },
+    ]);
+    mocks.rpc.mockResolvedValue({
+      data: { ...row, whiteboard },
+      error: null,
+    });
+
+    const result = await saveUserWhiteboard({
+      data: { expectedUserId: USER_A, problemId: "two-sum", whiteboard },
+    });
+
+    expect(mocks.rpc).toHaveBeenCalledWith("save_user_progress_whiteboard", {
+      p_expected_user_id: USER_A,
+      p_problem_id: "two-sum",
+      p_whiteboard: whiteboard,
+    });
+    expect(result.entry.whiteboard).toBe(whiteboard);
   });
 
   it("loads progress using owner filters and pagination", async () => {
