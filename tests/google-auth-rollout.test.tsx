@@ -32,6 +32,13 @@ describe("Google sign-in rollout (Issue #111)", () => {
     expect(mockSignInWithOAuth).toHaveBeenCalledWith("google", "/");
   });
 
+  it("triggers Google OAuth with next path when provided", () => {
+    render(<OAuthSignInButtons next="/pricing" />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Continue with Google/i }));
+    expect(mockSignInWithOAuth).toHaveBeenCalledWith("google", "/pricing");
+  });
+
   it("triggers GitHub OAuth with next path when provided", () => {
     render(<OAuthSignInButtons next="/pricing" />);
 
