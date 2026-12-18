@@ -117,12 +117,27 @@ export function evaluateRecommendationsTimeSplit(
   splitTimestampIso: string,
   k = 5,
 ): OfflineEvaluationMetrics {
+  if (!Number.isFinite(k) || k <= 0) {
+    throw new RangeError("Evaluation cutoff k must be a positive number.");
+  }
   const splitMs = Date.parse(splitTimestampIso);
-  const past = interactions.filter((r) => Date.parse(r.completedAt) <= splitMs);
+  const past = interactions
+    .filter((r) => Date.parse(r.completedAt) <= splitMs)
+    .sort((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt));
   const future = interactions.filter((r) => Date.parse(r.completedAt) > splitMs);
 
-  const pastCompletedIds = new Set(past.filter((r) => r.completed).map((r) => r.problemId));
-  const pastRevisionIds = new Set(past.filter((r) => r.needsRevision).map((r) => r.problemId));
+  const pastCompletedIds = new Set<string>();
+  const pastRevisionIds = new Set<string>();
+  for (const r of past) {
+    if (typeof r.completed === "boolean") {
+      if (r.completed) pastCompletedIds.add(r.problemId);
+      else pastCompletedIds.delete(r.problemId);
+    }
+    if (typeof r.needsRevision === "boolean") {
+      if (r.needsRevision) pastRevisionIds.add(r.problemId);
+      else pastRevisionIds.delete(r.problemId);
+    }
+  }
   const futureTargetIds = new Set(future.filter((r) => r.completed).map((r) => r.problemId));
 
   const hydratedCandidates = candidates.map((c) => ({
