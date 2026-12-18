@@ -36,15 +36,18 @@ describe("billing controls (Issue #117)", () => {
     );
   });
 
-  it("redacts sensitive payment fields recursively", () => {
+  it("redacts sensitive payment fields recursively including nested arrays", () => {
     const redacted = redactPaymentPayload({
       eventId: "evt_1",
       signature: "sig_secret",
       nested: { card_number: "4242", last4: "4242" },
+      records: [{ token: "tok_abc", amount: 1200 }],
     });
     expect(redacted.signature).toBe("[REDACTED]");
     expect((redacted.nested as Record<string, unknown>).card_number).toBe("[REDACTED]");
     expect((redacted.nested as Record<string, unknown>).last4).toBe("4242");
+    expect((redacted.records as Array<Record<string, unknown>>)[0]?.token).toBe("[REDACTED]");
+    expect((redacted.records as Array<Record<string, unknown>>)[0]?.amount).toBe(1200);
   });
 
   it("triggers webhook failure alert at threshold", () => {

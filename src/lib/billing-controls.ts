@@ -62,6 +62,16 @@ export function describeAccessPolicy(summary: BillingSummary): string {
     : "Your Pro subscription is active.";
 }
 
+function redactValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => redactValue(item));
+  }
+  if (value && typeof value === "object") {
+    return redactPaymentPayload(value as Record<string, unknown>);
+  }
+  return value;
+}
+
 /**
  * Redacts sensitive payment fields from webhook or portal payloads before logging.
  */
@@ -72,10 +82,8 @@ export function redactPaymentPayload<T extends Record<string, unknown>>(
   for (const [key, value] of Object.entries(payload)) {
     if (SENSITIVE_PAYLOAD_KEYS.has(key.toLowerCase())) {
       output[key] = "[REDACTED]";
-    } else if (value && typeof value === "object" && !Array.isArray(value)) {
-      output[key] = redactPaymentPayload(value as Record<string, unknown>);
     } else {
-      output[key] = value;
+      output[key] = redactValue(value);
     }
   }
   return output;
