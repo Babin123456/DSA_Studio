@@ -1,4 +1,4 @@
-﻿import { createFileRoute, notFound } from "@tanstack/react-router";
+﻿import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import { DifficultyBadge } from "@/components/DifficultyBadge";
 import { PlatformBadge } from "@/components/PlatformBadge";
@@ -38,16 +38,24 @@ export const Route = createFileRoute("/s/$token")({
       descriptionOverride="Check the link with the person who shared it, or browse public practice problems below."
     />
   ),
-  errorComponent: ({ error, reset }) => (
+  errorComponent: ({ error, reset }) => <SharedSheetError error={error} reset={reset} />,
+});
+
+function SharedSheetError({ error, reset }: { error: unknown; reset: () => void }) {
+  const router = useRouter();
+  return (
     <MissingPageRecovery
       mode="error"
       pathname="/s/error"
       error={error}
-      onRetry={reset}
+      onRetry={() => {
+        router.invalidate();
+        reset();
+      }}
       titleOverride="Could not load this sheet"
     />
-  ),
-});
+  );
+}
 
 function SharedSheet() {
   const { title, description, problemIds } = Route.useLoaderData();
