@@ -1,4 +1,11 @@
-import { useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 import { AuthContext } from "../auth/auth-context";
 
@@ -132,6 +139,7 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
   const userId = auth.status === "authenticated" ? (auth.user?.id ?? null) : null;
 
   const [binding, setBinding] = useState<Binding | null>(null);
+  const migratedUsersRef = useRef(new Set<string>());
 
   useEffect(() => {
     if (!userId) {
@@ -192,11 +200,16 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
     } catch {
       migratedIds = [];
     }
-    if (migratedIds.includes(uid)) return;
+    if (migratedUsersRef.current.has(uid) || migratedIds.includes(uid)) return;
 
     // Mark migrated early to prevent double-run if the effect fires again
     // before the state reflects the enqueued patches.
-    localStorage.setItem(GUEST_MIGRATED_KEY, JSON.stringify([...migratedIds, uid]));
+    migratedUsersRef.current.add(uid);
+    try {
+      localStorage.setItem(GUEST_MIGRATED_KEY, JSON.stringify([...migratedIds, uid]));
+    } catch {
+      // Storage may be full or restricted; the in-memory guard prevents duplicate migration in this session.
+    }
 
     let guestMap: ProgressMap;
     try {

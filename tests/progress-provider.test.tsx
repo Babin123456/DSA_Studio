@@ -444,4 +444,46 @@ describe("authenticated progress integration", () => {
       true,
     );
   });
+
+  it("migrates guest progress without throwing when localStorage.setItem fails", async () => {
+    const emptyUser = "00000000-0000-4000-8000-000000000099";
+    server.set(emptyUser, new Map());
+
+    localStorage.setItem(
+      GUEST_KEY,
+      JSON.stringify({
+        "two-sum": {
+          ...defaultEntry(),
+          completed: true,
+          notes: "guest note",
+        },
+      }),
+    );
+
+    const originalSetItem = Storage.prototype.setItem;
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === "dsa-studio:guest-migrated-v1") {
+        throw new DOMException("QuotaExceededError", "QuotaExceededError");
+      }
+      return originalSetItem.call(this, key, value);
+    });
+
+    try {
+      render(<Tree id={emptyUser} />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId("note").textContent).toBe("guest note");
+      });
+
+      await waitFor(() => {
+        expect(transport.save).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
 });
