@@ -52,42 +52,6 @@ const block = new T.BoxGeometry().toNonIndexed();
 const round = new T.DodecahedronGeometry(1);
 const pointed = new T.ConeGeometry(1, 1, 6).toNonIndexed();
 
-export function cloud() {
-  const m = new Model();
-  for (const [x, y, r] of [
-    [-0.27, 0, 0.16],
-    [-0.12, 0.045, 0.21],
-    [0.065, 0.085, 0.24],
-    [0.26, 0, 0.17],
-    [0, -0.04, 0.21],
-  ]) {
-    m.ball("#f7fbff", x, y, 0, r, r * 0.77, r * 0.81);
-  }
-  return m.mesh();
-}
-
-export function forest() {
-  const m = new Model();
-  m.box("#925035", 0, 0.13, 0, 0.055, 0.32, 0.055);
-  m.cone("#146d58", 0, 0.24, 0, 0.145, 0.29);
-  m.cone("#23925e", 0, 0.33, 0, 0.123, 0.26);
-  m.cone("#58bc61", 0, 0.415, 0, 0.095, 0.22);
-  return m.mesh();
-}
-
-export function peaks() {
-  const m = new Model();
-  for (const [x, z, s] of [
-    [0, 0, 1],
-    [-0.19, 0.08, 0.65],
-    [0.18, 0.07, 0.52],
-  ]) {
-    m.cone("#878b9d", x, 0.17 * s, z, 0.235 * s, 0.52 * s);
-    m.cone("#fcfffe", x, 0.337 * s, z, 0.09 * s, 0.2 * s);
-  }
-  return m.mesh();
-}
-
 export function plotBase(locked: boolean) {
   const m = new Model();
   m.box("#764331", 0, 0.016, 0, 1.03, 0.095, 0.84);
@@ -163,13 +127,4 @@ export function mill() {
   }
   sails.ball("#ec6531", 0, 0, 0.034, 0.056);
   return { tower: m.mesh(), sails: sails.mesh() };
-}
-
-export function basket() {
-  const m = new Model();
-  m.box("#995226", 0, 0.07, 0, 0.198, 0.14, 0.165);
-  for (const y of [0.04, 0.12]) m.box("#fac169", 0, y, 0, 0.215, 0.026, 0.178);
-  for (let i = 0; i < 5; i++)
-    m.ball("#ffcf42", 0.06 * Math.sin(3.5 * i), 0.158, 0.04 * Math.cos(3.5 * i), 0.045);
-  return m.mesh();
 }

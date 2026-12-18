@@ -3,10 +3,11 @@ import type { FarmAction, FarmView } from "./farm/garden";
 export const games = {
   farm: {
     name: "Pocket Earth",
-    mood: "Idle farming",
-    color: "#a5f7a5",
-    summary: "Plant crops around the globe. Rain doubles growth, even while you’re away.",
-    controls: "Drag to spin Earth · Tap a field to zoom · ← → switch fields",
+    mood: "World builder",
+    color: "#87deff",
+    summary:
+      "Fly down from orbit. Build six waterfront cities, run ferries and grow food in the rain.",
+    controls: "Drag to look around · Space to land or return · ← → switch regions",
     unit: "Coins",
   },
   bloom: {
