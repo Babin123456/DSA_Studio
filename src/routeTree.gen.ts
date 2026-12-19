@@ -28,6 +28,8 @@ import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as TopicsSlugRouteImport } from './routes/topics.$slug'
 import { Route as VisualizationsIndexRouteImport } from './routes/visualizations.index'
 import { Route as VisualizationsIdRouteImport } from './routes/visualizations.$id'
+import { Route as ApiTelemetryIndexRouteImport } from './routes/api.telemetry.index'
+import { Route as ApiTelemetryDatasetRouteImport } from './routes/api.telemetry.$dataset'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -123,6 +125,16 @@ const VisualizationsIdRoute = VisualizationsIdRouteImport.update({
   path: '/visualizations/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTelemetryIndexRoute = ApiTelemetryIndexRouteImport.update({
+  id: '/api/telemetry/',
+  path: '/api/telemetry/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTelemetryDatasetRoute = ApiTelemetryDatasetRouteImport.update({
+  id: '/api/telemetry/$dataset',
+  path: '/api/telemetry/$dataset',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -143,6 +155,8 @@ export interface FileRoutesByFullPath {
   '/topics/$slug': typeof TopicsSlugRoute
   '/visualizations/$id': typeof VisualizationsIdRoute
   '/visualizations/': typeof VisualizationsIndexRoute
+  '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
+  '/api/telemetry/': typeof ApiTelemetryIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -163,6 +177,8 @@ export interface FileRoutesByTo {
   '/topics/$slug': typeof TopicsSlugRoute
   '/visualizations/$id': typeof VisualizationsIdRoute
   '/visualizations': typeof VisualizationsIndexRoute
+  '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
+  '/api/telemetry': typeof ApiTelemetryIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -185,6 +201,8 @@ export interface FileRoutesById {
   '/topics/$slug': typeof TopicsSlugRoute
   '/visualizations/$id': typeof VisualizationsIdRoute
   '/visualizations/': typeof VisualizationsIndexRoute
+  '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
+  '/api/telemetry/': typeof ApiTelemetryIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -207,6 +225,8 @@ export interface FileRouteTypes {
     | '/topics/$slug'
     | '/visualizations/$id'
     | '/visualizations/'
+    | '/api/telemetry/$dataset'
+    | '/api/telemetry/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -227,6 +247,8 @@ export interface FileRouteTypes {
     | '/topics/$slug'
     | '/visualizations/$id'
     | '/visualizations'
+    | '/api/telemetry/$dataset'
+    | '/api/telemetry'
   id:
     | '__root__'
     | '/'
@@ -248,6 +270,8 @@ export interface FileRouteTypes {
     | '/topics/$slug'
     | '/visualizations/$id'
     | '/visualizations/'
+    | '/api/telemetry/$dataset'
+    | '/api/telemetry/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -267,6 +291,8 @@ export interface RootRouteChildren {
   TopicsSlugRoute: typeof TopicsSlugRoute
   VisualizationsIdRoute: typeof VisualizationsIdRoute
   VisualizationsIndexRoute: typeof VisualizationsIndexRoute
+  ApiTelemetryDatasetRoute: typeof ApiTelemetryDatasetRoute
+  ApiTelemetryIndexRoute: typeof ApiTelemetryIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -404,6 +430,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisualizationsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/telemetry/': {
+      id: '/api/telemetry/'
+      path: '/api/telemetry'
+      fullPath: '/api/telemetry/'
+      preLoaderRoute: typeof ApiTelemetryIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telemetry/$dataset': {
+      id: '/api/telemetry/$dataset'
+      path: '/api/telemetry/$dataset'
+      fullPath: '/api/telemetry/$dataset'
+      preLoaderRoute: typeof ApiTelemetryDatasetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -440,6 +480,8 @@ const rootRouteChildren: RootRouteChildren = {
   TopicsSlugRoute: TopicsSlugRoute,
   VisualizationsIdRoute: VisualizationsIdRoute,
   VisualizationsIndexRoute: VisualizationsIndexRoute,
+  ApiTelemetryDatasetRoute: ApiTelemetryDatasetRoute,
+  ApiTelemetryIndexRoute: ApiTelemetryIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
