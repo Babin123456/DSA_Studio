@@ -9,6 +9,7 @@ const entrySchema = z.strictObject({
   bookmarked: z.boolean(),
   needsRevision: z.boolean(),
   notes: z.string(),
+  whiteboard: z.string().max(250_000).default(""),
   completedAt: z.iso.datetime({ offset: true }).nullable(),
   lastRevisedAt: z.iso.datetime({ offset: true }).nullable(),
 });

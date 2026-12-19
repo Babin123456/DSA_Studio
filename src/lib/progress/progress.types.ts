@@ -8,6 +8,7 @@ export interface ProgressRow {
   bookmarked: boolean;
   needs_revision: boolean;
   notes: string;
+  whiteboard: string;
   completed_at: string | null;
   last_revised_at: string | null;
 }
@@ -20,7 +21,7 @@ export interface ProgressRecord {
 export type DatabaseProgressPatch = Partial<Omit<ProgressRow, "problem_id">>;
 
 export const PROGRESS_COLUMNS =
-  "problem_id,completed,bookmarked,needs_revision,notes,completed_at,last_revised_at";
+  "problem_id,completed,bookmarked,needs_revision,notes,whiteboard,completed_at,last_revised_at";
 
 export function toProgressRecord(row: ProgressRow): ProgressRecord {
   return {
@@ -30,6 +31,7 @@ export function toProgressRecord(row: ProgressRow): ProgressRecord {
       bookmarked: row.bookmarked,
       needsRevision: row.needs_revision,
       notes: row.notes,
+      whiteboard: row.whiteboard ?? "",
       completedAt: row.completed_at,
       lastRevisedAt: row.last_revised_at,
     },
@@ -53,6 +55,10 @@ export function toDatabasePatch(patch: ProgressPatch): DatabaseProgressPatch {
 
   if (patch.notes !== undefined) {
     result.notes = patch.notes;
+  }
+
+  if (patch.whiteboard !== undefined) {
+    result.whiteboard = patch.whiteboard;
   }
 
   if (patch.completedAt !== undefined) {

@@ -92,9 +92,9 @@ const { progressRepo, getEntry, getAllProgress, defaultEntry } =
 let passed = 0;
 let failed = 0;
 
-function test(name, fn) {
+async function test(name, fn) {
   try {
-    fn();
+    await fn();
     console.log(`  ✅ PASS: ${name}`);
     passed++;
   } catch (err) {
@@ -107,7 +107,7 @@ function test(name, fn) {
 console.log("\n📦 DSA Studio — Production Progress Store Data Safety Tests\n");
 
 // Test 1: getAllProgress() reads pre-existing seeded data
-test("getAllProgress() returns all seeded entries from storage", () => {
+await test("getAllProgress() returns all seeded entries from storage", () => {
   const data = getAllProgress();
   assert.ok(data["prob-001"], "prob-001 should exist");
   assert.ok(data["prob-002"], "prob-002 should exist");
@@ -116,7 +116,7 @@ test("getAllProgress() returns all seeded entries from storage", () => {
 });
 
 // Test 2: getEntry() preserves complete fields
-test("getEntry() on fully populated problem returns all fields intact", () => {
+await test("getEntry() on fully populated problem returns all fields intact", () => {
   const e = getEntry("prob-001");
   assert.equal(e.completed, true);
   assert.equal(e.completedAt, "2026-10-15T10:30:00Z");
@@ -126,7 +126,7 @@ test("getEntry() on fully populated problem returns all fields intact", () => {
 });
 
 // Test 3: getEntry() merges defaults for legacy partial entries
-test("getEntry() on partial entry merges defaultEntry() without dropping saved values", () => {
+await test("getEntry() on partial entry merges defaultEntry() without dropping saved values", () => {
   const e = getEntry("prob-002");
   const defaults = defaultEntry();
   assert.equal(e.completed, true, "saved completed should be preserved");
@@ -137,7 +137,7 @@ test("getEntry() on partial entry merges defaultEntry() without dropping saved v
 });
 
 // Test 4: progressRepo preserves sibling entries when updating a problem
-test("progressRepo.toggleCompleted() preserves sibling entries and their data", () => {
+await test("progressRepo.toggleCompleted() preserves sibling entries and their data", () => {
   // Toggle prob-002 completed status
   progressRepo.toggleCompleted("prob-002");
 
@@ -159,7 +159,7 @@ test("progressRepo.toggleCompleted() preserves sibling entries and their data", 
 });
 
 // Test 5: progressRepo.setNotes() modifies only notes, preserves other fields
-test("progressRepo.setNotes() patches notes without overwriting completed or bookmarked", () => {
+await test("progressRepo.setNotes() patches notes without overwriting completed or bookmarked", () => {
   progressRepo.setNotes("prob-001", "Updated note for binary search variant");
   const e001 = getEntry("prob-001");
 
@@ -169,8 +169,40 @@ test("progressRepo.setNotes() patches notes without overwriting completed or boo
   assert.equal(e001.bookmarked, true, "bookmarked must not be overwritten");
 });
 
-// Test 6: progressRepo.toggleBookmarked() on sibling
-test("progressRepo.toggleBookmarked() preserves other fields", () => {
+// Test 6: whiteboards are saved per problem and persist alongside progress
+await test("progressRepo.setWhiteboard() saves only the selected problem's drawing", async () => {
+  const drawing = JSON.stringify([
+    { tool: "pen", color: "#1d4ed8", size: 3, points: [[100, 200]] },
+  ]);
+  assert.equal(await progressRepo.setWhiteboard("prob-001", drawing), true);
+
+  assert.equal(getEntry("prob-001").whiteboard, drawing);
+  assert.equal(getEntry("prob-004").whiteboard, "");
+
+  const parsed = JSON.parse(mockLocalStorage.getItem("dsa-sheet-progress-v1"));
+  assert.equal(parsed["prob-001"].whiteboard, drawing);
+});
+
+await test("whiteboard quota failures report an unsaved drawing and allow a retry", async () => {
+  const setItem = mockLocalStorage.setItem;
+  const drawing = JSON.stringify([
+    { tool: "pen", color: "#1d4ed8", size: 3, points: [[100, 200]] },
+  ]);
+  mockLocalStorage.setItem = () => {
+    throw new DOMException("Storage is full", "QuotaExceededError");
+  };
+  try {
+    assert.equal(await progressRepo.setWhiteboard("prob-quota", drawing), false);
+    assert.equal(getEntry("prob-quota").whiteboard, "");
+  } finally {
+    mockLocalStorage.setItem = setItem;
+  }
+  assert.equal(await progressRepo.setWhiteboard("prob-quota", drawing), true);
+  assert.equal(getEntry("prob-quota").whiteboard, drawing);
+});
+
+// Test 7: progressRepo.toggleBookmarked() on sibling
+await test("progressRepo.toggleBookmarked() preserves other fields", () => {
   progressRepo.toggleBookmarked("prob-004"); // was true -> toggles to false
   const e004 = getEntry("prob-004");
 
@@ -178,8 +210,8 @@ test("progressRepo.toggleBookmarked() preserves other fields", () => {
   assert.equal(e004.notes, "Try again later", "notes preserved");
 });
 
-// Test 7: progressRepo.toggleNeedsRevision() on new problem creates entry safely
-test("progressRepo.toggleNeedsRevision() on an unseeded problem initializes safely", () => {
+// Test 8: progressRepo.toggleNeedsRevision() on new problem creates entry safely
+await test("progressRepo.toggleNeedsRevision() on an unseeded problem initializes safely", () => {
   progressRepo.toggleNeedsRevision("prob-new-999");
   const e = getEntry("prob-new-999");
 
@@ -193,14 +225,18 @@ test("progressRepo.toggleNeedsRevision() on an unseeded problem initializes safe
   assert.equal(e001.completed, true, "prob-001 still intact after adding new problem");
 });
 
-// Test 8: Underlying localStorage key is verified as production key and persists serialization
-test("production store writes to the exact key 'dsa-sheet-progress-v1' and preserves serialization", () => {
+// Test 9: Underlying localStorage key is verified as production key and persists serialization
+await test("production store writes to the exact key 'dsa-sheet-progress-v1' and preserves serialization", () => {
   const raw = mockLocalStorage.getItem("dsa-sheet-progress-v1");
   assert.ok(raw, "dsa-sheet-progress-v1 must exist in localStorage");
 
   const parsed = JSON.parse(raw);
   assert.ok(parsed["prob-001"], "stored JSON must contain prob-001");
   assert.equal(parsed["prob-001"].notes, "Updated note for binary search variant");
+  assert.ok(
+    parsed["prob-001"].whiteboard,
+    "stored JSON must contain the selected problem's drawing",
+  );
   assert.equal(parsed["prob-001"].completed, true);
 
   assert.ok(parsed["prob-004"], "stored JSON must contain unchanged sibling prob-004");
@@ -211,8 +247,8 @@ test("production store writes to the exact key 'dsa-sheet-progress-v1' and prese
   assert.equal(parsed["prob-new-999"].needsRevision, true);
 });
 
-// Test 9: restricted browser storage must not crash progress operations
-test("progress store operations do not throw when localStorage access is denied", () => {
+// Test 10: restricted browser storage must not crash progress operations
+await test("progress store operations do not throw when localStorage access is denied", () => {
   const localStorageDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 
   Object.defineProperty(globalThis, "localStorage", {

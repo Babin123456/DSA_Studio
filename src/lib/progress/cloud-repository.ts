@@ -32,6 +32,7 @@ const EMPTY_ENTRY: Readonly<ProgressEntry> = {
   bookmarked: false,
   needsRevision: false,
   notes: "",
+  whiteboard: "",
   completedAt: null,
   lastRevisedAt: null,
 };

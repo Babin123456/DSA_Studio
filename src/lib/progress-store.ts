@@ -8,6 +8,7 @@ export interface ProgressEntry {
   needsRevision: boolean;
   bookmarked: boolean;
   notes: string;
+  whiteboard: string;
   completedAt: string | null;
   lastRevisedAt: string | null;
 }
@@ -19,6 +20,7 @@ const exportEntrySchema = z.object({
   needsRevision: z.boolean(),
   bookmarked: z.boolean(),
   notes: z.string(),
+  whiteboard: z.string().max(250_000).default(""),
   completedAt: z.string().nullable(),
   lastRevisedAt: z.string().nullable(),
 });
@@ -278,33 +280,43 @@ function notify(): void {
 // GUEST PERSISTENCE
 // ==========================================
 
-function commit(): void {
-  if (!hasPending() || !isBrowser()) {
-    return;
-  }
+function commit(whiteboardChange?: { id: string; whiteboard: string }): boolean {
+  if (!isBrowser()) return false;
+  if (!whiteboardChange && !hasPending()) return true;
 
   cache = null;
-
-  const next = applyPending(read());
+  const updated = applyPending(read());
+  const next = whiteboardChange
+    ? {
+        ...updated,
+        [whiteboardChange.id]: {
+          ...defaultEntry(),
+          ...updated[whiteboardChange.id],
+          whiteboard: whiteboardChange.whiteboard,
+        },
+      }
+    : updated;
 
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
-    // Preserve pending guest edits if storage fails.
+    // Preserve other pending guest edits. The whiteboard editor retains its own unsaved draft.
     notify();
-
-    return;
+    return false;
   }
 
   cache = next;
-
   pending.clear();
-
   pendingReset = false;
-
   view = null;
-
   notify();
+  return true;
+}
+
+async function saveGuestWhiteboard(id: string, whiteboard: string): Promise<boolean> {
+  const write = () => commit({ id, whiteboard });
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  return locks ? locks.request(STORAGE_KEY, write).catch(() => false) : write();
 }
 
 const SETTLE_MS = 50;
@@ -329,7 +341,7 @@ function scheduleCommit(): void {
   if (!unloadHooked) {
     unloadHooked = true;
 
-    window.addEventListener("pagehide", commit);
+    window.addEventListener("pagehide", () => commit());
   }
 
   if (commitScheduled) {
@@ -367,6 +379,7 @@ export function defaultEntry(): ProgressEntry {
     needsRevision: false,
     bookmarked: false,
     notes: "",
+    whiteboard: "",
     completedAt: null,
     lastRevisedAt: null,
   };
@@ -456,6 +469,12 @@ export const progressRepo = {
 
   setNotes(id: string, notes: string): void {
     update(id, { notes });
+  },
+
+  async setWhiteboard(id: string, whiteboard: string): Promise<boolean> {
+    if (whiteboard.length > 250_000) return false;
+    const cloud = cloudRepository();
+    return cloud ? cloud.patch(id, { whiteboard }) : saveGuestWhiteboard(id, whiteboard);
   },
 
   importProgress(imported: ProgressMap, mode: "merge" | "replace"): boolean {
@@ -600,6 +619,13 @@ export function useProgressActions() {
         }
 
         update(id, { notes }, null);
+      },
+      async setWhiteboard(id: string, whiteboard: string): Promise<boolean> {
+        if (!ready || whiteboard.length > 250_000) return false;
+        if (repository) {
+          return repository.patch(id, { whiteboard });
+        }
+        return saveGuestWhiteboard(id, whiteboard);
       },
     };
   }, [repository, ready]);

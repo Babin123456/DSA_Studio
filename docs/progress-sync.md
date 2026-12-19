@@ -6,6 +6,8 @@ Related issue: #64
 
 The progress synchronization system provides authenticated cloud
 persistence while maintaining backward compatibility with guest progress.
+Problem-specific whiteboards are stored with each progress record and follow
+the same guest, account-cache, and offline-queue lifecycle.
 
 ## Architecture
 

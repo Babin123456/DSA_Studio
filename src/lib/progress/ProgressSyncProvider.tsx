@@ -1,3 +1,4 @@
+import { parseWhiteboard } from "../whiteboard";
 import {
   useContext,
   useEffect,
@@ -230,8 +231,10 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
     for (const [problemId, entry] of Object.entries(guestMap)) {
       if (!entry || typeof entry !== "object") continue;
       const e = entry as ProgressEntry;
+      const board = typeof e.whiteboard === "string" ? parseWhiteboard(e.whiteboard) : null;
+      const hasDrawing = Boolean(board?.length);
       // Skip default/empty entries — nothing worth migrating.
-      if (!e.completed && !e.bookmarked && !e.needsRevision && !e.notes?.trim()) {
+      if (!e.completed && !e.bookmarked && !e.needsRevision && !e.notes?.trim() && !hasDrawing) {
         continue;
       }
       const patch: ProgressPatch = {};
@@ -239,6 +242,7 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
       if (e.bookmarked !== undefined) patch.bookmarked = e.bookmarked;
       if (e.needsRevision !== undefined) patch.needsRevision = e.needsRevision;
       if (e.notes !== undefined) patch.notes = e.notes;
+      if (hasDrawing) patch.whiteboard = e.whiteboard;
       if (e.completedAt !== undefined) patch.completedAt = e.completedAt;
       if (e.lastRevisedAt !== undefined) patch.lastRevisedAt = e.lastRevisedAt;
       repo.patch(problemId, patch);

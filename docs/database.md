@@ -58,6 +58,11 @@ npx supabase@3.5.0 stop
 
 ## Database Architecture
 
+The `user_progress` table keeps each user's completion, revision, bookmark,
+notes, and problem-specific whiteboard data together. Whiteboards are saved
+through the existing idempotent progress operation, which applies drawing and
+progress changes together and preserves fields outside the patch.
+
 ```mermaid
 erDiagram
     AUTH_USERS ||--o| PROFILES : has
