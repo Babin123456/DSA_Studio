@@ -144,12 +144,16 @@ export function Game2048({
   const isNewBest =
     state.bestScore > baselineBest && state.bestScore === state.score && state.score > 0;
 
-  const updateGameState = useCallback((next: GameState, nextBaselineBest?: number) => {
+  const updateGameState = useCallback((next: GameState, resetBaseline = false) => {
     stateRef.current = next;
-    setSession((prev) => ({
-      state: next,
-      baselineBest: nextBaselineBest ?? prev.baselineBest,
-    }));
+    setSession((prev) => {
+      const bestScore = Math.max(next.bestScore, prev.state.bestScore);
+      const nextState = bestScore === next.bestScore ? next : { ...next, bestScore };
+      return {
+        state: nextState,
+        baselineBest: resetBaseline ? bestScore : prev.baselineBest,
+      };
+    });
   }, []);
 
   const scheduleGhostClear = useCallback(() => {
@@ -200,10 +204,8 @@ export function Game2048({
 
       setSession((prev) => {
         if (result.bestScore <= prev.state.bestScore) return prev;
-        const nextState = { ...prev.state, bestScore: result.bestScore };
-        stateRef.current = nextState;
         return {
-          state: nextState,
+          state: { ...prev.state, bestScore: result.bestScore },
           // Another tab already holds this higher score, so advance baselineBest too.
           baselineBest: Math.max(prev.baselineBest, result.bestScore),
         };
@@ -277,7 +279,7 @@ export function Game2048({
   const startFreshGame = useCallback(() => {
     clearGhostTimer();
     const fresh = restartGame(stateRef.current, random ?? Math.random);
-    updateGameState(fresh, fresh.bestScore);
+    updateGameState(fresh, true);
     setConfirmingRestart(false);
     setAnnouncement("New game started.");
     focusBoard();

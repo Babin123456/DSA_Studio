@@ -626,4 +626,166 @@ describe("2048 component and Arcade integration", () => {
     expect(screen.getByTestId("best-score-value").textContent).toBe("512");
     expect(bestCard()).toBeNull();
   });
+
+  it("keeps the latest board and reconciled best score when a move races with delayed persistence", async () => {
+    const originalLocksDescriptor = Object.getOwnPropertyDescriptor(navigator, "locks");
+    const pendingLocks: Array<{ release: () => void; done: Promise<void> }> = [];
+    const mockLocks = {
+      request: async (
+        _name: string,
+        _options: { mode?: "exclusive" | "shared" },
+        callback: () => Promise<unknown> | unknown,
+      ) => {
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        let markDone!: () => void;
+        const done = new Promise<void>((resolve) => {
+          markDone = resolve;
+        });
+        pendingLocks.push({ release, done });
+        await gate;
+        try {
+          return await callback();
+        } finally {
+          markDone();
+        }
+      },
+    };
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: mockLocks,
+    });
+
+    try {
+      const start = createStateFromGrid([
+        [2, 2, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+      ]);
+      render(
+        <Game2048
+          audio={false}
+          toggleAudio={vi.fn()}
+          back={vi.fn()}
+          initialState={start}
+          random={sequenceRandom([0.999, 0.0])}
+        />,
+      );
+      const board = screen.getByTestId("game2048-board");
+      const bestCard = () => screen.getByTestId("best-score-value").closest("[data-best]");
+
+      // Move 1 merges 2+2 -> 4 and starts a delayed best-score persistence request.
+      fireEvent.keyDown(board, { key: "ArrowLeft", code: "ArrowLeft" });
+      expect(pendingLocks).toHaveLength(1);
+      expect(screen.getByTestId("score-value").textContent).toBe("4");
+      expect(getGridFromDom(board)[0]).toEqual([4, 0, 0, 0]);
+
+      // Another tab records a higher best score while Move 1's lock is still pending.
+      localStorage.setItem(BEST_SCORE_KEY, "512");
+
+      // Move 2 runs before persistence resolves and must not be overwritten by the delayed update.
+      fireEvent.keyDown(board, { key: "ArrowRight", code: "ArrowRight" });
+      const latestGrid = getGridFromDom(board);
+      expect(latestGrid[0]).toEqual([0, 0, 0, 4]);
+      expect(pendingLocks).toHaveLength(2);
+
+      // Release both pending lock requests and wait for reconciliation to settle.
+      await act(async () => {
+        for (const entry of pendingLocks) entry.release();
+        await Promise.all(pendingLocks.map((entry) => entry.done));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(getGridFromDom(board)).toEqual(latestGrid);
+      expect(screen.getByTestId("score-value").textContent).toBe("4");
+      expect(screen.getByTestId("best-score-value").textContent).toBe("512");
+      expect(bestCard()).toBeNull();
+      expect(localStorage.getItem(BEST_SCORE_KEY)).toBe("512");
+    } finally {
+      if (originalLocksDescriptor) {
+        Object.defineProperty(navigator, "locks", originalLocksDescriptor);
+      } else {
+        Reflect.deleteProperty(navigator, "locks");
+      }
+    }
+  });
+
+  it("does not let a synchronous move clobber a higher best score resolved in the same batch", async () => {
+    const originalLocksDescriptor = Object.getOwnPropertyDescriptor(navigator, "locks");
+    let release!: () => void;
+    let markDone!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const done = new Promise<void>((resolve) => {
+      markDone = resolve;
+    });
+    const mockLocks = {
+      request: async (
+        _name: string,
+        _options: { mode?: "exclusive" | "shared" },
+        callback: () => Promise<unknown> | unknown,
+      ) => {
+        await gate;
+        try {
+          return await callback();
+        } finally {
+          markDone();
+        }
+      },
+    };
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: mockLocks,
+    });
+
+    try {
+      const start = createStateFromGrid([
+        [2, 2, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+      ]);
+      render(
+        <Game2048
+          audio={false}
+          toggleAudio={vi.fn()}
+          back={vi.fn()}
+          initialState={start}
+          random={sequenceRandom([0.999, 0.0])}
+        />,
+      );
+      const board = screen.getByTestId("game2048-board");
+      const bestCard = () => screen.getByTestId("best-score-value").closest("[data-best]");
+
+      fireEvent.keyDown(board, { key: "ArrowLeft", code: "ArrowLeft" });
+      expect(getGridFromDom(board)[0]).toEqual([4, 0, 0, 0]);
+      localStorage.setItem(BEST_SCORE_KEY, "512");
+
+      // Persistence resolves and queues bestScore=512; ArrowRight fires in the same batch
+      // before React commits and syncs stateRef.current.
+      await act(async () => {
+        release();
+        await done;
+        await Promise.resolve();
+        await Promise.resolve();
+        fireEvent.keyDown(board, { key: "ArrowRight", code: "ArrowRight" });
+      });
+
+      expect(getGridFromDom(board)[0]).toEqual([0, 0, 0, 4]);
+      expect(screen.getByTestId("score-value").textContent).toBe("4");
+      expect(screen.getByTestId("best-score-value").textContent).toBe("512");
+      expect(bestCard()).toBeNull();
+    } finally {
+      if (originalLocksDescriptor) {
+        Object.defineProperty(navigator, "locks", originalLocksDescriptor);
+      } else {
+        Reflect.deleteProperty(navigator, "locks");
+      }
+    }
+  });
 });
