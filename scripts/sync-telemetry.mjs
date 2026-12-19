@@ -19,6 +19,7 @@ import {
   resolveManifestJsonKey,
   writeTelemetryObject,
 } from "../src/lib/telemetry/storage.ts";
+import { syncVercelSnapshots } from "../src/lib/telemetry/supabase.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -91,7 +92,7 @@ async function main() {
 
   const catalog = await loadCatalog();
   const [vercelSets, githubSets, supabaseSet, catalogSets] = await Promise.all([
-    collectVercelDatasets({ env: process.env }),
+    collectVercelDatasets({ env: process.env, now: () => new Date(generatedAt) }),
     collectGithubDatasets({ env: process.env }),
     collectSupabaseAggregates({ env: process.env }),
     Promise.resolve(collectCatalogDatasets({ catalog })),
@@ -99,6 +100,25 @@ async function main() {
 
   const collected = [...vercelSets, ...githubSets, supabaseSet, ...catalogSets];
   const manifestDatasets = [];
+
+  if (!dryRun && process.env.VERCEL_PROJECT_ID?.trim()) {
+    try {
+      const updated = await syncVercelSnapshots(vercelSets, generatedAt);
+      console.log(`[telemetry] Updated ${updated} Vercel datasets in Supabase Postgres.`);
+    } catch (err) {
+      console.error(
+        "[telemetry]",
+        redactSecrets(err instanceof Error ? err.message : "Supabase telemetry database write failed.", secrets),
+      );
+      process.exitCode = 1;
+    }
+    if (vercelSets.some((item) =>
+      (item.dataset === "vercel_analytics_countries" || item.dataset === "vercel_analytics_traffic") &&
+      item.status !== "ok"
+    )) {
+      process.exitCode = 1;
+    }
+  }
 
   if (outDir) {
     await mkdir(outDir, { recursive: true });

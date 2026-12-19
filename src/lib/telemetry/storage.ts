@@ -1,4 +1,5 @@
 import { isValidDatasetName, TELEMETRY_DATASETS } from "./datasets.ts";
+import { getTelemetrySupabaseConfig, getTelemetrySupabaseHeaders } from "./supabase.ts";
 
 export type TelemetryStorageProvider = "supabase" | "vercel-blob";
 
@@ -57,17 +58,8 @@ export function getTelemetryStorageConfig(
     throw new Error(`Unsupported TELEMETRY_STORAGE_PROVIDER: ${providerRaw}`);
   }
 
-  const supabaseUrl = (
-    env.SUPABASE_SERVER_URL ??
-    env.SUPABASE_URL ??
-    env.VITE_SUPABASE_URL ??
-    ""
-  )
-    .trim()
-    .replace(/\/+$/, "");
-  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-
-  if (!supabaseUrl || !serviceKey) return null;
+  const supabase = getTelemetrySupabaseConfig(env);
+  if (!supabase) return null;
   if (!SAFE_SEGMENT_RE.test(supabaseBucket)) {
     throw new Error("Invalid TELEMETRY_SUPABASE_BUCKET value.");
   }
@@ -75,8 +67,8 @@ export function getTelemetryStorageConfig(
   return {
     provider: "supabase",
     prefix,
-    supabaseUrl,
-    supabaseServiceRoleKey: serviceKey,
+    supabaseUrl: supabase.url,
+    supabaseServiceRoleKey: supabase.key,
     supabaseBucket,
     blobBaseUrl,
   };
@@ -140,8 +132,7 @@ export async function writeTelemetryObject(
   const response = await fetchImpl(url, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
-      apikey: config.supabaseServiceRoleKey,
+      ...getTelemetrySupabaseHeaders(config.supabaseServiceRoleKey),
       "Content-Type": contentType,
       "x-upsert": "true",
     },
@@ -190,10 +181,7 @@ export async function readTelemetryObject(
 
   const response = await fetchImpl(url, {
     method: "GET",
-    headers: {
-      Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
-      apikey: config.supabaseServiceRoleKey,
-    },
+    headers: getTelemetrySupabaseHeaders(config.supabaseServiceRoleKey),
   });
 
   if (response.status === 404 || response.status === 400) return null;

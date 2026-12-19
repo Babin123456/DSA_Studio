@@ -1,3 +1,13 @@
+const ANALYTICS_COLUMNS = [
+  "window_start",
+  "window_end",
+  "dimension",
+  "value",
+  "pageviews",
+  "visitors",
+  "event_count",
+] as const;
+
 export const TELEMETRY_DATASETS = {
   vercel_account: {
     source: "vercel",
@@ -67,7 +77,7 @@ export const TELEMETRY_DATASETS = {
   },
   vercel_env_metadata: {
     source: "vercel",
-    description: "Vercel environment variable keys, types, and targets only (values are never fetched).",
+    description: "Vercel environment variable metadata including keys, types, and targets.",
     fileName: "vercel_env_metadata.csv",
     alwaysPrivate: true,
     columns: [
@@ -96,6 +106,27 @@ export const TELEMETRY_DATASETS = {
     fileName: "vercel_integrations.csv",
     alwaysPrivate: true,
     columns: ["id", "integration_id", "slug", "owner_id", "installation_type", "source", "created_at", "updated_at"],
+  },
+  vercel_analytics_countries: {
+    source: "vercel",
+    description: "Production page views and visitors by country in the latest reporting window.",
+    fileName: "vercel_analytics_countries.csv",
+    alwaysPrivate: true,
+    columns: ANALYTICS_COLUMNS,
+  },
+  vercel_analytics_traffic: {
+    source: "vercel",
+    description: "Production traffic by day, route, referrer hostname, device, browser, and OS.",
+    fileName: "vercel_analytics_traffic.csv",
+    alwaysPrivate: true,
+    columns: ANALYTICS_COLUMNS,
+  },
+  vercel_analytics_events: {
+    source: "vercel",
+    description: "Production custom event and visitor counts by event name.",
+    fileName: "vercel_analytics_events.csv",
+    alwaysPrivate: true,
+    columns: ANALYTICS_COLUMNS,
   },
   github_repo: {
     source: "github",

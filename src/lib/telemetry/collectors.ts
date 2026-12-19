@@ -1,4 +1,10 @@
-import { redactSecrets, type TelemetryDatasetName } from "./datasets.ts";
+import {
+  redactSecrets,
+  TELEMETRY_DATASETS,
+  TELEMETRY_DATASET_NAMES,
+  type TelemetryDatasetName,
+} from "./datasets.ts";
+import { getTelemetrySupabaseConfig, getTelemetrySupabaseHeaders } from "./supabase.ts";
 
 export interface CollectedDataset {
   dataset: TelemetryDatasetName;
@@ -110,6 +116,123 @@ function withTeamId(path: string, teamId: string | undefined, baseQuery = ""): s
   return `https://api.vercel.com${path}${query ? `?${query}` : ""}`;
 }
 
+type VercelGet = (path: string, query?: string) => ReturnType<typeof fetchJson>;
+type VercelRows = { rows: Record<string, unknown>[]; error?: never } | { rows?: never; error: string };
+
+function readVercelRows(value: unknown): Record<string, unknown>[] | undefined {
+  return Array.isArray(value) && value.every((row) => asRecord(row) !== null)
+    ? (value as Record<string, unknown>[])
+    : undefined;
+}
+
+async function listVercelRows(
+  get: VercelGet,
+  path: string,
+  field: string,
+  query: string,
+  paginate: boolean,
+): Promise<VercelRows> {
+  const params = new URLSearchParams(query);
+  const rows: Record<string, unknown>[] = [];
+  const seen = new Set<number>();
+
+  while (true) {
+    const response = await get(path, params.toString());
+    if (!response.ok) return { error: response.message };
+    const body = asRecord(response.data);
+    const page = readVercelRows(body?.[field]);
+    if (!page) return { error: `Invalid ${field} response from ${path}.` };
+    rows.push(...page);
+
+    const next = asRecord(body?.pagination)?.next;
+    if (!paginate || next === null || next === undefined) return { rows };
+    if (typeof next !== "number" || !Number.isSafeInteger(next) || seen.has(next)) {
+      return { error: `Invalid pagination cursor from ${path}.` };
+    }
+    seen.add(next);
+    params.set("until", String(next));
+  }
+}
+
+const VERCEL_DATASETS = TELEMETRY_DATASET_NAMES.filter((name) => TELEMETRY_DATASETS[name].source === "vercel");
+const VERCEL_ANALYTICS_REPORTS = [
+  { dataset: "vercel_analytics_countries", dimensions: ["country"] },
+  {
+    dataset: "vercel_analytics_traffic",
+    dimensions: ["day", "route", "referrerHostname", "deviceType", "browserName", "osName"],
+  },
+  { dataset: "vercel_analytics_events", dimensions: ["eventName"] },
+] as const;
+
+function isAnalyticsCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+async function collectVercelAnalytics(
+  get: VercelGet,
+  projectId: string | undefined,
+  now: Date,
+): Promise<CollectedDataset[]> {
+  const since = new Date(now);
+  since.setUTCHours(0, 0, 0, 0);
+  since.setUTCDate(since.getUTCDate() - 27);
+  const windowStart = since.toISOString();
+  const windowEnd = now.toISOString();
+
+  return Promise.all(VERCEL_ANALYTICS_REPORTS.map(async ({ dataset, dimensions }): Promise<CollectedDataset> => {
+    const base = { dataset, source: "vercel" as const };
+    if (!projectId) {
+      return { ...base, status: "skipped", rows: [], note: "Set VERCEL_PROJECT_ID to collect Web Analytics." };
+    }
+
+    const reports = await Promise.all(dimensions.map(async (dimension): Promise<VercelRows> => {
+      const events = dimension === "eventName";
+      const response = await get(
+        `/v1/query/web-analytics/${events ? "events" : "visits"}/aggregate`,
+        new URLSearchParams({
+          projectId,
+          since: windowStart,
+          until: windowEnd,
+          by: dimension,
+          limit: "100",
+        }).toString(),
+      );
+      if (!response.ok) return { error: `${dimension}: ${response.message}` };
+      const data = readVercelRows(asRecord(response.data)?.data);
+      if (!data) return { error: `Invalid Web Analytics data for ${dimension}.` };
+
+      const rows: Record<string, unknown>[] = [];
+      for (const item of data) {
+        const value = item[dimension === "day" ? "timestamp" : dimension];
+        const count = events ? item.count : item.pageviews;
+        if (
+          !isAnalyticsCount(item.visitors) ||
+          !isAnalyticsCount(count) ||
+          (value !== null && value !== undefined && typeof value !== "string") ||
+          (dimension === "day" && (typeof value !== "string" || !Number.isFinite(Date.parse(value))))
+        ) {
+          return { error: `Invalid Web Analytics row for ${dimension}.` };
+        }
+        rows.push({
+          window_start: windowStart,
+          window_end: windowEnd,
+          dimension,
+          value: value || null,
+          pageviews: events ? null : count,
+          visitors: item.visitors,
+          event_count: events ? count : null,
+        });
+      }
+      return { rows };
+    }));
+
+    const errors = reports.flatMap((report) => report.error ? [report.error] : []);
+    return errors.length
+      ? { ...base, status: "error", rows: [], note: errors.join("; ") }
+      : { ...base, status: "ok", rows: reports.flatMap((report) => report.rows ?? []), note: "" };
+  }));
+}
+
 export async function collectVercelDatasets(options: CollectorOptions = {}): Promise<CollectedDataset[]> {
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -118,16 +241,7 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
   const projectFilter = env.VERCEL_PROJECT_ID?.trim() || undefined;
 
   if (!token) {
-    const names: TelemetryDatasetName[] = [
-      "vercel_account",
-      "vercel_projects",
-      "vercel_deployments",
-      "vercel_domains",
-      "vercel_env_metadata",
-      "vercel_edge_configs",
-      "vercel_integrations",
-    ];
-    return names.map((dataset) => ({
+    return VERCEL_DATASETS.map((dataset) => ({
       dataset,
       source: "vercel",
       status: "skipped",
@@ -141,6 +255,8 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
     Authorization: `Bearer ${token}`,
     Accept: "application/json",
   };
+  const get: VercelGet = (path, query) =>
+    fetchJson(withTeamId(path, teamId, query), headers, fetchImpl, secrets);
   const results: CollectedDataset[] = [];
 
   // 1. Account & teams
@@ -159,32 +275,37 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
         default_team_id: userObj.defaultTeamId ?? "",
         created_at: toIsoTimestamp(userObj.createdAt),
       });
+    } else {
+      accountNotes.push("Invalid Vercel user response.");
     }
   } else {
     accountNotes.push(`user: ${userRes.message}`);
   }
 
-  const teamsRes = await fetchJson("https://api.vercel.com/v2/teams?limit=50", headers, fetchImpl, secrets);
-  if (teamsRes.ok) {
-    for (const team of asArray(asRecord(teamsRes.data)?.teams)) {
-      accountRows.push({
-        entity_type: "team",
-        id: team.id ?? "",
-        name: team.name ?? "",
-        slug: team.slug ?? "",
-        email_redacted: "",
-        default_team_id: "",
-        created_at: toIsoTimestamp(team.createdAt),
-      });
+  if (!projectFilter || teamId) {
+    const teamsRes = await listVercelRows(get, "/v2/teams", "teams", "limit=50", Boolean(projectFilter));
+    if (teamsRes.rows) {
+      for (const team of teamsRes.rows) {
+        if (projectFilter && team.id !== teamId) continue;
+        accountRows.push({
+          entity_type: "team",
+          id: team.id ?? "",
+          name: team.name ?? "",
+          slug: team.slug ?? "",
+          email_redacted: "",
+          default_team_id: "",
+          created_at: toIsoTimestamp(team.createdAt),
+        });
+      }
+    } else {
+      accountNotes.push(`teams: ${teamsRes.error}`);
     }
-  } else {
-    accountNotes.push(`teams: ${teamsRes.message}`);
   }
 
   results.push({
     dataset: "vercel_account",
     source: "vercel",
-    status: accountRows.length > 0 || accountNotes.length === 0 ? "ok" : "error",
+    status: accountNotes.length === 0 ? "ok" : "error",
     rows: accountRows,
     note: accountNotes.join("; "),
   });
@@ -192,17 +313,27 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
   // 2. Projects
   const projectList: { id: string; name: string }[] = [];
   const projectRows: Record<string, unknown>[] = [];
-  const projectsRes = await fetchJson(
-    withTeamId("/v9/projects", teamId, "limit=100"),
-    headers,
-    fetchImpl,
-    secrets,
-  );
-  if (projectsRes.ok) {
-    for (const proj of asArray(asRecord(projectsRes.data)?.projects)) {
+  let projectsRes: VercelRows;
+  if (projectFilter) {
+    const response = await get(`/v9/projects/${encodeURIComponent(projectFilter)}`);
+    const project = response.ok ? asRecord(response.data) : null;
+    if (
+      !project || typeof project.id !== "string" || !project.id.startsWith("prj_") ||
+      (project.id !== projectFilter && project.name !== projectFilter)
+    ) {
+      const note = response.ok ? "Vercel returned an unexpected project." : response.message;
+      return VERCEL_DATASETS.map((dataset) => ({
+        dataset, source: "vercel", status: "error", rows: [], note,
+      }));
+    }
+    projectsRes = { rows: [project] };
+  } else {
+    projectsRes = await listVercelRows(get, "/v9/projects", "projects", "limit=100", false);
+  }
+  if (projectsRes.rows) {
+    for (const proj of projectsRes.rows) {
       const id = String(proj.id ?? "");
       const name = String(proj.name ?? "");
-      if (projectFilter && id !== projectFilter && name !== projectFilter) continue;
       const link = asRecord(proj.link);
       projectList.push({ id, name });
       projectRows.push({
@@ -234,22 +365,20 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
       source: "vercel",
       status: "error",
       rows: [],
-      note: projectsRes.message,
+      note: projectsRes.error,
     });
   }
 
+  const projectId = projectFilter ? projectList[0]?.id : undefined;
+  const projectParams = new URLSearchParams({ limit: "100" });
+  if (projectId) projectParams.set("projectId", projectId);
+  const projectQuery = projectParams.toString();
+  const analytics = collectVercelAnalytics(get, projectId, options.now?.() ?? new Date());
+
   // 3. Deployments
-  const deployQuery = projectFilter
-    ? `limit=100&projectId=${encodeURIComponent(projectFilter)}`
-    : "limit=100";
-  const deployRes = await fetchJson(
-    withTeamId("/v6/deployments", teamId, deployQuery),
-    headers,
-    fetchImpl,
-    secrets,
-  );
-  if (deployRes.ok) {
-    const deployRows = asArray(asRecord(deployRes.data)?.deployments).map((d) => {
+  const deployRes = await listVercelRows(get, "/v6/deployments", "deployments", projectQuery, Boolean(projectId));
+  if (deployRes.rows) {
+    const deployRows = deployRes.rows.map((d) => {
       const meta = asRecord(d.meta);
       const creator = asRecord(d.creator);
       const created = typeof d.created === "number" ? d.created : typeof d.createdAt === "number" ? d.createdAt : null;
@@ -258,7 +387,7 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
         created !== null && ready !== null && ready >= created ? ready - created : "";
       return {
         uid: d.uid ?? d.id ?? "",
-        project_id: d.projectId ?? "",
+        project_id: d.projectId ?? projectId ?? "",
         project_name: d.name ?? "",
         target: d.target ?? "preview",
         state: d.readyState ?? d.state ?? "",
@@ -285,49 +414,45 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
       source: "vercel",
       status: "error",
       rows: [],
-      note: deployRes.message,
+      note: deployRes.error,
     });
   }
 
   // 4. Domains & aliases
   const domainRows: Record<string, unknown>[] = [];
   const domainNotes: string[] = [];
-  const domainsRes = await fetchJson(
-    withTeamId("/v5/domains", teamId, "limit=100"),
-    headers,
-    fetchImpl,
-    secrets,
+  const domainsRes = await listVercelRows(
+    get,
+    projectId ? `/v9/projects/${encodeURIComponent(projectId)}/domains` : "/v5/domains",
+    "domains",
+    "limit=100",
+    Boolean(projectId),
   );
-  if (domainsRes.ok) {
-    for (const domain of asArray(asRecord(domainsRes.data)?.domains)) {
+  if (domainsRes.rows) {
+    for (const domain of domainsRes.rows) {
       domainRows.push({
         record_type: "domain",
         name: domain.name ?? "",
-        project_id: "",
+        project_id: projectId ?? "",
         verified: domain.verified ?? "",
         service_type: domain.serviceType ?? "",
-        redirect: "",
+        redirect: domain.redirect ?? "",
         deployment_id: "",
         created_at: toIsoTimestamp(domain.createdAt),
         updated_at: toIsoTimestamp(domain.updatedAt),
       });
     }
   } else {
-    domainNotes.push(`domains: ${domainsRes.message}`);
+    domainNotes.push(`domains: ${domainsRes.error}`);
   }
 
-  const aliasesRes = await fetchJson(
-    withTeamId("/v4/aliases", teamId, "limit=100"),
-    headers,
-    fetchImpl,
-    secrets,
-  );
-  if (aliasesRes.ok) {
-    for (const alias of asArray(asRecord(aliasesRes.data)?.aliases)) {
+  const aliasesRes = await listVercelRows(get, "/v4/aliases", "aliases", projectQuery, Boolean(projectId));
+  if (aliasesRes.rows) {
+    for (const alias of aliasesRes.rows) {
       domainRows.push({
         record_type: "alias",
         name: alias.alias ?? "",
-        project_id: alias.projectId ?? "",
+        project_id: alias.projectId ?? projectId ?? "",
         verified: true,
         service_type: "",
         redirect: alias.redirect ?? "",
@@ -337,13 +462,13 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
       });
     }
   } else {
-    domainNotes.push(`aliases: ${aliasesRes.message}`);
+    domainNotes.push(`aliases: ${aliasesRes.error}`);
   }
 
   results.push({
     dataset: "vercel_domains",
     source: "vercel",
-    status: domainRows.length > 0 || domainNotes.length === 0 ? "ok" : "error",
+    status: domainNotes.length === 0 ? "ok" : "error",
     rows: domainRows,
     note: domainNotes.join("; "),
   });
@@ -354,17 +479,14 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
   const projectsToInspect = projectList.slice(0, 25);
   for (const project of projectsToInspect) {
     if (!project.id) continue;
-    const envRes = await fetchJson(
-      withTeamId(`/v9/projects/${encodeURIComponent(project.id)}/env`, teamId),
-      headers,
-      fetchImpl,
-      secrets,
+    const envRes = await listVercelRows(
+      get, `/v9/projects/${encodeURIComponent(project.id)}/env`, "envs", "", false,
     );
-    if (!envRes.ok) {
-      envNotes.push(`${project.name || project.id}: ${envRes.message}`);
+    if (!envRes.rows) {
+      envNotes.push(`${project.name || project.id}: ${envRes.error}`);
       continue;
     }
-    for (const item of asArray(asRecord(envRes.data)?.envs)) {
+    for (const item of envRes.rows) {
       envRows.push({
         project_id: project.id,
         project_name: project.name,
@@ -382,18 +504,19 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
   results.push({
     dataset: "vercel_env_metadata",
     source: "vercel",
-    status: envRows.length > 0 || envNotes.length === 0 ? "ok" : "error",
+    status: projectsRes.error || envNotes.length > 0 ? "error" : "ok",
     rows: envRows,
     note:
       projectList.length > 25
         ? `Inspected first 25 of ${projectList.length} projects. ${envNotes.join("; ")}`.trim()
-        : envNotes.join("; "),
+        : projectsRes.error ?? envNotes.join("; "),
   });
 
   // 6. Edge Configs metadata
-  const edgeRes = await fetchJson(withTeamId("/v1/edge-config", teamId), headers, fetchImpl, secrets);
-  if (edgeRes.ok) {
-    const edgeRows = asArray(edgeRes.data).map((cfg) => ({
+  const edgeRes = await get("/v1/edge-config");
+  const configs = edgeRes.ok ? readVercelRows(edgeRes.data) : undefined;
+  if (configs) {
+    const edgeRows = configs.map((cfg) => ({
       id: cfg.id ?? "",
       slug: cfg.slug ?? "",
       owner_id: cfg.ownerId ?? "",
@@ -416,19 +539,15 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
       source: "vercel",
       status: "error",
       rows: [],
-      note: edgeRes.message,
+      note: edgeRes.ok ? "Invalid Edge Config response." : edgeRes.message,
     });
   }
 
   // 7. Integrations metadata
-  const intRes = await fetchJson(
-    withTeamId("/v1/integrations/configurations", teamId, "view=account"),
-    headers,
-    fetchImpl,
-    secrets,
-  );
-  if (intRes.ok) {
-    const intRows = asArray(intRes.data).map((cfg) => ({
+  const intRes = await get("/v1/integrations/configurations", "view=account");
+  const integrations = intRes.ok ? readVercelRows(intRes.data) : undefined;
+  if (integrations) {
+    const intRows = integrations.map((cfg) => ({
       id: cfg.id ?? "",
       integration_id: cfg.integrationId ?? "",
       slug: cfg.slug ?? "",
@@ -451,11 +570,11 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
       source: "vercel",
       status: "error",
       rows: [],
-      note: intRes.message,
+      note: intRes.ok ? "Invalid integrations response." : intRes.message,
     });
   }
 
-  return results;
+  return [...results, ...(await analytics)];
 }
 
 export async function collectGithubDatasets(options: CollectorOptions = {}): Promise<CollectedDataset[]> {
@@ -662,17 +781,8 @@ export async function collectSupabaseAggregates(
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => new Date());
-  const supabaseUrl = (
-    env.SUPABASE_SERVER_URL ??
-    env.SUPABASE_URL ??
-    env.VITE_SUPABASE_URL ??
-    ""
-  )
-    .trim()
-    .replace(/\/+$/, "");
-  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-
-  if (!supabaseUrl || !serviceKey) {
+  const config = getTelemetrySupabaseConfig(env);
+  if (!config) {
     return {
       dataset: "supabase_aggregates",
       source: "supabase",
@@ -682,18 +792,17 @@ export async function collectSupabaseAggregates(
     };
   }
 
-  const secrets = [serviceKey];
+  const secrets = [config.key];
   const checkedAt = now().toISOString();
   const rows: Record<string, unknown>[] = [];
   let okCount = 0;
 
   for (const table of SUPABASE_AGGREGATE_TABLES) {
     try {
-      const response = await fetchImpl(`${supabaseUrl}/rest/v1/${table}?select=*`, {
+      const response = await fetchImpl(`${config.url}/rest/v1/${table}?select=*`, {
         method: "HEAD",
         headers: {
-          Authorization: `Bearer ${serviceKey}`,
-          apikey: serviceKey,
+          ...getTelemetrySupabaseHeaders(config.key),
           Prefer: "count=exact",
           Range: "0-0",
         },
