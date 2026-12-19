@@ -2,12 +2,15 @@ name: Sync Telemetry CSVs
 
 on:
   schedule:
-    # Every 6 hours (UTC)
-    - cron: "0 */6 * * *"
+    # Twice per hour (UTC), away from the top-of-hour queue.
+    - cron: "17,47 * * * *"
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
+  issues: read
+  pull-requests: read
 
 concurrency:
   group: telemetry-sync
@@ -20,21 +23,40 @@ jobs:
     timeout-minutes: 10
 
     steps:
+      - name: Check Supabase sync credentials
+        id: credentials
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [[ -n "$SUPABASE_URL" && -n "$SUPABASE_SERVICE_ROLE_KEY" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "::error::Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to sync telemetry."
+            exit 1
+          else
+            echo "::notice::Scheduled sync skipped until SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are configured."
+          fi
+
       - name: Checkout repository
+        if: steps.credentials.outputs.ready == 'true'
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
       - name: Setup Node.js
+        if: steps.credentials.outputs.ready == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: "npm"
 
       - name: Install dependencies
+        if: steps.credentials.outputs.ready == 'true'
         run: npm ci
 
       - name: Sync Vercel metadata and analytics, then publish CSVs
+        if: steps.credentials.outputs.ready == 'true'
         env:
           # Vercel REST API (store as GitHub Actions secret — never in VITE_*)
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -42,6 +64,7 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           # GitHub REST API (built-in scoped token)
           GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_TRAFFIC_TOKEN: ${{ secrets.GITHUB_TRAFFIC_TOKEN }}
           # Supabase Postgres, Storage, and read-only app table counts
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

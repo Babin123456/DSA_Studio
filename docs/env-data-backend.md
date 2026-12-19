@@ -4,9 +4,9 @@ GitHub Actions collects Vercel project metadata and aggregate Web Analytics for 
 
 ```mermaid
 flowchart LR
-    GHA["GitHub Actions<br/>(telemetry-sync.yml, every 6h)"] -->|"Read-only API calls"| Sources["Vercel REST API · GitHub API ·<br/>Supabase counts · src/data catalog"]
+    GHA["GitHub Actions<br/>(telemetry-sync.yml, twice hourly)"] -->|"Read-only API calls"| Sources["Vercel REST API · GitHub API ·<br/>Supabase counts · src/data catalog"]
     Sources -->|"CSV + manifest.json<br/>(secret values stripped)"| Storage["Private Storage<br/>Supabase bucket: telemetry-csvs<br/>(or Vercel Blob)"]
-    Sources -->|"Vercel metadata and analytics"| Postgres["Supabase Postgres<br/>vercel_telemetry_snapshots"]
+    Sources -->|"Vercel and GitHub analytics"| Postgres["Supabase Postgres"]
     Client["Admin / Script / Dashboard"] -->|"Authorization: Bearer TELEMETRY_API_KEY"| API["TanStack Start API<br/>/api/telemetry & /api/telemetry/:dataset"]
     API -->|"Server-side fetch"| Storage
 ```
@@ -50,6 +50,7 @@ flowchart LR
 
 Apply the [storage migration](../supabase/migrations/20261219043000_create_telemetry_storage.sql) for the private `telemetry-csvs` bucket and the [Vercel telemetry migration](../supabase/migrations/20261219050000_create_vercel_telemetry.sql) for Postgres.
 Apply the [Speed Insights migration](../supabase/migrations/20261219053000_add_vercel_speed_insights.sql) to store and query the performance dataset.
+Apply the GitHub telemetry, referral analytics, and GitHub webhook migrations in [the migrations directory](../supabase/migrations/).
 
 ### 2. Configure GitHub Actions Secrets
 
@@ -69,6 +70,8 @@ The Hobby collector uses project metadata, aggregate Web Analytics, and Speed In
 
 `GITHUB_TOKEN` is supplied automatically by GitHub Actions.
 
+Set `GITHUB_TRAFFIC_TOKEN` as a GitHub Actions secret using a fine-grained token restricted to DSA Studio with **Administration: Read** access. The sync uses it for traffic and stargazers. The built-in token is used for the other GitHub datasets.
+
 ### 3. Configure Vercel Server Environment Variables
 
 In **Vercel → Project → Settings → Environment Variables** (server-side; no `VITE_` prefix):
@@ -86,7 +89,7 @@ Preview locally without uploading anything:
 node --experimental-strip-types scripts/sync-telemetry.mjs --dry-run --out-dir ./tmp-telemetry
 ```
 
-Or run the **Sync Telemetry CSVs** workflow manually from the GitHub **Actions** tab. By default it runs every 6 hours (`0 */6 * * *`).
+Run **Sync Telemetry CSVs** manually from the GitHub **Actions** tab. Scheduled runs start at minutes 17 and 47 of each hour (UTC). GitHub schedules can run late under load. [GitHub Actions schedule behavior](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows#scheduled-workflow-runs-are-delayed-or-dropped)
 
 ## Query Vercel data in Supabase
 
@@ -103,6 +106,19 @@ order by visitors desc;
 ```
 
 `public.vercel_speed_insights` returns daily production p75 measurements with a UTC bucket timestamp, named metric, and unit. LCP, INP, FCP, and TTFB are in milliseconds. CLS is a unitless score.
+
+## GitHub traffic and engagement
+
+- `public.github_traffic_daily` retains repository page views, full clones, and per-day unique counts. The GitHub API returns the latest 14 days, and each sync updates dates already stored while keeping older rows. Per-day uniques can include the same visitor across days. [GitHub traffic API](https://docs.github.com/en/rest/metrics/traffic)
+- `public.github_telemetry_snapshots` keeps the latest successful repository, workflow, issues and pull requests, contributors, releases, referrers, popular paths, stargazers, visible forks, subscribers, languages, commit activity, and release asset downloads. Referrers and paths describe traffic to the repository on GitHub.
+- `public.github_engagement_events` records the first membership snapshot and later observed additions and removals of stars, visible forks, and subscriptions. A fork removal means it disappeared from the list. Snapshot changes can only show what was visible at each run.
+- `public.github_webhook_events` records exact delivered star creations and deletions and fork creations. For live events, add a GitHub repository webhook with JSON payloads, the **Stars** and **Forks** events, and the production URL ending with `/api/telemetry/github-webhook`. Set `GITHUB_TELEMETRY_REPOSITORY` and `GITHUB_TELEMETRY_WEBHOOK_SECRET` in the production server environment. Use the same secret in GitHub's webhook settings. Webhook events and observed snapshot changes can describe the same activity. [GitHub webhook events](https://docs.github.com/en/webhooks/webhook-events-and-payloads)
+
+## Website referrals and sign-ups
+
+Signed-in users can choose **Copy referral link** on their own profile. The link opens DSA Studio and records a unique browser per link. If that browser opens several links, the latest link gets credit for a new account created within 30 days of its recorded visit. Returning accounts and duplicate callbacks do not count as sign-ups. Set the server-side `SUPABASE_SERVICE_ROLE_KEY` on the website deployment so it can record visits and conversions.
+
+`public.referral_analytics` reports each link owner's browser and signup counts. `public.site_signup_daily` reports daily sign-ups and referred sign-ups from accounts present in Supabase Auth. Both views are restricted to the service role. Use reviewed aggregate exports when sharing analytics externally.
 
 ## API Endpoints
 

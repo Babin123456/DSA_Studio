@@ -25,6 +25,7 @@ import { Route as AuthenticatedSheetsRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated.workspace'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as ProfileSlugRouteImport } from './routes/profile.$slug'
+import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as TopicsSlugRouteImport } from './routes/topics.$slug'
 import { Route as USlugRouteImport } from './routes/u.$slug'
@@ -34,6 +35,7 @@ import { Route as VisualizationsCompareRouteImport } from './routes/visualizatio
 import { Route as VisualizationsCustomRouteImport } from './routes/visualizations.custom'
 import { Route as ApiTelemetryIndexRouteImport } from './routes/api.telemetry.index'
 import { Route as ApiTelemetryDatasetRouteImport } from './routes/api.telemetry.$dataset'
+import { Route as ApiTelemetryGithubWebhookRouteImport } from './routes/api.telemetry.github-webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -114,6 +116,11 @@ const ProfileSlugRoute = ProfileSlugRouteImport.update({
   path: '/profile/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RCodeRoute = RCodeRouteImport.update({
+  id: '/r/$code',
+  path: '/r/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const STokenRoute = STokenRouteImport.update({
   id: '/s/$token',
   path: '/s/$token',
@@ -159,6 +166,12 @@ const ApiTelemetryDatasetRoute = ApiTelemetryDatasetRouteImport.update({
   path: '/api/telemetry/$dataset',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTelemetryGithubWebhookRoute =
+  ApiTelemetryGithubWebhookRouteImport.update({
+    id: '/api/telemetry/github-webhook',
+    path: '/api/telemetry/github-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -176,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/profile/$slug': typeof ProfileSlugRoute
+  '/r/$code': typeof RCodeRoute
   '/s/$token': typeof STokenRoute
   '/topics/$slug': typeof TopicsSlugRoute
   '/u/$slug': typeof USlugRoute
@@ -184,6 +198,7 @@ export interface FileRoutesByFullPath {
   '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations/': typeof VisualizationsIndexRoute
   '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
+  '/api/telemetry/github-webhook': typeof ApiTelemetryGithubWebhookRoute
   '/api/telemetry/': typeof ApiTelemetryIndexRoute
 }
 export interface FileRoutesByTo {
@@ -202,6 +217,7 @@ export interface FileRoutesByTo {
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/profile/$slug': typeof ProfileSlugRoute
+  '/r/$code': typeof RCodeRoute
   '/s/$token': typeof STokenRoute
   '/topics/$slug': typeof TopicsSlugRoute
   '/u/$slug': typeof USlugRoute
@@ -210,6 +226,7 @@ export interface FileRoutesByTo {
   '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations': typeof VisualizationsIndexRoute
   '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
+  '/api/telemetry/github-webhook': typeof ApiTelemetryGithubWebhookRoute
   '/api/telemetry': typeof ApiTelemetryIndexRoute
 }
 export interface FileRoutesById {
@@ -230,6 +247,7 @@ export interface FileRoutesById {
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/profile/$slug': typeof ProfileSlugRoute
+  '/r/$code': typeof RCodeRoute
   '/s/$token': typeof STokenRoute
   '/topics/$slug': typeof TopicsSlugRoute
   '/u/$slug': typeof USlugRoute
@@ -238,6 +256,7 @@ export interface FileRoutesById {
   '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations/': typeof VisualizationsIndexRoute
   '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
+  '/api/telemetry/github-webhook': typeof ApiTelemetryGithubWebhookRoute
   '/api/telemetry/': typeof ApiTelemetryIndexRoute
 }
 export interface FileRouteTypes {
@@ -258,6 +277,7 @@ export interface FileRouteTypes {
     | '/workspace'
     | '/auth/callback'
     | '/profile/$slug'
+    | '/r/$code'
     | '/s/$token'
     | '/topics/$slug'
     | '/u/$slug'
@@ -266,6 +286,7 @@ export interface FileRouteTypes {
     | '/visualizations/custom'
     | '/visualizations/'
     | '/api/telemetry/$dataset'
+    | '/api/telemetry/github-webhook'
     | '/api/telemetry/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -284,6 +305,7 @@ export interface FileRouteTypes {
     | '/workspace'
     | '/auth/callback'
     | '/profile/$slug'
+    | '/r/$code'
     | '/s/$token'
     | '/topics/$slug'
     | '/u/$slug'
@@ -292,6 +314,7 @@ export interface FileRouteTypes {
     | '/visualizations/custom'
     | '/visualizations'
     | '/api/telemetry/$dataset'
+    | '/api/telemetry/github-webhook'
     | '/api/telemetry'
   id:
     | '__root__'
@@ -311,6 +334,7 @@ export interface FileRouteTypes {
     | '/_authenticated/workspace'
     | '/auth/callback'
     | '/profile/$slug'
+    | '/r/$code'
     | '/s/$token'
     | '/topics/$slug'
     | '/u/$slug'
@@ -319,6 +343,7 @@ export interface FileRouteTypes {
     | '/visualizations/custom'
     | '/visualizations/'
     | '/api/telemetry/$dataset'
+    | '/api/telemetry/github-webhook'
     | '/api/telemetry/'
   fileRoutesById: FileRoutesById
 }
@@ -336,6 +361,7 @@ export interface RootRouteChildren {
   StudyRoute: typeof StudyRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   ProfileSlugRoute: typeof ProfileSlugRoute
+  RCodeRoute: typeof RCodeRoute
   STokenRoute: typeof STokenRoute
   TopicsSlugRoute: typeof TopicsSlugRoute
   USlugRoute: typeof USlugRoute
@@ -344,6 +370,7 @@ export interface RootRouteChildren {
   VisualizationsCustomRoute: typeof VisualizationsCustomRoute
   VisualizationsIndexRoute: typeof VisualizationsIndexRoute
   ApiTelemetryDatasetRoute: typeof ApiTelemetryDatasetRoute
+  ApiTelemetryGithubWebhookRoute: typeof ApiTelemetryGithubWebhookRoute
   ApiTelemetryIndexRoute: typeof ApiTelemetryIndexRoute
 }
 
@@ -461,6 +488,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/r/$code': {
+      id: '/r/$code'
+      path: '/r/$code'
+      fullPath: '/r/$code'
+      preLoaderRoute: typeof RCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$token': {
       id: '/s/$token'
       path: '/s/$token'
@@ -524,6 +558,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTelemetryDatasetRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/telemetry/github-webhook': {
+      id: '/api/telemetry/github-webhook'
+      path: '/api/telemetry/github-webhook'
+      fullPath: '/api/telemetry/github-webhook'
+      preLoaderRoute: typeof ApiTelemetryGithubWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -557,6 +598,7 @@ const rootRouteChildren: RootRouteChildren = {
   StudyRoute: StudyRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   ProfileSlugRoute: ProfileSlugRoute,
+  RCodeRoute: RCodeRoute,
   STokenRoute: STokenRoute,
   TopicsSlugRoute: TopicsSlugRoute,
   USlugRoute: USlugRoute,
@@ -565,8 +607,23 @@ const rootRouteChildren: RootRouteChildren = {
   VisualizationsCustomRoute: VisualizationsCustomRoute,
   VisualizationsIndexRoute: VisualizationsIndexRoute,
   ApiTelemetryDatasetRoute: ApiTelemetryDatasetRoute,
+  ApiTelemetryGithubWebhookRoute: ApiTelemetryGithubWebhookRoute,
   ApiTelemetryIndexRoute: ApiTelemetryIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+
+import type { startInstance } from './start.ts'
+
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+
+    router: Awaited<ReturnType<typeof getRouter>>
+
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

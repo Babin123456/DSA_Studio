@@ -19,7 +19,8 @@ import {
   resolveManifestJsonKey,
   writeTelemetryObject,
 } from "../src/lib/telemetry/storage.ts";
-import { syncVercelSnapshots } from "../src/lib/telemetry/supabase.ts";
+import { collectGithubAnalytics } from "../src/lib/telemetry/github-analytics.ts";
+import { syncGithubSnapshots, syncVercelSnapshots } from "../src/lib/telemetry/supabase.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -77,6 +78,7 @@ async function main() {
     process.env.SUPABASE_SERVICE_ROLE_KEY,
     process.env.BLOB_READ_WRITE_TOKEN,
     process.env.GITHUB_TOKEN,
+    process.env.GITHUB_TRAFFIC_TOKEN,
     process.env.TELEMETRY_API_KEY,
   ];
 
@@ -91,14 +93,16 @@ async function main() {
   }
 
   const catalog = await loadCatalog();
-  const [vercelSets, githubSets, supabaseSet, catalogSets] = await Promise.all([
+  const [vercelSets, githubSets, githubAnalytics, supabaseSet, catalogSets] = await Promise.all([
     collectVercelDatasets({ env: process.env, now: () => new Date(generatedAt) }),
     collectGithubDatasets({ env: process.env }),
+    collectGithubAnalytics({ env: process.env }),
     collectSupabaseAggregates({ env: process.env }),
     Promise.resolve(collectCatalogDatasets({ catalog })),
   ]);
 
-  const collected = [...vercelSets, ...githubSets, supabaseSet, ...catalogSets];
+  const github = [...githubSets, ...githubAnalytics];
+  const collected = [...vercelSets, ...github, supabaseSet, ...catalogSets];
   const manifestDatasets = [];
 
   if (!dryRun && process.env.VERCEL_PROJECT_ID?.trim()) {
@@ -115,6 +119,21 @@ async function main() {
     if (vercelSets.some((item) =>
       (item.dataset === "vercel_analytics_countries" || item.dataset === "vercel_analytics_traffic") &&
       item.status !== "ok"
+    )) {
+      process.exitCode = 1;
+    }
+  }
+
+  if (!dryRun && process.env.GITHUB_REPOSITORY?.trim()) {
+    try {
+      const updated = await syncGithubSnapshots(github, generatedAt);
+      console.log(`[telemetry] Updated ${updated} GitHub datasets in Supabase Postgres.`);
+    } catch (err) {
+      console.error("[telemetry]", redactSecrets(err instanceof Error ? err.message : "GitHub database sync failed.", secrets));
+      process.exitCode = 1;
+    }
+    if (githubAnalytics.some((item) => item.status === "error" &&
+      ["github_traffic_views", "github_traffic_clones", "github_stargazers", "github_forks"].includes(item.dataset)
     )) {
       process.exitCode = 1;
     }
@@ -219,6 +238,7 @@ main().catch((err) => {
     process.env.SUPABASE_SERVICE_ROLE_KEY,
     process.env.BLOB_READ_WRITE_TOKEN,
     process.env.GITHUB_TOKEN,
+    process.env.GITHUB_TRAFFIC_TOKEN,
     process.env.TELEMETRY_API_KEY,
   ]);
   console.error("[telemetry] Fatal error:", safeMsg);
