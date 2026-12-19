@@ -444,10 +444,12 @@ test("GitHub traffic uses the scoped credential and only complete membership sna
       });
     }
     if (endpoint === "forks") return new Response(null, { status: 503 });
+    if (endpoint === "subscribers") return new Response(null, { status: 403 });
     if (endpoint === "languages") return Response.json({ TypeScript: 100 });
     return Response.json([]);
   } });
   assert.equal(seen.filter((path) => path === "stargazers").length, 2);
+  assert.equal(datasets.find(({ dataset }) => dataset === "github_subscribers")?.status, "skipped");
 
   const updated = await syncGithubSnapshots(datasets, collectedAt, env, async (url, init) => {
     assert.equal(url, "https://demo.supabase.co/rest/v1/rpc/upsert_github_telemetry");
@@ -457,9 +459,10 @@ test("GitHub traffic uses the scoped credential and only complete membership sna
     assert.deepEqual(rows.github_traffic_clones, [{ day: "2026-12-18", count: 11, uniques: 5 }]);
     assert.deepEqual(rows.github_stargazers.map((row) => row.login), ["one", "two"]);
     assert.equal(rows.github_forks, undefined);
+    assert.equal(rows.github_subscribers, undefined);
     return Response.json(payload.p_snapshots.length);
   });
-  assert.equal(updated, 9);
+  assert.equal(updated, 8);
 });
 
 test("GitHub star deletions are recorded only for signed deliveries on the configured repository", async () => {

@@ -36,6 +36,8 @@ export function githubRepository(env: Record<string, string | undefined>): strin
 
 const API_VERSION = "2022-11-28";
 
+class GithubMembershipAccessDenied extends Error {}
+
 export async function collectGithubAnalytics(options: CollectorOptions = {}): Promise<CollectedDataset[]> {
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -55,6 +57,14 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
       },
       signal: AbortSignal.timeout(15_000),
     });
+    if (
+      response.status === 403 &&
+      (path === "stargazers" || path === "subscribers") &&
+      response.headers.get("x-ratelimit-remaining") !== "0" &&
+      !response.headers.has("retry-after")
+    ) {
+      throw new GithubMembershipAccessDenied(`GitHub denied access to ${path} with the configured credential.`);
+    }
     if (!response.ok) throw new Error(`HTTP ${response.status} from GitHub ${path}.`);
     if (response.status === 202) throw new Error(`GitHub is preparing ${path} statistics.`);
     return response;
@@ -93,6 +103,9 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
     try {
       return { ...item, status: "ok", rows: await load(), note: "" };
     } catch (error) {
+      if (error instanceof GithubMembershipAccessDenied) {
+        return { ...item, status: "skipped", rows: [], note: error.message };
+      }
       return { ...item, status: "error", rows: [], note: error instanceof Error ? error.message : "GitHub collection failed." };
     }
   }
