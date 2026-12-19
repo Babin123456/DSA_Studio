@@ -17,7 +17,12 @@ import {
   type WhiteboardStroke,
 } from "@/lib/whiteboard";
 
-const COLORS = ["#1d4ed8", "#dc2626", "#15803d", "#111827"] as const;
+const COLORS = [
+  { label: "Blue", value: "#1d4ed8" },
+  { label: "Red", value: "#dc2626" },
+  { label: "Green", value: "#15803d" },
+  { label: "Graphite", value: "#111827" },
+] as const;
 const INITIAL_STROKE_SIZE = 3;
 
 function getPoint(event: PointerEvent<HTMLCanvasElement>): WhiteboardPoint {
@@ -80,14 +85,24 @@ function redraw(canvas: HTMLCanvasElement, strokes: WhiteboardStroke[]) {
   for (const stroke of strokes) drawStroke(context, stroke, rect.width, rect.height);
 }
 
-function WhiteboardEditor({ problemId }: { problemId: string }) {
+function WhiteboardEditor({
+  problemId,
+  onCloseBlocked,
+}: {
+  problemId: string;
+  onCloseBlocked: (blocked: boolean) => void;
+}) {
   const saved = useProgressEntry(problemId).whiteboard;
-  const { ready } = useProgressAccess();
+  const { ready, owner } = useProgressAccess();
   const { setWhiteboard } = useProgressActions();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const activeStrokeRef = useRef<WhiteboardStroke | null>(null);
+  const pointerRef = useRef<number | null>(null);
+  const savingRef = useRef(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "failed">("idle");
+  const [confirmClear, setConfirmClear] = useState(false);
   const [strokes, setStrokes] = useState<WhiteboardStroke[]>(() => parseWhiteboard(saved) ?? []);
-  const [color, setColor] = useState<string>(COLORS[0]);
+  const [color, setColor] = useState<string>(COLORS[0].value);
   const [tool, setTool] = useState<"pen" | "eraser">("pen");
   const [status, setStatus] = useState("");
   const [loadError, setLoadError] = useState(() =>
@@ -96,12 +111,17 @@ function WhiteboardEditor({ problemId }: { problemId: string }) {
       : "",
   );
   const lastSavedRef = useRef(saved);
+  const locked = !ready || saveState === "saving";
+  const drawingDisabled = locked || Boolean(loadError);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const render = () => redraw(canvas, strokes);
+    const render = () => {
+      const active = activeStrokeRef.current;
+      redraw(canvas, active ? [...strokes, active] : strokes);
+    };
     render();
     const observer = new ResizeObserver(render);
     observer.observe(canvas);
@@ -109,7 +129,7 @@ function WhiteboardEditor({ problemId }: { problemId: string }) {
   }, [strokes]);
 
   useEffect(() => {
-    if (saved === lastSavedRef.current) return;
+    if (saved === lastSavedRef.current || saveState !== "idle") return;
 
     lastSavedRef.current = saved;
     const next = parseWhiteboard(saved);
@@ -119,26 +139,73 @@ function WhiteboardEditor({ problemId }: { problemId: string }) {
     }
     setLoadError("");
     setStrokes(next);
-  }, [saved]);
+  }, [saved, saveState]);
 
-  function persist(next: WhiteboardStroke[]) {
-    const serialized = serializeWhiteboard(next);
+  async function persist(next: WhiteboardStroke[]) {
+    if (savingRef.current) return;
+    const serialized = next.length === 0 ? "" : serializeWhiteboard(next);
     if (serialized === null) {
       setStatus("The board is full. Undo a stroke or clear the board before drawing more.");
-      return false;
+      if (canvasRef.current) redraw(canvasRef.current, strokes);
+      return;
     }
 
-    lastSavedRef.current = serialized;
-    const savedSuccessfully = setWhiteboard(problemId, serialized);
-    setStatus(savedSuccessfully ? "Saved to this problem." : "Could not save this whiteboard.");
-    return savedSuccessfully;
+    setLoadError("");
+    setStrokes(next);
+    savingRef.current = true;
+    onCloseBlocked(true);
+    setSaveState("saving");
+    setStatus("Saving drawing?");
+
+    let accepted = false;
+    try {
+      accepted = await setWhiteboard(problemId, serialized);
+    } catch {
+      // Keep the unsaved drawing available for retry.
+    }
+    savingRef.current = false;
+    if (!accepted) {
+      setSaveState("failed");
+      setStatus("The drawing could not be saved. Retry before closing, or discard your changes.");
+      return;
+    }
+
+    setSaveState("idle");
+    onCloseBlocked(false);
+    setStatus(
+      owner === "guest"
+        ? "Saved on this device."
+        : "Saved on this device. Changes sync when online.",
+    );
+  }
+
+  function discardDraft() {
+    const original = parseWhiteboard(saved);
+    lastSavedRef.current = saved;
+    setStrokes(original ?? []);
+    setLoadError(
+      original === null
+        ? "This saved whiteboard could not be read. Clear it to start a new board."
+        : "",
+    );
+    setStatus("");
+    setSaveState("idle");
+    onCloseBlocked(false);
   }
 
   function beginStroke(event: PointerEvent<HTMLCanvasElement>) {
-    if (!ready || loadError) return;
+    if (
+      drawingDisabled ||
+      savingRef.current ||
+      activeStrokeRef.current ||
+      event.isPrimary === false ||
+      event.button !== 0
+    )
+      return;
 
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    pointerRef.current = event.pointerId;
     const stroke: WhiteboardStroke = {
       tool,
       color,
@@ -153,7 +220,7 @@ function WhiteboardEditor({ problemId }: { problemId: string }) {
 
   function continueStroke(event: PointerEvent<HTMLCanvasElement>) {
     const active = activeStrokeRef.current;
-    if (!active || active.points.length >= 1_000) return;
+    if (!active || pointerRef.current !== event.pointerId || active.points.length >= 1_000) return;
 
     const point = getPoint(event);
     const previous = active.points[active.points.length - 1];
@@ -178,44 +245,33 @@ function WhiteboardEditor({ problemId }: { problemId: string }) {
     }
   }
 
-  function finishStroke() {
+  function finishStroke(event: PointerEvent<HTMLCanvasElement>) {
     const stroke = activeStrokeRef.current;
+    if (!stroke || event.pointerId !== pointerRef.current) return;
+    continueStroke(event);
     activeStrokeRef.current = null;
-    if (!stroke) return;
-
-    const next = [...strokes, stroke];
-    if (next.length > 100 || !persist(next)) {
-      if (next.length > 100) {
-        setStatus("The board has reached its stroke limit. Undo a stroke or clear the board.");
-      }
-      const canvas = canvasRef.current;
-      if (canvas) redraw(canvas, strokes);
-      return;
-    }
-    setStrokes(next);
+    pointerRef.current = null;
+    void persist([...strokes, stroke]);
   }
 
-  function clearBoard() {
-    setLoadError("");
-    if (persist([])) setStrokes([]);
-  }
-
-  function undoStroke() {
-    const next = strokes.slice(0, -1);
-    if (persist(next)) setStrokes(next);
+  function cancelStroke(event: PointerEvent<HTMLCanvasElement>) {
+    if (!activeStrokeRef.current || event.pointerId !== pointerRef.current) return;
+    activeStrokeRef.current = null;
+    pointerRef.current = null;
+    redraw(event.currentTarget, strokes);
   }
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1" role="group" aria-label="Pen color">
-          {COLORS.map((value) => (
+          {COLORS.map(({ label, value }) => (
             <button
               key={value}
               type="button"
-              aria-label={`Use ${value} pen`}
+              aria-label={label + " pen"}
               aria-pressed={color === value && tool === "pen"}
-              disabled={!ready || Boolean(loadError)}
+              disabled={drawingDisabled}
               onClick={() => {
                 setColor(value);
                 setTool("pen");
@@ -229,7 +285,7 @@ function WhiteboardEditor({ problemId }: { problemId: string }) {
           type="button"
           variant={tool === "eraser" ? "secondary" : "outline"}
           size="sm"
-          disabled={!ready || Boolean(loadError)}
+          disabled={drawingDisabled}
           aria-pressed={tool === "eraser"}
           onClick={() => setTool(tool === "eraser" ? "pen" : "eraser")}
         >
@@ -240,8 +296,8 @@ function WhiteboardEditor({ problemId }: { problemId: string }) {
           type="button"
           variant="outline"
           size="sm"
-          disabled={!ready || strokes.length === 0}
-          onClick={undoStroke}
+          disabled={drawingDisabled || strokes.length === 0}
+          onClick={() => void persist(strokes.slice(0, -1))}
         >
           <Undo2 aria-hidden="true" />
           Undo
@@ -250,12 +306,33 @@ function WhiteboardEditor({ problemId }: { problemId: string }) {
           type="button"
           variant="ghost"
           size="sm"
-          disabled={!ready || (strokes.length === 0 && !loadError)}
-          onClick={clearBoard}
+          disabled={locked || (strokes.length === 0 && !loadError)}
+          onClick={() => setConfirmClear(true)}
         >
           Clear
         </Button>
       </div>
+
+      {confirmClear && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span>Clear this drawing?</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="destructive"
+            disabled={locked}
+            onClick={() => {
+              setConfirmClear(false);
+              void persist([]);
+            }}
+          >
+            Clear drawing
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => setConfirmClear(false)}>
+            Keep drawing
+          </Button>
+        </div>
+      )}
 
       <canvas
         ref={canvasRef}
@@ -264,7 +341,8 @@ function WhiteboardEditor({ problemId }: { problemId: string }) {
         onPointerDown={beginStroke}
         onPointerMove={continueStroke}
         onPointerUp={finishStroke}
-        onPointerCancel={finishStroke}
+        onPointerCancel={cancelStroke}
+        onLostPointerCapture={cancelStroke}
       />
       {loadError ? (
         <p role="alert" className="text-sm text-destructive">
@@ -276,21 +354,33 @@ function WhiteboardEditor({ problemId }: { problemId: string }) {
             (ready ? "Draw to save automatically with this problem." : "Loading saved progress…")}
         </p>
       )}
+      {saveState === "failed" && (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={!ready} onClick={() => void persist(strokes)}>
+            Retry save
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={discardDraft}>
+            Discard unsaved changes
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
 
-export function ProblemWhiteboard({
-  problemId,
-  problemTitle,
-}: {
-  problemId: string;
-  problemTitle: string;
-}) {
+type ProblemWhiteboardProps = { problemId: string; problemTitle: string };
+
+export function ProblemWhiteboard(props: ProblemWhiteboardProps) {
+  const { owner } = useProgressAccess();
+  return <WhiteboardDialog key={owner} {...props} />;
+}
+
+function WhiteboardDialog({ problemId, problemTitle }: ProblemWhiteboardProps) {
   const saved = useProgressEntry(problemId).whiteboard;
   const { ready } = useProgressAccess();
   const [open, setOpen] = useState(false);
-  const active = Boolean(saved);
+  const [closeBlocked, setCloseBlocked] = useState(false);
+  const active = Boolean(saved && saved !== "[]");
 
   return (
     <>
@@ -305,7 +395,12 @@ export function ProblemWhiteboard({
       >
         <PenLine className={`h-4 w-4 ${active ? "text-primary" : ""}`} aria-hidden="true" />
       </button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (next || !closeBlocked) setOpen(next);
+        }}
+      >
         <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle className="[overflow-wrap:anywhere]">
@@ -316,9 +411,20 @@ export function ProblemWhiteboard({
               saved with this problem.
             </DialogDescription>
           </DialogHeader>
-          {open && <WhiteboardEditor key={problemId} problemId={problemId} />}
+          {open && (
+            <WhiteboardEditor
+              key={problemId}
+              problemId={problemId}
+              onCloseBlocked={setCloseBlocked}
+            />
+          )}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={closeBlocked}
+              onClick={() => setOpen(false)}
+            >
               Done
             </Button>
           </DialogFooter>

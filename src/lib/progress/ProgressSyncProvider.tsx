@@ -1,4 +1,12 @@
-import { useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { parseWhiteboard } from "../whiteboard";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 import { AuthContext } from "../auth/auth-context";
 
@@ -132,6 +140,7 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
   const userId = auth.status === "authenticated" ? (auth.user?.id ?? null) : null;
 
   const [binding, setBinding] = useState<Binding | null>(null);
+  const migratedUsersRef = useRef(new Set<string>());
 
   useEffect(() => {
     if (!userId) {
@@ -192,11 +201,21 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
     } catch {
       migratedIds = [];
     }
-    if (migratedIds.includes(uid)) return;
+    if (migratedUsersRef.current.has(uid) || migratedIds.includes(uid)) return;
 
-    // Mark migrated early to prevent double-run if the effect fires again
+    // Persist the migration decision before importing guest progress so a
+    // storage failure cannot cause repeated re-imports across mounts or resets.
+    try {
+      localStorage.setItem(GUEST_MIGRATED_KEY, JSON.stringify([...migratedIds, uid]));
+    } catch {
+      // Storage may be full or restricted; skip automatic import when the
+      // migration decision cannot be persisted.
+      return;
+    }
+
+    // Mark migrated in memory to prevent double-run if the effect fires again
     // before the state reflects the enqueued patches.
-    localStorage.setItem(GUEST_MIGRATED_KEY, JSON.stringify([...migratedIds, uid]));
+    migratedUsersRef.current.add(uid);
 
     let guestMap: ProgressMap;
     try {
@@ -212,14 +231,10 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
     for (const [problemId, entry] of Object.entries(guestMap)) {
       if (!entry || typeof entry !== "object") continue;
       const e = entry as ProgressEntry;
+      const board = typeof e.whiteboard === "string" ? parseWhiteboard(e.whiteboard) : null;
+      const hasDrawing = Boolean(board?.length);
       // Skip default/empty entries — nothing worth migrating.
-      if (
-        !e.completed &&
-        !e.bookmarked &&
-        !e.needsRevision &&
-        !e.notes?.trim() &&
-        !(typeof e.whiteboard === "string" && e.whiteboard.trim())
-      ) {
+      if (!e.completed && !e.bookmarked && !e.needsRevision && !e.notes?.trim() && !hasDrawing) {
         continue;
       }
       const patch: ProgressPatch = {};
@@ -227,7 +242,7 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
       if (e.bookmarked !== undefined) patch.bookmarked = e.bookmarked;
       if (e.needsRevision !== undefined) patch.needsRevision = e.needsRevision;
       if (e.notes !== undefined) patch.notes = e.notes;
-      if (typeof e.whiteboard === "string") patch.whiteboard = e.whiteboard;
+      if (hasDrawing) patch.whiteboard = e.whiteboard;
       if (e.completedAt !== undefined) patch.completedAt = e.completedAt;
       if (e.lastRevisedAt !== undefined) patch.lastRevisedAt = e.lastRevisedAt;
       repo.patch(problemId, patch);

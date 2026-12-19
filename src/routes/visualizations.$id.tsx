@@ -17,15 +17,21 @@ import { AppShell } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InteractiveVisualizer } from "@/components/visualizations/InteractiveVisualizer";
-import { getVisualization, getVisualizationsForTopic } from "@/lib/visualizations/registry";
-import { getTopic } from "@/data/problems";
+import {
+  getRelatedPracticeProblems,
+  getVisualization,
+  getVisualizationsForTopic,
+} from "@/lib/visualizations/registry";
+import { getProblem, getTopic } from "@/data/problems";
+import { readSharedTrace, validateSharedTrace } from "@/lib/visualizations/share-link";
 
 export const Route = createFileRoute("/visualizations/$id")({
-  validateSearch: (search): { step?: number } => ({
+  validateSearch: (search): { step?: number; trace?: string | null } => ({
     step:
       typeof search.step === "number" && Number.isSafeInteger(search.step) && search.step > 1
         ? search.step
         : undefined,
+    trace: validateSharedTrace(search.trace),
   }),
   loader: ({ params }) => {
     if (!getVisualization(params.id)) throw notFound();
@@ -53,12 +59,13 @@ export const Route = createFileRoute("/visualizations/$id")({
 
 function VisualizationLearningPage() {
   const { id } = Route.useLoaderData();
-  const { step } = Route.useSearch();
+  const { step, trace } = Route.useSearch();
   const [copiedCode, setCopiedCode] = useState(false);
   const visualization = getVisualization(id);
   if (!visualization) throw notFound();
 
   const topic = getTopic(visualization.topicSlug);
+  const relatedProblems = getRelatedPracticeProblems(visualization.id, getProblem);
   const topicLessons = getVisualizationsForTopic(visualization.topicSlug);
   const { theory } = visualization;
 
@@ -74,8 +81,8 @@ function VisualizationLearningPage() {
 
   return (
     <AppShell title={`${visualization.name} — Learning Guide`}>
-      <div className="mx-auto w-full max-w-6xl space-y-7 pb-12">
-        <div className="flex flex-col gap-4 rounded-xl border border-border/70 bg-card p-4 sm:p-6 shadow-sm backdrop-blur-md">
+      <div className="mx-auto w-full max-w-7xl space-y-6 pb-12">
+        <header className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-4 shadow-xs sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               to="/topics/$slug"
@@ -104,10 +111,18 @@ function VisualizationLearningPage() {
               {visualization.description}
             </p>
           </div>
-        </div>
+        </header>
 
         {/* Interactive visualization */}
         <section aria-label="Interactive visualization" className="space-y-3">
+          <div className="rounded-xl border border-border/70 bg-card p-3 sm:p-4 shadow-sm">
+            <InteractiveVisualizer
+              definition={visualization}
+              initialStep={step ?? 1}
+              sharedTrace={readSharedTrace(trace)}
+              persistResume
+            />
+          </div>
           {topicLessons.length > 1 && (
             <nav
               aria-label={`${topic?.name ?? "Topic"} visualizations`}
@@ -132,14 +147,33 @@ function VisualizationLearningPage() {
               ))}
             </nav>
           )}
-          <div className="rounded-xl border border-border/70 bg-card p-3 sm:p-4 shadow-sm">
-            <InteractiveVisualizer definition={visualization} initialStep={step ?? 1} />
-          </div>
           <Button asChild variant="outline">
             <Link to="/problems" search={{ topic: visualization.topicSlug }}>
               Practice this topic
             </Link>
           </Button>
+          {relatedProblems.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-sm font-semibold text-foreground">Related practice problems</h2>
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {relatedProblems.map((problem) => (
+                  <li key={problem.id}>
+                    <a
+                      href={problem.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex h-full items-center justify-between gap-3 rounded-xl border border-border/70 bg-card p-4 shadow-xs transition-colors hover:border-primary/50"
+                    >
+                      <span className="text-sm font-medium text-foreground">{problem.title}</span>
+                      <Badge variant="secondary" className="shrink-0 text-[11px]">
+                        {problem.difficulty}
+                      </Badge>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
 
         {/* 1. Topic Overview */}

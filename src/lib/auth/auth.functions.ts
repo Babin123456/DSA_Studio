@@ -17,14 +17,13 @@ export const getCurrentUser = createServerFn({
     return null;
   }
 
-  const { getSupabaseServerClient } = await import("../supabase/server");
-
-  const supabase = getSupabaseServerClient();
-
+  const { getVerifiedSupabaseSession } = await import("../supabase/server");
   const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+    verification: {
+      data: { user },
+      error,
+    },
+  } = await getVerifiedSupabaseSession();
 
   if (error) {
     if (isAuthSessionMissingError(error)) {

@@ -12,14 +12,14 @@ export const authMiddleware = createMiddleware({
     throw new Error("Authentication is unavailable.");
   }
 
-  const { getSupabaseServerClient } = await import("../supabase/server");
-
-  const supabase = getSupabaseServerClient();
-
+  const { getVerifiedSupabaseSession } = await import("../supabase/server");
   const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+    supabase,
+    verification: {
+      data: { user },
+      error,
+    },
+  } = await getVerifiedSupabaseSession();
 
   if (error || !user) {
     throw new Error("Authentication required.");

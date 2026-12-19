@@ -65,6 +65,10 @@ jobs:
           npx playwright install --with-deps --only-shell chromium
 
       - name: Build and start the guest workspace
+        env:
+          # Browser tests intercept profile requests to this local test endpoint.
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_profile_test
         run: docker compose --env-file .env.example up --build -d --wait
 
       - name: Verify liveness and server-rendered routes
@@ -72,8 +76,12 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:3000/healthz
           curl --fail --silent --show-error http://127.0.0.1:3000/visualizations --output /tmp/dsa-lab.html
           grep -q "Visualization Lab" /tmp/dsa-lab.html
-          curl --fail --silent --show-error http://127.0.0.1:3000/login --output /tmp/dsa-login.html
+          curl --fail --silent --show-error 'http://127.0.0.1:3000/login?next=%2F' --output /tmp/dsa-login.html
           grep -q "Welcome to DSA Studio" /tmp/dsa-login.html
+          curl --fail --silent --show-error http://127.0.0.1:3000/robots.txt --output /tmp/dsa-robots.txt
+          grep -Fxq 'Sitemap: https://dsa-studio-nine.vercel.app/sitemap.xml' /tmp/dsa-robots.txt
+          curl --fail --silent --show-error http://127.0.0.1:3000/sitemap.xml --output /tmp/dsa-sitemap.xml
+          grep -Fq '<loc>https://dsa-studio-nine.vercel.app/visualizations/binary-search</loc>' /tmp/dsa-sitemap.xml
 
       - name: Verify desktop and mobile flows
         run: npm run test:browser

@@ -24,10 +24,14 @@ import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedSheetsRouteImport } from './routes/_authenticated.sheets'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated.workspace'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as ProfileSlugRouteImport } from './routes/profile.$slug'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as TopicsSlugRouteImport } from './routes/topics.$slug'
+import { Route as USlugRouteImport } from './routes/u.$slug'
 import { Route as VisualizationsIndexRouteImport } from './routes/visualizations.index'
 import { Route as VisualizationsIdRouteImport } from './routes/visualizations.$id'
+import { Route as VisualizationsCompareRouteImport } from './routes/visualizations.compare'
+import { Route as VisualizationsCustomRouteImport } from './routes/visualizations.custom'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -103,6 +107,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileSlugRoute = ProfileSlugRouteImport.update({
+  id: '/profile/$slug',
+  path: '/profile/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const STokenRoute = STokenRouteImport.update({
   id: '/s/$token',
   path: '/s/$token',
@@ -113,6 +122,11 @@ const TopicsSlugRoute = TopicsSlugRouteImport.update({
   path: '/topics/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const USlugRoute = USlugRouteImport.update({
+  id: '/u/$slug',
+  path: '/u/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VisualizationsIndexRoute = VisualizationsIndexRouteImport.update({
   id: '/visualizations/',
   path: '/visualizations/',
@@ -121,6 +135,16 @@ const VisualizationsIndexRoute = VisualizationsIndexRouteImport.update({
 const VisualizationsIdRoute = VisualizationsIdRouteImport.update({
   id: '/visualizations/$id',
   path: '/visualizations/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VisualizationsCompareRoute = VisualizationsCompareRouteImport.update({
+  id: '/visualizations/compare',
+  path: '/visualizations/compare',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VisualizationsCustomRoute = VisualizationsCustomRouteImport.update({
+  id: '/visualizations/custom',
+  path: '/visualizations/custom',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -139,9 +163,13 @@ export interface FileRoutesByFullPath {
   '/sheets': typeof AuthenticatedSheetsRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/profile/$slug': typeof ProfileSlugRoute
   '/s/$token': typeof STokenRoute
   '/topics/$slug': typeof TopicsSlugRoute
+  '/u/$slug': typeof USlugRoute
   '/visualizations/$id': typeof VisualizationsIdRoute
+  '/visualizations/compare': typeof VisualizationsCompareRoute
+  '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations/': typeof VisualizationsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -159,9 +187,13 @@ export interface FileRoutesByTo {
   '/sheets': typeof AuthenticatedSheetsRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/profile/$slug': typeof ProfileSlugRoute
   '/s/$token': typeof STokenRoute
   '/topics/$slug': typeof TopicsSlugRoute
+  '/u/$slug': typeof USlugRoute
   '/visualizations/$id': typeof VisualizationsIdRoute
+  '/visualizations/compare': typeof VisualizationsCompareRoute
+  '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations': typeof VisualizationsIndexRoute
 }
 export interface FileRoutesById {
@@ -181,9 +213,13 @@ export interface FileRoutesById {
   '/_authenticated/sheets': typeof AuthenticatedSheetsRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/profile/$slug': typeof ProfileSlugRoute
   '/s/$token': typeof STokenRoute
   '/topics/$slug': typeof TopicsSlugRoute
+  '/u/$slug': typeof USlugRoute
   '/visualizations/$id': typeof VisualizationsIdRoute
+  '/visualizations/compare': typeof VisualizationsCompareRoute
+  '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations/': typeof VisualizationsIndexRoute
 }
 export interface FileRouteTypes {
@@ -203,9 +239,13 @@ export interface FileRouteTypes {
     | '/sheets'
     | '/workspace'
     | '/auth/callback'
+    | '/profile/$slug'
     | '/s/$token'
     | '/topics/$slug'
+    | '/u/$slug'
     | '/visualizations/$id'
+    | '/visualizations/compare'
+    | '/visualizations/custom'
     | '/visualizations/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -223,9 +263,13 @@ export interface FileRouteTypes {
     | '/sheets'
     | '/workspace'
     | '/auth/callback'
+    | '/profile/$slug'
     | '/s/$token'
     | '/topics/$slug'
+    | '/u/$slug'
     | '/visualizations/$id'
+    | '/visualizations/compare'
+    | '/visualizations/custom'
     | '/visualizations'
   id:
     | '__root__'
@@ -244,9 +288,13 @@ export interface FileRouteTypes {
     | '/_authenticated/sheets'
     | '/_authenticated/workspace'
     | '/auth/callback'
+    | '/profile/$slug'
     | '/s/$token'
     | '/topics/$slug'
+    | '/u/$slug'
     | '/visualizations/$id'
+    | '/visualizations/compare'
+    | '/visualizations/custom'
     | '/visualizations/'
   fileRoutesById: FileRoutesById
 }
@@ -263,9 +311,13 @@ export interface RootRouteChildren {
   RevisionRoute: typeof RevisionRoute
   StudyRoute: typeof StudyRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  ProfileSlugRoute: typeof ProfileSlugRoute
   STokenRoute: typeof STokenRoute
   TopicsSlugRoute: typeof TopicsSlugRoute
+  USlugRoute: typeof USlugRoute
   VisualizationsIdRoute: typeof VisualizationsIdRoute
+  VisualizationsCompareRoute: typeof VisualizationsCompareRoute
+  VisualizationsCustomRoute: typeof VisualizationsCustomRoute
   VisualizationsIndexRoute: typeof VisualizationsIndexRoute
 }
 
@@ -376,6 +428,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile/$slug': {
+      id: '/profile/$slug'
+      path: '/profile/$slug'
+      fullPath: '/profile/$slug'
+      preLoaderRoute: typeof ProfileSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$token': {
       id: '/s/$token'
       path: '/s/$token'
@@ -390,6 +449,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TopicsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/u/$slug': {
+      id: '/u/$slug'
+      path: '/u/$slug'
+      fullPath: '/u/$slug'
+      preLoaderRoute: typeof USlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/visualizations/': {
       id: '/visualizations/'
       path: '/visualizations'
@@ -402,6 +468,20 @@ declare module '@tanstack/react-router' {
       path: '/visualizations/$id'
       fullPath: '/visualizations/$id'
       preLoaderRoute: typeof VisualizationsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/visualizations/compare': {
+      id: '/visualizations/compare'
+      path: '/visualizations/compare'
+      fullPath: '/visualizations/compare'
+      preLoaderRoute: typeof VisualizationsCompareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/visualizations/custom': {
+      id: '/visualizations/custom'
+      path: '/visualizations/custom'
+      fullPath: '/visualizations/custom'
+      preLoaderRoute: typeof VisualizationsCustomRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -436,9 +516,13 @@ const rootRouteChildren: RootRouteChildren = {
   RevisionRoute: RevisionRoute,
   StudyRoute: StudyRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  ProfileSlugRoute: ProfileSlugRoute,
   STokenRoute: STokenRoute,
   TopicsSlugRoute: TopicsSlugRoute,
+  USlugRoute: USlugRoute,
   VisualizationsIdRoute: VisualizationsIdRoute,
+  VisualizationsCompareRoute: VisualizationsCompareRoute,
+  VisualizationsCustomRoute: VisualizationsCustomRoute,
   VisualizationsIndexRoute: VisualizationsIndexRoute,
 }
 export const routeTree = rootRouteImport

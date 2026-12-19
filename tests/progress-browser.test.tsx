@@ -7,7 +7,7 @@ import {
 
 import { createProgressCache, getCacheKey } from "../src/lib/progress/progress-cache";
 
-import { createOfflineQueue } from "../src/lib/progress/offline-queue";
+import { createOfflineQueue, getQueuePrefix } from "../src/lib/progress/offline-queue";
 
 import type { ProgressTransport } from "../src/lib/progress/cloud-repository";
 
@@ -247,10 +247,11 @@ describe("browser progress repository", () => {
     expect(repository.getSnapshot().pending).toBe(0);
   });
 
-  it("refreshes remote progress when the window gains focus", async () => {
+  it("coalesces focus and visibility refreshes while progress is fresh", async () => {
     vi.useFakeTimers();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
 
-    const { repository, server } = setup();
+    const { repository, server, load } = setup();
 
     await repository.sync();
 
@@ -259,10 +260,71 @@ describe("browser progress repository", () => {
     server.set("binary-search", entry({ completed: true }));
 
     window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(load).toHaveBeenCalledTimes(1);
 
+    await vi.advanceTimersByTimeAsync(30_000);
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
     await vi.advanceTimersByTimeAsync(250);
 
+    expect(load).toHaveBeenCalledTimes(2);
     expect(repository.getSnapshot().progress["binary-search"].completed).toBe(true);
+  });
+
+  it("polls once per minute only while the tab is visible and focused", async () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const { repository, load } = setup();
+    await repository.sync();
+    repository.start();
+
+    await vi.advanceTimersByTimeAsync(180_001);
+    expect(load).toHaveBeenCalledTimes(4);
+    focus.mockReturnValue(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(load).toHaveBeenCalledTimes(4);
+    focus.mockReturnValue(true);
+    visibility.mockReturnValue("hidden");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(load).toHaveBeenCalledTimes(4);
+  });
+
+  it("backs off after a failed read but lets the learner retry immediately", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const { repository, load } = setup();
+    load.mockRejectedValueOnce(new Error("Temporary network failure"));
+    expect(await repository.sync()).toBe(false);
+    repository.start();
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    expect(await repository.sync()).toBe(true);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("uploads edits from another tab without loading again on a queue acknowledgement", async () => {
+    vi.useFakeTimers();
+    const { repository, load, save } = setup();
+    await repository.sync();
+    repository.start();
+
+    const queue = createOfflineQueue(USER_A, localStorage);
+    const operation = queue.enqueuePatch("two-sum", { completed: true });
+    const key = getQueuePrefix(USER_A) + operation.id;
+    window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage }));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+
+    window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage }));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it("warns when pending changes exist only in memory", async () => {
@@ -367,7 +429,7 @@ describe("browser progress repository", () => {
     expect(repository.patch("two-sum", { completed: true })).toBe(false);
   });
   it("preserves newer server progress when a reset is replayed", async () => {
-    const { repository, server, reset } = setup();
+    const { repository, server, reset, load } = setup();
 
     await repository.sync();
 
@@ -387,6 +449,7 @@ describe("browser progress repository", () => {
 
     expect(await repository.sync()).toBe(true);
 
+    expect(load).toHaveBeenCalledTimes(2);
     expect(repository.getSnapshot().progress["binary-search"]).toMatchObject({
       completed: true,
       notes: "Newer remote progress",

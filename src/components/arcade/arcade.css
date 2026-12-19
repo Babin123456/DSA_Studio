@@ -1,0 +1,318 @@
+.arcade[role="dialog"] {
+  --gutter: clamp(16px, 3vw, 32px);
+  position: fixed;
+  z-index: 51;
+  inset: 0;
+  margin: auto;
+  width: min(1080px, 95vw);
+  height: fit-content;
+  max-height: 94dvh;
+  overflow: auto;
+  background: radial-gradient(ellipse at 8% 0%, #26274a, transparent 65%), #101120 !important;
+  border: 1px solid #ffffff24;
+  color: #fafbff !important;
+  border-radius: 24px;
+  box-shadow: 0 28px 100px #02031980;
+  color-scheme: dark;
+  animation: arcade-enter 260ms cubic-bezier(0.2, 0.85, 0.3, 1);
+}
+@keyframes arcade-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+.arcade button {
+  cursor: pointer;
+}
+.arcade button:focus-visible {
+  outline: 2px solid #9bcaff;
+  outline-offset: 2px;
+}
+.arcade-library {
+  padding: var(--gutter);
+}
+.arcade-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: #bbbfff;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.arcade-library h2 {
+  font-size: clamp(27px, 4vw, 40px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  margin: 8px 0 24px;
+}
+.arcade-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.arcade-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  text-align: left;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #17192d;
+  min-height: 350px;
+  border: 1px solid #ffffff26;
+  transition:
+    transform 0.28s,
+    border-color 0.28s;
+}
+.arcade-card img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 64%;
+  object-fit: cover;
+  z-index: -2;
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.arcade-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 30%, #15172b 64%);
+  z-index: -1;
+}
+.arcade-info {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 18px;
+  min-height: 158px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #c7cbe0;
+}
+.arcade-info strong {
+  color: white;
+  font-size: clamp(19px, 2vw, 23px);
+  letter-spacing: -0.035em;
+}
+.arcade-info .arcade-label {
+  color: var(--accent-game);
+  font-size: 10px;
+}
+.arcade-play {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: #0a102bc4;
+  border: 1px solid #ffffff61;
+  color: white;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition:
+    background 0.22s,
+    color 0.22s;
+}
+.arcade-card:is(:hover, :focus-visible) {
+  transform: translateY(-4px);
+  border-color: var(--accent-game);
+}
+.arcade-card:is(:hover, :focus-visible) img {
+  transform: scale(1.08);
+}
+.arcade-card:is(:hover, :focus-visible) .arcade-play {
+  background: var(--accent-game);
+  color: #101120;
+}
+.arcade-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #d9def3;
+  transition: background 0.2s;
+}
+.arcade-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.arcade-icon:hover,
+.arcade-icon[aria-pressed="true"] {
+  background: #ffffff18;
+  color: white;
+}
+.arcade-icon:disabled {
+  opacity: 0.45;
+}
+.arcade-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.arcade[data-playing="true"] {
+  height: min(740px, 94dvh);
+  width: min(1080px, 96vw);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.arcade-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 50px 10px 10px;
+}
+.arcade-toolbar strong {
+  flex: 1;
+  font-size: 15px;
+  letter-spacing: -0.03em;
+}
+.arcade-stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: #101120;
+}
+.arcade-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+.arcade-controls {
+  font-size: 13px;
+  text-align: center;
+  color: #d8dbf6;
+  padding: 13px 6px;
+}
+.arcade-score {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 24px;
+  background: #090d27ac;
+  backdrop-filter: blur(8px);
+  border: 1px solid #ffffff33;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  font-size: 13px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.arcade-score b {
+  font-size: 17px;
+}
+.arcade-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  padding: 16px;
+  background: #090e29aa;
+  backdrop-filter: blur(6px);
+}
+.arcade-overlay strong {
+  font-size: clamp(22px, 4vw, 36px);
+  letter-spacing: -0.04em;
+}
+.arcade-overlay button {
+  font-weight: 600;
+  color: #15172b;
+  background: #fafbff;
+  border-radius: 24px;
+  padding: 10px 24px;
+}
+@media (min-width: 741px) and (max-width: 960px) {
+  .arcade-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .arcade-card {
+    min-height: 290px;
+  }
+}
+@media (max-width: 740px) {
+  .arcade-cards {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .arcade-card {
+    min-height: 150px;
+    align-items: center;
+  }
+  .arcade-card img {
+    width: 50%;
+    height: 100%;
+  }
+  .arcade-card::before {
+    background: linear-gradient(90deg, transparent 8%, #15172b 47%);
+  }
+  .arcade-info {
+    margin-left: 38%;
+    min-height: auto;
+    padding: 12px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .arcade-play {
+    left: 12px;
+    top: auto;
+    bottom: 12px;
+  }
+  .arcade-library h2 {
+    margin-bottom: 16px;
+  }
+  .arcade-toolbar {
+    gap: 0;
+    padding-left: 4px;
+    padding-right: 42px;
+  }
+  .arcade-toolbar strong {
+    font-size: 14px;
+  }
+  .arcade-close {
+    right: 5px;
+  }
+  .arcade-controls {
+    font-size: 12px;
+  }
+}
+@media (max-height: 490px) {
+  .arcade[data-playing="true"] {
+    height: 100dvh;
+    max-height: 100dvh;
+    width: 100%;
+    border-radius: 0;
+  }
+  .arcade-toolbar {
+    padding-block: 2px;
+  }
+  .arcade-close {
+    top: 2px;
+  }
+  .arcade-controls {
+    padding: 4px;
+  }
+  .arcade-score {
+    top: 4px;
+    padding: 2px 10px;
+  }
+}

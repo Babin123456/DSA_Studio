@@ -444,4 +444,79 @@ describe("authenticated progress integration", () => {
       true,
     );
   });
+
+  it("skips guest migration and stays usable across remounts when localStorage.setItem fails", async () => {
+    const emptyUser = "00000000-0000-4000-8000-000000000099";
+    server.set(emptyUser, new Map());
+
+    localStorage.setItem(
+      GUEST_KEY,
+      JSON.stringify({
+        "two-sum": {
+          ...defaultEntry(),
+          completed: true,
+          notes: "guest note",
+        },
+      }),
+    );
+
+    const originalSetItem = Storage.prototype.setItem;
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === "dsa-studio:guest-migrated-v1") {
+        throw new DOMException("QuotaExceededError", "QuotaExceededError");
+      }
+      return originalSetItem.call(this, key, value);
+    });
+
+    try {
+      const view = render(<Tree id={emptyUser} />);
+
+      await waitFor(() => {
+        expect(
+          (screen.getByRole("button", { name: "Edit note" }) as HTMLButtonElement).disabled,
+        ).toBe(false);
+      });
+
+      expect(screen.getByTestId("note").textContent).toBe("empty");
+      expect(transport.save).not.toHaveBeenCalled();
+      expect(server.get(emptyUser)?.size).toBe(0);
+
+      view.unmount();
+      await transport.reset({ expectedUserId: emptyUser });
+
+      render(<Tree id={emptyUser} />);
+
+      await waitFor(() => {
+        expect(transport.load).toHaveBeenCalledTimes(2);
+        expect(
+          (screen.getByRole("button", { name: "Edit note" }) as HTMLButtonElement).disabled,
+        ).toBe(false);
+      });
+
+      expect(screen.getByTestId("note").textContent).toBe("empty");
+      expect(transport.save).not.toHaveBeenCalled();
+      expect(server.get(emptyUser)?.size).toBe(0);
+      expect(screen.getByRole("link", { name: "Learn BFS" })).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Edit note" }));
+
+      expect(screen.getByTestId("note").textContent).toBe("edited");
+
+      await waitFor(() => {
+        expect(transport.save).toHaveBeenCalledWith(
+          expect.objectContaining({
+            expectedUserId: emptyUser,
+            problemId: "two-sum",
+            patch: { notes: "edited" },
+          }),
+        );
+      });
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
 });

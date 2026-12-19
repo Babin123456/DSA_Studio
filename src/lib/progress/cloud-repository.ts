@@ -160,17 +160,21 @@ export function createCloudRepository(options: CloudRepositoryOptions) {
   async function performSync(): Promise<boolean> {
     if (disposed) return false;
     publish("syncing");
+    let needsRefresh = true;
 
     while (!disposed) {
       const [operation] = readOperations();
       if (!operation) {
-        const records = await transport.load(userId);
-        if (disposed) return false;
-        confirmed = recordsToMap(records);
-        // New edits may have arrived while loading.
-        if (readOperations().length > 0) {
-          publish("syncing");
-          continue;
+        if (needsRefresh) {
+          const records = await transport.load(userId);
+          if (disposed) return false;
+          confirmed = recordsToMap(records);
+          needsRefresh = false;
+          // New edits may have arrived while loading.
+          if (readOperations().length > 0) {
+            publish("syncing");
+            continue;
+          }
         }
         publish("idle");
         if (readOperations().length > 0) {
@@ -182,6 +186,7 @@ export function createCloudRepository(options: CloudRepositoryOptions) {
       if (operation.kind === "patch") {
         const record = await transport.save(operation);
         if (disposed) return false;
+        needsRefresh = true;
         confirmed = copyMap(confirmed);
         if (record === null) {
           // A previously applied patch may have been removed by a later reset.
@@ -200,6 +205,7 @@ export function createCloudRepository(options: CloudRepositoryOptions) {
         const records = await transport.load(userId);
         if (disposed) return false;
         confirmed = recordsToMap(records);
+        needsRefresh = false;
       }
 
       // Acknowledge only the successfully processed operation.

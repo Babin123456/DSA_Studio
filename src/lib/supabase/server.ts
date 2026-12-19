@@ -1,6 +1,6 @@
 import { createServerClient, type CookieMethodsServer, type CookieOptions } from "@supabase/ssr";
 
-import { getCookies, setCookie, setResponseHeader } from "@tanstack/react-start/server";
+import { getCookies, getRequest, setCookie, setResponseHeader } from "@tanstack/react-start/server";
 
 import { supabaseUrl, supabaseKey, isAuthConfigured } from "../auth/config";
 
@@ -42,6 +42,26 @@ export function getSupabaseServerClient() {
       });
     },
   });
+}
+
+type ServerClient = ReturnType<typeof getSupabaseServerClient>;
+type UserVerification = Awaited<ReturnType<ServerClient["auth"]["getUser"]>>;
+
+const verifiedSessions = new WeakMap<
+  Request,
+  Promise<{ supabase: ServerClient; verification: UserVerification }>
+>();
+
+/** Share verified auth across loaders and server functions within one request. */
+export function getVerifiedSupabaseSession() {
+  const request = getRequest();
+  const existing = verifiedSessions.get(request);
+  if (existing) return existing;
+
+  const supabase = getSupabaseServerClient();
+  const pending = supabase.auth.getUser().then((verification) => ({ supabase, verification }));
+  verifiedSessions.set(request, pending);
+  return pending;
 }
 
 interface PendingCookie {

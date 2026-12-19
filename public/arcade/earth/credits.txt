@@ -1,0 +1,16 @@
+Pocket Earth | Orbital imagery
+
+Solar System Scope
+https://www.solarsystemscope.com/textures/
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Earth Day Map, Earth Night Map, Earth Clouds, Stars and Milky Way, Moon
+2k_earth_daymap.jpg, 2k_earth_nightmap.jpg, 2k_earth_clouds.jpg,
+2k_stars_milky_way.jpg, 2k_moon.jpg
+
+The original texture files are bundled here. The game and its cover render
+them with custom lighting, atmosphere, color adjustments and map markers.
+
+Loading map based on Natural Earth public domain land data.
+https://www.naturalearthdata.com/

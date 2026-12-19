@@ -1,11 +1,26 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Boxes, Brackets, Search } from "lucide-react";
+import {
+  ArrowRight,
+  Box,
+  Brackets,
+  GitCompareArrows,
+  Layers3,
+  Play,
+  Search,
+  X,
+} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ARRAY_OPERATIONS_ID } from "@/lib/visualizations/array-operations";
+import {
+  clearResumableLesson,
+  LESSON_RESUME_STORAGE_KEY,
+  readResumableLesson,
+  type ResolvedLessonResume,
+} from "@/lib/visualizations/lesson-resume";
 import { TOPICS } from "@/data/problems";
 import { getVisualizationsForTopic, VISUALIZATIONS } from "@/lib/visualizations/registry";
 
@@ -30,6 +45,24 @@ const topicLessons = TOPICS.map((topic) => ({
 function VisualizationsPage() {
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState("");
+  const [resumed, setResumed] = useState<ResolvedLessonResume | null>(null);
+
+  useEffect(() => {
+    const syncResumed = () => setResumed(readResumableLesson());
+    syncResumed();
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === LESSON_RESUME_STORAGE_KEY || event.key === null) {
+        syncResumed();
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("focus", syncResumed);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("focus", syncResumed);
+    };
+  }, []);
   const results = useMemo(() => {
     const term = query.trim().toLowerCase();
     return topicLessons.flatMap(({ topic: group, items }) => {
@@ -49,16 +82,30 @@ function VisualizationsPage() {
   return (
     <AppShell title="Visualization Lab">
       <div className="mx-auto w-full max-w-7xl space-y-3 pb-8">
-        <header className="visualization-stage grid items-center gap-5 overflow-hidden rounded-2xl border border-border/70 p-4 sm:p-6 lg:grid-cols-[1fr_auto]">
+        <header className="visualization-stage grid items-center gap-5 overflow-hidden rounded-2xl border border-border/70 p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
           <div>
             <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Visualization Lab</h2>
             <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Change the input, step through the algorithm, and watch its state update.
+              Explore algorithms step by step. Try your own input and inspect the same state in 2D
+              or 3D.
             </p>
             <p className="mt-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <Boxes aria-hidden="true" className="size-4 text-primary" />
+              <Box aria-hidden="true" className="size-4 text-primary" />
               {VISUALIZATIONS.length} lessons across {topicLessons.length} topics
             </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button asChild size="sm">
+                <Link to="/visualizations/custom">
+                  <Layers3 aria-hidden="true" /> Create a custom visualization
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/visualizations/compare">
+                  <GitCompareArrows aria-hidden="true" /> Compare sorting
+                </Link>
+              </Button>
+            </div>
           </div>
           <Link
             to="/visualizations/$id"
@@ -94,6 +141,51 @@ function VisualizationsPage() {
             <span className="text-xs text-muted-foreground">Insert, delete, search, and more</span>
           </Link>
         </header>
+
+        {resumed && (
+          <section
+            aria-label="Resume last lesson"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-4 py-3 shadow-xs"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                Resume lesson
+              </p>
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm font-semibold text-foreground">
+                <span>{resumed.definition.name}</span>
+                <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                  Step {resumed.step} of {resumed.totalSteps}
+                </span>
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild size="sm">
+                <Link
+                  to="/visualizations/$id"
+                  params={{ id: resumed.definition.id }}
+                  search={{ step: resumed.step }}
+                >
+                  <Play aria-hidden="true" />
+                  Resume
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label="Dismiss resume lesson"
+                onClick={() => {
+                  clearResumableLesson();
+                  setResumed(null);
+                }}
+              >
+                <X aria-hidden="true" />
+                Dismiss
+              </Button>
+            </div>
+          </section>
+        )}
 
         <div className="grid gap-3 rounded-xl border border-border/70 bg-card p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
           <label className="grid min-w-0 gap-1.5 text-sm font-medium">
@@ -159,7 +251,7 @@ function VisualizationsPage() {
                 <Link
                   to="/visualizations/$id"
                   params={{ id: item.id }}
-                  className="group grid h-full min-h-24 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border/70 bg-card px-3.5 py-3 outline-offset-2 transition-colors hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-ring"
+                  className="group grid h-full min-h-24 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border/70 bg-card px-4 py-3.5 outline-offset-2 transition-colors hover:border-primary/60 hover:bg-surface-muted/55 focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-primary">{topic.name}</p>

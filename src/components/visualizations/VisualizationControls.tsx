@@ -29,7 +29,7 @@ export function VisualizationControls({
   onSpeedChange: (speed: number) => void;
 }) {
   return (
-    <div className="space-y-3 rounded-lg border border-border/70 bg-surface-muted/60 p-3">
+    <div className="lesson-playback-controls space-y-3 rounded-lg border border-border/70 bg-card/95 p-3 backdrop-blur-sm">
       <div className="flex items-center gap-3">
         <input
           type="range"
@@ -46,8 +46,8 @@ export function VisualizationControls({
           {index + 1} / {total}
         </span>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <Button
             type="button"
             size="sm"
@@ -87,9 +87,11 @@ export function VisualizationControls({
             onClick={onReset}
             disabled={atStart && !playing}
             aria-label="Reset visualization"
+            title="Reset visualization"
+            className="px-2 sm:px-3"
           >
             <RotateCcw aria-hidden="true" />
-            Reset
+            <span className="hidden sm:inline">Reset</span>
           </Button>
         </div>
         <label className="flex items-center gap-2 text-xs text-muted-foreground">

@@ -33,7 +33,7 @@ function deriveRouteTitle(pathname: string): string {
   if (pathname === "/revision") return "Revision";
   if (pathname === "/bookmarks") return "Bookmarks";
   if (pathname === "/progress") return "Progress";
-  if (pathname === "/profile") return "Profile";
+  if (pathname === "/profile" || pathname.startsWith("/profile/")) return "Profile";
   if (pathname.startsWith("/topics/")) {
     const slug = pathname.slice("/topics/".length).replace(/\/$/, "");
     return getTopic(slug)?.name ?? "Topic";
@@ -84,7 +84,7 @@ export function PersistentWorkspaceLayout({ children }: { children: ReactNode })
         </a>
         <ThemeBackground />
         {/* Full-width proportional responsive workspace */}
-        <div className="relative z-10 flex min-h-dvh w-full px-2.5 sm:px-4 md:px-5 lg:px-6 py-2 md:py-3 gap-2.5 sm:gap-3 md:gap-4 lg:gap-5 items-stretch">
+        <div className="relative z-10 flex min-h-dvh w-full px-2.5 sm:px-4 md:px-5 lg:px-6 pt-[var(--workspace-top-inset)] pb-2 md:pb-3 gap-2.5 sm:gap-3 md:gap-4 lg:gap-5 items-stretch">
           <AppSidebar />
           <div className="flex min-w-0 flex-1 flex-col">
             <AppHeader title={headerTitle} />
@@ -126,7 +126,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       </a>
       <ThemeBackground />
       {/* Full-width proportional responsive workspace */}
-      <div className="relative z-10 flex min-h-dvh w-full px-2.5 sm:px-4 md:px-5 lg:px-6 py-2 md:py-3 gap-2.5 sm:gap-3 md:gap-4 lg:gap-5 items-stretch">
+      <div className="relative z-10 flex min-h-dvh w-full px-2.5 sm:px-4 md:px-5 lg:px-6 pt-[var(--workspace-top-inset)] pb-2 md:pb-3 gap-2.5 sm:gap-3 md:gap-4 lg:gap-5 items-stretch">
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <AppHeader title={title} />

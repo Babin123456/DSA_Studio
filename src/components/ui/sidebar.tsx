@@ -265,7 +265,7 @@ const Sidebar = React.forwardRef<
         data-side={side}
       >
         <div
-          className="sticky top-2 md:top-3 z-10 flex h-[calc(100dvh-1rem)] md:h-[calc(100dvh-1.5rem)] w-full flex-col transition-all duration-200 ease-linear"
+          className="sticky top-[var(--workspace-top-inset)] z-10 flex h-[calc(100dvh-var(--workspace-top-inset)-0.5rem)] md:h-[calc(100dvh-var(--workspace-top-inset)-0.75rem)] w-full flex-col transition-all duration-200 ease-linear"
           {...props}
         >
           <div

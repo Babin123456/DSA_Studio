@@ -60,12 +60,6 @@ export const progressSessionSchema = z.strictObject({
   expectedUserId: z.uuid(),
 });
 
-export const saveWhiteboardSchema = z.strictObject({
-  expectedUserId: z.uuid(),
-  problemId: problemIdSchema,
-  whiteboard: whiteboardTextSchema,
-});
-
 export const progressPatchSchema = z
   .strictObject({
     ...progressPatchFields,
@@ -85,9 +79,6 @@ export type ProgressSessionInput = z.infer<typeof progressSessionSchema>;
 
 export type SaveProgressInput = z.infer<typeof saveProgressSchema>;
 export const saveProgressMutationSchema = saveProgressSchema.extend({
-  patch: z
-    .strictObject(progressPatchFields)
-    .refine(hasPatchValues, "At least one progress field is required."),
   operationId: z.uuid(),
 });
 

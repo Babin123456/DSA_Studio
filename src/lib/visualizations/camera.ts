@@ -1,10 +1,10 @@
-﻿export interface SceneCamera {
+export interface SceneCamera {
   yaw: number;
   pitch: number;
   zoom: number;
 }
 
-export const DEFAULT_SCENE_CAMERA: SceneCamera = { yaw: -22, pitch: 17, zoom: 100 };
+export const DEFAULT_SCENE_CAMERA: SceneCamera = { yaw: -22, pitch: 24, zoom: 100 };
 export const ORBIT_LIMITS = {
   minYaw: -180,
   maxYaw: 180,

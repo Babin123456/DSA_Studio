@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const mocks = vi.hoisted(() => ({
   whiteboard: "",
-  setWhiteboard: vi.fn(() => true),
+  setWhiteboard: vi.fn(async () => true),
 }));
 
 vi.mock("../src/lib/progress-store", () => ({
@@ -33,7 +33,7 @@ const pointerCaptureDescriptor = Object.getOwnPropertyDescriptor(
 
 beforeEach(() => {
   mocks.whiteboard = "";
-  mocks.setWhiteboard.mockClear();
+  mocks.setWhiteboard.mockReset().mockResolvedValue(true);
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -78,7 +78,7 @@ afterEach(() => {
 });
 
 describe("problem whiteboard", () => {
-  it("opens from the problem action and saves a completed stroke to that problem", () => {
+  it("opens from the problem action and saves a completed stroke to that problem", async () => {
     render(<ProblemWhiteboard problemId="two-sum" problemTitle="Two Sum" />);
     fireEvent.click(screen.getByRole("button", { name: "Open whiteboard for Two Sum" }));
 
@@ -92,7 +92,23 @@ describe("problem whiteboard", () => {
       "two-sum",
       expect.stringContaining('"tool":"pen"'),
     );
-    expect(screen.getByRole("status").textContent).toBe("Saved to this problem.");
+    expect(await screen.findByText("Saved on this device.")).toBeTruthy();
+  });
+
+  it("keeps a failed guest save available for retry before closing", async () => {
+    mocks.setWhiteboard.mockResolvedValueOnce(false);
+    render(<ProblemWhiteboard problemId="two-sum" problemTitle="Two Sum" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open whiteboard for Two Sum" }));
+    const canvas = document.querySelector("canvas")!;
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 25, clientY: 30 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 25, clientY: 30 });
+
+    const retry = await screen.findByRole("button", { name: "Retry save" });
+    const done = screen.getByRole<HTMLButtonElement>("button", { name: "Done" });
+    expect(done.disabled).toBe(true);
+    fireEvent.click(retry);
+    await waitFor(() => expect(done.disabled).toBe(false));
+    expect(mocks.setWhiteboard.mock.calls[1]).toEqual(mocks.setWhiteboard.mock.calls[0]);
   });
 
   it("offers a visible whiteboard action even when no drawing exists", () => {

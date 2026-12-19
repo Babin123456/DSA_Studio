@@ -20,20 +20,20 @@
 
 Two quick tours recorded in the app with sample guest progress. The previews loop silently. Select one to open the full captioned MP4.
 
-| Explore the Visualization Lab | From practice to revision |
-| --- | --- |
+| Explore the Visualization Lab                                                                                                                                                                                    | From practice to revision                                                                                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [![Animated preview of the Binary Search lesson. The midpoint and highlighted pseudocode change at each step.](docs/assets/readme/visualization-lab-preview.gif)](docs/assets/readme/visualization-lab-tour.mp4) | [![Animated preview of marking a problem solved, bookmarking it, and flagging it for revision.](docs/assets/readme/practice-workflow-preview.gif)](docs/assets/readme/practice-workflow-tour.mp4) |
-| **37 seconds** · Trace Binary Search with your own input, compare Big-O growth rates, and rotate the BFS scene. [Watch the full demo](docs/assets/readme/visualization-lab-tour.mp4) | **41 seconds** · Find a problem, log a solve, save notes, and finish a revision session. [Watch the full demo](docs/assets/readme/practice-workflow-tour.mp4) |
+| **37 seconds** · Trace Binary Search with your own input, compare Big-O growth rates, and rotate the BFS scene. [Watch the full demo](docs/assets/readme/visualization-lab-tour.mp4)                             | **41 seconds** · Find a problem, log a solve, save notes, and finish a revision session. [Watch the full demo](docs/assets/readme/practice-workflow-tour.mp4)                                     |
 
 ## What you can do
 
-| Start here | What it does |
-| --- | --- |
-| [Visualization Lab](https://dsa-studio-nine.vercel.app/visualizations) | Step through an algorithm, inspect its live state, try a custom input, and open a related practice topic. Guided lessons highlight pseudocode. Selected lessons have an interactive 3D view. |
-| [Problem Library](https://dsa-studio-nine.vercel.app/problems) | Search and share problem filters by topic, difficulty, platform, and status. Each problem has its own auto-saved whiteboard for sketching an approach. Problems link to their original judges, including LeetCode, GeeksforGeeks, CSES, and AtCoder. |
-| [Study Sessions](https://dsa-studio-nine.vercel.app/study) | Build a short practice queue, set a focus timer, and work through new or flagged problems. The dashboard tracks your weekly goal. |
-| [Notes and revision](https://dsa-studio-nine.vercel.app/notes) | Keep approaches alongside problems. Use bookmarks to find them again and the revision queue to revisit what needs work. |
-| [My Sheets](https://dsa-studio-nine.vercel.app/sheets) | Sign in to save and reorder personal problem lists, practice them in order, and publish a revocable unlisted snapshot. |
+| Start here                                                             | What it does                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Visualization Lab](https://dsa-studio-nine.vercel.app/visualizations) | Step through an algorithm, inspect its live state, try a custom input, and open a related practice topic. Guided lessons highlight pseudocode. Selected lessons have an interactive 3D view.                                         |
+| [Problem Library](https://dsa-studio-nine.vercel.app/problems)         | Search and share problem filters by topic, difficulty, platform, and status. Each problem has an auto-saved whiteboard. Problems link to their original judges, including LeetCode, GeeksforGeeks, CSES, and AtCoder.                |
+| [Study Sessions](https://dsa-studio-nine.vercel.app/study)             | Build a short practice queue, set a focus timer, and work through new or flagged problems. The dashboard tracks your weekly goal.                                                                                                    |
+| [Notes and revision](https://dsa-studio-nine.vercel.app/notes)         | Keep approaches alongside problems. Use bookmarks to find them again and the revision queue to revisit what needs work. Export a local backup from the personal workspace and restore notes, blackboards, and attachments as copies. |
+| [My Sheets](https://dsa-studio-nine.vercel.app/sheets)                 | Sign in to save and reorder personal problem lists, practice them in order, and publish a revocable unlisted snapshot.                                                                                                               |
 
 Try [Binary Search](https://dsa-studio-nine.vercel.app/visualizations/binary-search) to see how a candidate range shrinks, or [Fenwick Tree Prefix Query](https://dsa-studio-nine.vercel.app/visualizations/fenwick-prefix-query) to see how disjoint ranges add up. Open workspace search with `Ctrl/Cmd + K` and use the arrow keys when the visualization player has focus.
 
@@ -50,12 +50,12 @@ npm run dev
 
 Open the URL printed by Vite. Go to `/visualizations/binary-search?step=2` for a guided example or `/problems?difficulty=Easy` to browse practice problems.
 
-| Command | Purpose |
-| --- | --- |
-| `npm test` | Run the progress, visualization, and authentication regression suites |
-| `npx tsc --noEmit` | Check TypeScript |
-| `npm run lint` | Run ESLint |
-| `npm run build` | Build the client and Nitro server bundle |
+| Command            | Purpose                                                               |
+| ------------------ | --------------------------------------------------------------------- |
+| `npm test`         | Run the progress, visualization, and authentication regression suites |
+| `npx tsc --noEmit` | Check TypeScript                                                      |
+| `npm run lint`     | Run ESLint                                                            |
+| `npm run build`    | Build the client and Nitro server bundle                              |
 
 ## Architecture
 
@@ -90,12 +90,12 @@ flowchart TB
 - **Guests keep progress in their browser.** Signed-in users get account-scoped sync, with pending edits retried after reconnecting. First sign-in copies this browser’s guest progress when the account has no saved progress. See the [progress sync guide](docs/progress-sync.md) for details.
 - **Published sheets are snapshots.** People with the exact unlisted link can read the published version. Later draft edits stay private until republished.
 
-| Where to look | What lives there |
-| --- | --- |
-| [`src/data/`](src/data/) | Topic order, problem metadata, and practice placements |
-| [`src/lib/visualizations/`](src/lib/visualizations/) | Lesson registry, input parsers, and step generators |
-| [`src/routes/`](src/routes/README.md) and [`src/components/`](src/components/) | Pages, shared UI, and the visualization player |
-| [`src/lib/progress/`](src/lib/progress/) and [`supabase/`](supabase/) | Progress sync, database migrations, and access-policy tests |
+| Where to look                                                                  | What lives there                                            |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| [`src/data/`](src/data/)                                                       | Topic order, problem metadata, and practice placements      |
+| [`src/lib/visualizations/`](src/lib/visualizations/)                           | Lesson registry, input parsers, and step generators         |
+| [`src/routes/`](src/routes/README.md) and [`src/components/`](src/components/) | Pages, shared UI, and the visualization player              |
+| [`src/lib/progress/`](src/lib/progress/) and [`supabase/`](supabase/)          | Progress sync, database migrations, and access-policy tests |
 
 ## Optional cloud setup and deployment
 
