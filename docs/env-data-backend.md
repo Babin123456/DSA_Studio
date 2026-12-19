@@ -1,20 +1,21 @@
-# Env Data CSV Backend
+# Telemetry sync
 
-DSA Studio includes a scheduled telemetry pipeline that collects **all safe, non-secret metadata** from configured environment tokens (Vercel, GitHub, Supabase row counts, and the DSA catalog), stores snapshots as **private CSV files** in Supabase Storage (or Vercel Blob), and serves them through server-side API routes.
+GitHub Actions collects Vercel project metadata and aggregate Web Analytics for DSA Studio and writes the latest successful snapshots to Supabase Postgres. The job also publishes private CSVs for Vercel, GitHub, Supabase table counts, and the DSA catalog to Supabase Storage or Vercel Blob. The telemetry API serves the CSV snapshots.
 
 ```mermaid
 flowchart LR
     GHA["GitHub Actions<br/>(telemetry-sync.yml, every 6h)"] -->|"Read-only API calls"| Sources["Vercel REST API · GitHub API ·<br/>Supabase counts · src/data catalog"]
     Sources -->|"CSV + manifest.json<br/>(secret values stripped)"| Storage["Private Storage<br/>Supabase bucket: telemetry-csvs<br/>(or Vercel Blob)"]
+    Sources -->|"Vercel metadata and analytics"| Postgres["Supabase Postgres<br/>vercel_telemetry_snapshots"]
     Client["Admin / Script / Dashboard"] -->|"Authorization: Bearer TELEMETRY_API_KEY"| API["TanStack Start API<br/>/api/telemetry & /api/telemetry/:dataset"]
     API -->|"Server-side fetch"| Storage
 ```
 
 ## Security Guarantees
 
-- **No secret values are ever fetched or stored.** For Vercel env vars (`/v9/projects/{id}/env`), only metadata (`key`, `type`, `target`, `gitBranch`, timestamps) is saved — `decrypt=true` is never called and `value` is never read.
-- **No personal user data is exported.** Account email addresses are masked (`k***@domain.com`). Supabase collection runs `HEAD` requests with `Prefer: count=exact` to retrieve table row counts only.
-- **Private by default.** The `telemetry-csvs` Supabase Storage bucket has `public = false` and no anon/authenticated policies. API routes require `Authorization: Bearer <TELEMETRY_API_KEY>` (or `X-Telemetry-Key`) and return `503` if unconfigured.
+- Environment variable snapshots contain keys, types, targets, branches, IDs, and timestamps. The sync uses Vercel's list endpoint and does not request decryption or copy value fields.
+- Account email addresses are masked (`k***@domain.com`). Visitor analytics use aggregated counts, with country-level geography. The sync excludes visitor identifiers, IP addresses, raw event payloads, and application table contents. Counts for application tables come from `HEAD` requests with `Prefer: count=exact`.
+- The telemetry table, write function, and analytics view are restricted to the Supabase service role. The `telemetry-csvs` bucket is private. API routes require `Authorization: Bearer <TELEMETRY_API_KEY>` or `X-Telemetry-Key` by default.
 - **CSV injection protection & token redaction.** String cells beginning with formula characters (`=`, `+`, `-`, `@`, tab, CR) are neutralized, and known token patterns (`vcp_...`, `ghp_...`, `sb_secret_...`, JWTs) are redacted from status notes and logs.
 - **Never use `VITE_*` prefixes** for `VERCEL_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`, `BLOB_READ_WRITE_TOKEN`, or `TELEMETRY_API_KEY`.
 
@@ -29,6 +30,9 @@ flowchart LR
 | `vercel_env_metadata` | Vercel | Always private | Env var keys, types, targets, branches (never values) |
 | `vercel_edge_configs` | Vercel | API key required | Edge Config store metadata |
 | `vercel_integrations` | Vercel | Always private | Installed integration configurations metadata |
+| `vercel_analytics_countries` | Vercel | Always private | Visitors and page views by country |
+| `vercel_analytics_traffic` | Vercel | Always private | Visitors and page views by day, route, referrer hostname, device type, browser, and OS |
+| `vercel_analytics_events` | Vercel | Always private | Custom event and visitor counts by event name, where supported by the Vercel plan |
 | `github_repo` | GitHub | API key required | Stars, forks, watchers, open issues, license |
 | `github_workflows` | GitHub | API key required | Recent GitHub Actions workflow runs |
 | `github_issues_prs` | GitHub | API key required | Recent issues and pull requests |
@@ -41,21 +45,23 @@ flowchart LR
 
 ## Setup
 
-### 1. Apply the Supabase Storage Migration
+### 1. Apply the Supabase migrations
 
-Run the migration in [`supabase/migrations/20261219043000_create_telemetry_storage.sql`](../supabase/migrations/20261219043000_create_telemetry_storage.sql) against your hosted Supabase project to create the private `telemetry-csvs` bucket.
+Apply the [storage migration](../supabase/migrations/20261219043000_create_telemetry_storage.sql) for the private `telemetry-csvs` bucket and the [Vercel telemetry migration](../supabase/migrations/20261219050000_create_vercel_telemetry.sql) for Postgres.
 
 ### 2. Configure GitHub Actions Secrets
 
 In **GitHub → Settings → Secrets and variables → Actions**, add:
 
 - `VERCEL_TOKEN` — your Vercel personal/team access token (`vcp_...`)
-- `VERCEL_TEAM_ID` *(optional)* — restrict Vercel API calls to a specific team
-- `VERCEL_PROJECT_ID` *(optional)* — filter projects/deployments to one project
+- `VERCEL_TEAM_ID` — set the owning team ID for a team-owned project
+- `VERCEL_PROJECT_ID` — set DSA Studio's project ID to enable Web Analytics collection and Postgres writes
 - `SUPABASE_URL` — your Supabase project URL (`https://<project>.supabase.co`)
-- `SUPABASE_SERVICE_ROLE_KEY` — service role key for uploading to the private bucket
+- `SUPABASE_SERVICE_ROLE_KEY` — server-only Supabase secret key or legacy service role key for database writes and private CSVs
 
-To store CSVs in **Vercel Blob** instead of Supabase Storage, set the repository variable `TELEMETRY_STORAGE_PROVIDER=vercel-blob` and add secret `BLOB_READ_WRITE_TOKEN`.
+To store CSVs in **Vercel Blob**, set the repository variable `TELEMETRY_STORAGE_PROVIDER=vercel-blob` and add secret `BLOB_READ_WRITE_TOKEN`. Postgres writes still use the Supabase credentials.
+
+Enable [Vercel Web Analytics](https://vercel.com/docs/analytics/quickstart) for the DSA Studio project. The app already includes the client component.
 
 `GITHUB_TOKEN` is supplied automatically by GitHub Actions.
 
@@ -77,6 +83,20 @@ node --experimental-strip-types scripts/sync-telemetry.mjs --dry-run --out-dir .
 ```
 
 Or run the **Sync Telemetry CSVs** workflow manually from the GitHub **Actions** tab. By default it runs every 6 hours (`0 */6 * * *`).
+
+## Query Vercel data in Supabase
+
+`public.vercel_telemetry_snapshots` stores one JSONB snapshot per project and dataset. Project settings, deployments, domains, aliases, and environment variable metadata are scoped to the selected project. Account, Edge Config, and integration metadata describe its owning account or team. The sync follows deployment, domain, and alias pagination. Failed collections preserve their previous successful snapshots. The `collected_at` column shows when each dataset was last refreshed.
+
+`public.vercel_web_analytics` exposes the aggregate snapshots as queryable rows. The sync requests production traffic over the latest 28 UTC calendar days, including the current partial day, subject to Vercel's reporting window. Vercel can group lower-ranked values under `Others` at the 100-group limit. Country codes are available on named country rows, while `value` preserves the other buckets.
+
+```sql
+select country_code, value as country_bucket, visitors, pageviews, window_start, window_end
+from public.vercel_web_analytics
+where project_id = 'prj_your_dsa_studio_project'
+  and dimension = 'country'
+order by visitors desc;
+```
 
 ## API Endpoints
 

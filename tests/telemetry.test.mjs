@@ -18,6 +18,7 @@ import {
   collectSupabaseAggregates,
   collectVercelDatasets,
 } from "../src/lib/telemetry/collectors.ts";
+import { syncVercelSnapshots } from "../src/lib/telemetry/supabase.ts";
 
 test("CSV serializer escapes quotes/commas, neutralizes formulas, and preserves negative numbers", () => {
   const csv = serializeCsv(
@@ -49,12 +50,13 @@ test("redactSecrets strips known token formats and explicit secret values", () =
 test("auth enforces TELEMETRY_API_KEY and blocks always-private datasets from public exposure", async () => {
   const env = {
     TELEMETRY_API_KEY: "test-api-key-12345",
-    TELEMETRY_PUBLIC_DATASETS: "catalog_topics,vercel_env_metadata,unknown_set",
+    TELEMETRY_PUBLIC_DATASETS: "catalog_topics,vercel_env_metadata,vercel_analytics_countries,unknown_set",
   };
 
   const publicSet = getPublicTelemetryDatasets(env);
   assert.equal(publicSet.has("catalog_topics"), true);
   assert.equal(publicSet.has("vercel_env_metadata"), false);
+  assert.equal(publicSet.has("vercel_analytics_countries"), false);
   assert.equal(publicSet.has("unknown_set"), false);
 
   const unauthPrivate = await authorizeTelemetryRequest(
@@ -209,6 +211,100 @@ test("collectSupabaseAggregates sends HEAD count requests and never fetches rows
   assert.equal(result.status, "ok");
   assert.equal(result.rows.length, 5);
   assert.equal(result.rows[0].row_count, 42);
+});
+
+test("configured Vercel project scopes and paginates metadata and syncs aggregate country counts", async () => {
+  const now = "2026-12-19T06:00:00.000Z";
+  const env = {
+    VERCEL_TOKEN: "vercel-fixture",
+    VERCEL_PROJECT_ID: "dsa-studio",
+    VERCEL_TEAM_ID: "team_1",
+    SUPABASE_URL: "https://demo.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "sb_secret_fixture_123456",
+    TELEMETRY_STORAGE_PROVIDER: "vercel-blob",
+  };
+  const requested = new Set();
+  const mockFetch = async (url, init) => {
+    assert.equal(init.method, "GET");
+    assert.equal(init.headers.Authorization, "Bearer vercel-fixture");
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === "/v2/user") return Response.json({ user: { id: "u1" } });
+    assert.equal(searchParams.get("teamId"), "team_1");
+    switch (pathname) {
+      case "/v2/teams":
+        return Response.json({ teams: [{ id: "team_1" }, { id: "team_other" }] });
+      case "/v9/projects/dsa-studio":
+        return Response.json({ id: "prj_1", name: "dsa-studio", env: [{ value: "RAW_SECRET" }] });
+      case "/v6/deployments": {
+        assert.equal(searchParams.get("projectId"), "prj_1");
+        const cursor = searchParams.get("until");
+        if (cursor) assert.equal(cursor, "42");
+        return Response.json({
+          deployments: [{ uid: cursor ? "old" : "new", projectId: "prj_1" }],
+          pagination: { next: cursor ? null : 42 },
+        });
+      }
+      case "/v9/projects/prj_1/domains":
+        return Response.json({ domains: [{ name: "dsa-studio.example" }] });
+      case "/v4/aliases":
+        assert.equal(searchParams.get("projectId"), "prj_1");
+        return new Response(null, { status: 503 });
+      case "/v9/projects/prj_1/env":
+        return Response.json({ envs: [{ key: "PRIVATE_TOKEN", value: "RAW_SECRET" }] });
+      case "/v1/edge-config":
+      case "/v1/integrations/configurations":
+        return Response.json([]);
+      case "/v1/query/web-analytics/visits/aggregate":
+      case "/v1/query/web-analytics/events/aggregate": {
+        assert.equal(searchParams.get("projectId"), "prj_1");
+        assert.equal(searchParams.get("since"), "2026-11-22T00:00:00.000Z");
+        assert.equal(searchParams.get("until"), now);
+        assert.equal(searchParams.get("limit"), "100");
+        const dimension = searchParams.get("by");
+        requested.add(dimension);
+        if (dimension === "country") return Response.json({ data: [
+          { country: "IN", visitors: 5, pageviews: 8, ip: "192.0.2.1" },
+          { country: "Others", visitors: 1, pageviews: 2 },
+          { country: null, visitors: 1, pageviews: 1 },
+        ] });
+        if (dimension === "eventName") return Response.json({ data: "malformed" });
+        return Response.json({ data: [] });
+      }
+      default:
+        assert.fail(`Unexpected Vercel endpoint ${pathname}`);
+    }
+  };
+
+  const collected = await collectVercelDatasets({ env, fetchImpl: mockFetch, now: () => new Date(now) });
+  const datasets = Object.fromEntries(collected.map((item) => [item.dataset, item]));
+  assert.equal(datasets.vercel_account.rows.length, 2);
+  assert.deepEqual(datasets.vercel_deployments.rows.map((row) => row.uid), ["new", "old"]);
+  assert.equal(datasets.vercel_domains.status, "error");
+  assert.equal(datasets.vercel_analytics_events.status, "error");
+  assert.equal(requested.size, 8);
+  assert.deepEqual(datasets.vercel_analytics_countries.rows.map((row) => row.value), ["IN", "Others", null]);
+
+  const changed = await syncVercelSnapshots(collected, now, env, async (url, init) => {
+    assert.equal(url, "https://demo.supabase.co/rest/v1/rpc/upsert_vercel_telemetry_snapshots");
+    assert.equal(init.method, "POST");
+    assert.equal(init.headers.apikey, env.SUPABASE_SERVICE_ROLE_KEY);
+    assert.equal(init.headers.Authorization, undefined);
+    const { p_project_id, p_collected_at, p_snapshots } = JSON.parse(init.body);
+    assert.equal(p_project_id, "prj_1");
+    assert.equal(p_collected_at, now);
+    const stored = Object.fromEntries(p_snapshots.map(({ dataset, rows }) => [dataset, rows]));
+    assert.equal(stored.vercel_domains, undefined);
+    assert.equal(stored.vercel_analytics_events, undefined);
+    assert.deepEqual(stored.vercel_analytics_traffic, []);
+    assert.equal(stored.vercel_analytics_countries[0].visitors, 5);
+    assert.equal(stored.vercel_analytics_countries[0].pageviews, 8);
+    assert.doesNotMatch(init.body, /RAW_SECRET|192\.0\.2\.1|team_other/);
+    return Response.json(p_snapshots.length);
+  });
+  assert.equal(changed, 8);
+
+  await assert.rejects(syncVercelSnapshots(collected, now, { ...env, VERCEL_PROJECT_ID: "another-project" },
+    async () => assert.fail("Mismatched project must never write")), /Could not resolve/);
 });
 
 test("collectCatalogDatasets computes unique problem counts per topic", () => {
