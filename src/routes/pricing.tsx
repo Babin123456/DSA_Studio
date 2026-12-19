@@ -1,443 +1,408 @@
-import { useRef, useState } from "react";
-import { Link, createFileRoute, useHydrated } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  CalendarDays,
-  Check,
-  CreditCard,
-  FlaskConical,
-  Link2,
-  Users,
-} from "lucide-react";
-import { checkCoupon } from "@/lib/coupon.functions";
+import { useCallback, useEffect, useState } from "react";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { ArrowRight, Check, ExternalLink, RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { StudioLogo } from "@/components/StudioLogo";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ProgressBar } from "@/components/ProgressBar";
-
-const plans = [
-  {
-    id: "free",
-    name: "Free",
-    price: 0,
-    markedPrice: 0,
-    goal: 0,
-    description: "Learn and practice at your own pace.",
-  },
-  {
-    id: "plus",
-    name: "Plus",
-    price: 199,
-    markedPrice: 299,
-    goal: 5,
-    description: "For a regular practice routine.",
-  },
-  {
-    id: "pro",
-    name: "Pro",
-    price: 399,
-    markedPrice: 599,
-    goal: 10,
-    description: "For deeper review and more sharing options.",
-  },
-] as const;
-
-const OFFER_END = Date.parse("2027-01-01T00:00:00+05:30");
-const formatPrice = (amount: number) => "₹" + amount;
-
-const sharedFeatures = [
-  "Problem Library and guided visualizations",
-  "Study sessions, notes, and progress tracking",
-];
-const tierFeatures = {
-  free: sharedFeatures,
-  plus: ["Everything in Free", "Larger study queues", "More custom sheets"],
-  pro: ["Everything in Plus", "Expanded sharing options", "Detailed progress reports"],
-};
-const comparison = [
-  {
-    name: "Problem Library, visualizations, notes, and study sessions",
-    available: [true, true, true],
-  },
-  { name: "Larger queues and more sheets", available: [false, true, true] },
-  { name: "Expanded sharing and detailed reports", available: [false, false, true] },
-];
-
-type PreviewPlan = "plus" | "pro";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  createProCheckout,
+  getProBilling,
+  getProOffer,
+  getProWeeklyReport,
+  stopProRenewal,
+} from "@/lib/pro-billing.functions";
+import type { ProBillingSummary } from "@/lib/pro-billing.server";
+import { proPlanIds, proPlans, type ProPlanId } from "@/lib/pro-plans";
 
 export const Route = createFileRoute("/pricing")({
-  validateSearch: (search): { ref?: string } => ({
-    ref:
-      typeof search.ref === "string" && /^demo-[a-f0-9-]{36}$/.test(search.ref)
-        ? search.ref
-        : undefined,
-  }),
+  loader: () => getProOffer(),
   head: () => ({
     meta: [
       { title: "Plans and Pricing | DSA Studio" },
-      {
-        name: "description",
-        content: "Compare the free workspace with illustrative Plus and Pro plans.",
-      },
+      { name: "description", content: "Compare DSA Studio Free, Pro Monthly, and Pro Yearly." },
     ],
   }),
-  loader: () => Date.now() < OFFER_END,
   component: Pricing,
 });
 
-function Pricing() {
-  const hydrated = useHydrated();
-  const { ref } = Route.useSearch();
-  const offerActive = Route.useLoaderData();
-  const demoHeading = useRef<HTMLHeadingElement>(null);
-  const [selection, setSelection] = useState<PreviewPlan>("plus");
-  const [referral, setReferral] = useState("");
-  const [invites, setInvites] = useState(0);
-  const [paid, setPaid] = useState<Partial<Record<PreviewPlan, boolean>>>({});
-  const [message, setMessage] = useState("");
-  const selected = selection === "plus" ? plans[1] : plans[2];
-  const [code, setCode] = useState("");
-  const [coupon, setCoupon] = useState<"idle" | "checking" | "invalid" | "error" | "applied">(
-    "idle",
-  );
-  const subtotal = offerActive ? selected.price : selected.markedPrice;
-  const discount = coupon === "applied" ? subtotal : 0;
-  const checkoutPrice = subtotal - discount;
-  const unlocked = Boolean(paid[selection] || invites >= selected.goal);
+const rupees = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
 
-  function previewPlan(id: PreviewPlan) {
-    setSelection(id);
-    setMessage("");
-    demoHeading.current?.focus();
+const dateFormat = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function formattedDate(value: string) {
+  return dateFormat.format(new Date(value));
+}
+
+function PlanFeatures({ features }: { features: string[] }) {
+  return (
+    <ul className="space-y-3 text-sm">
+      {features.map((feature) => (
+        <li key={feature} className="flex items-start gap-3">
+          <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+          <span>{feature}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function describeStatus(summary: ProBillingSummary) {
+  if (summary.hasAccess) {
+    return summary.renewalCancelled ? "Pro active through the paid period" : "Pro active";
+  }
+  switch (summary.status) {
+    case "creating":
+      return "Preparing your Razorpay checkout";
+    case "created":
+      return summary.checkoutUrl ? "Waiting for payment" : "Checkout expired";
+    case "authenticated":
+    case "active":
+      return "Waiting for a verified subscription payment";
+    case "pending":
+      return "Razorpay is retrying the renewal";
+    case "halted":
+      return "Renewal payment could not be collected";
+    case "paused":
+      return "Subscription paused";
+    case "cancelled":
+    case "completed":
+    case "expired":
+      return "Pro is inactive";
+    default:
+      return "Free plan";
+  }
+}
+
+type Report = Awaited<ReturnType<typeof getProWeeklyReport>>;
+
+function ProAccount({ userId }: { userId: string }) {
+  const [summary, setSummary] = useState<ProBillingSummary | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [report, setReport] = useState<Report | null>(null);
+
+  const refresh = useCallback(
+    async (showError = true) => {
+      try {
+        setSummary(await getProBilling({ data: { expectedUserId: userId } }));
+        if (showError) setError("");
+      } catch {
+        if (showError) setError("We couldn’t load your billing status. Try refreshing.");
+      }
+    },
+    [userId],
+  );
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const currentStatus = summary?.status;
+  useEffect(() => {
+    if (!currentStatus || currentStatus === "free") return;
+    const onFocus = () => {
+      void refresh(false);
+    };
+    window.addEventListener("focus", onFocus);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh(false);
+    }, 15_000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(timer);
+    };
+  }, [refresh, currentStatus]);
+
+  async function changeSubscription(action: ProPlanId | "cancel") {
+    setPending(true);
+    setError("");
+    try {
+      const data = { expectedUserId: userId };
+      setSummary(
+        await (action === "cancel"
+          ? stopProRenewal({ data })
+          : createProCheckout({ data: { ...data, plan: action } })),
+      );
+      setConfirmCancel(false);
+    } catch {
+      await refresh(false);
+      setError(
+        action === "cancel"
+          ? "We couldn’t confirm cancellation. Refresh your billing status before trying again."
+          : "We couldn’t open checkout. Refresh your billing status to resume an existing attempt.",
+      );
+    } finally {
+      setPending(false);
+    }
   }
 
-  async function shareLink() {
-    const link =
-      referral || new URL("/pricing?ref=demo-" + crypto.randomUUID(), window.location.origin).href;
-    setReferral(link);
+  async function loadReport() {
+    setPending(true);
+    setError("");
     try {
-      await navigator.clipboard.writeText(link);
-      setMessage("Sample referral link copied.");
+      setReport(await getProWeeklyReport({ data: { expectedUserId: userId } }));
     } catch {
-      setMessage("Select the sample URL to copy it.");
+      await refresh(false);
+      setError("We couldn’t load your weekly report. Check your Pro status and try again.");
+    } finally {
+      setPending(false);
     }
   }
 
   return (
-    <AppShell title="Pricing">
-      <div className="mx-auto w-full max-w-6xl space-y-6 pb-8">
-        <header className="visualization-stage overflow-hidden rounded-xl border border-border/70 p-5 sm:p-8">
-          <StudioLogo className="mb-4 size-14 rounded-xl border border-border bg-background object-contain" />
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Plans and pricing</h2>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Start with the free practice workspace. Preview what Plus and Pro could add to your
-            routine.
+    <section
+      aria-labelledby="billing-heading"
+      className="rounded-2xl border border-border bg-card p-5 sm:p-7"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 id="billing-heading" className="text-lg font-semibold">
+            Your subscription
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground" role="status">
+            {summary
+              ? describeStatus(summary)
+              : error
+                ? "Billing status unavailable"
+                : "Checking your subscription…"}
           </p>
-          <p className="mt-4 flex items-center gap-2 text-sm font-medium text-primary">
-            <FlaskConical aria-hidden="true" className="size-4" />
-            Plus and Pro are demos. No payment is collected.
-          </p>
-          {offerActive && (
-            <p className="mt-3 inline-flex items-center gap-2 rounded-lg border border-primary/20 bg-primary-soft px-3 py-2 text-sm font-semibold text-foreground">
-              <CalendarDays aria-hidden="true" className="size-4 text-primary" />
-              Demo offer ends <time dateTime="2026-12-31">31 December 2026</time> (IST)
-            </p>
-          )}
-          {ref && (
-            <p role="status" className="mt-2 text-sm text-muted-foreground">
-              You opened a sample referral link.
-            </p>
-          )}
-        </header>
-
-        <div className="grid gap-3 lg:grid-cols-3">
-          {plans.map((plan) => (
-            <section
-              key={plan.id}
-              aria-label={plan.name + " plan"}
-              className={
-                "flex min-w-0 flex-col rounded-xl border bg-card p-5 shadow-sm " +
-                (selection === plan.id
-                  ? "border-primary/60 bg-linear-to-b from-primary/8 to-card"
-                  : "border-border/70")
-              }
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-lg font-semibold">{plan.name}</h3>
-                <span className="text-xs font-medium text-muted-foreground">
-                  {plan.id === "free" ? "Available now" : "Preview"}
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>
-              <div className="mt-5 min-h-17">
-                {plan.id !== "free" && offerActive && (
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span>
-                      Marked price <del>{formatPrice(plan.markedPrice)}</del>
-                    </span>
-                    <span className="rounded-md bg-primary-soft px-2 py-0.5 font-semibold text-foreground">
-                      Save {formatPrice(plan.markedPrice - plan.price)}
-                    </span>
-                  </div>
-                )}
-                <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">
-                  {formatPrice(offerActive ? plan.price : plan.markedPrice)}
-                  {plan.id !== "free" && (
-                    <span className="ml-1 text-sm font-normal text-muted-foreground">
-                      / month in demo
-                    </span>
-                  )}
-                </p>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {plan.id === "free"
-                  ? "Free to get started"
-                  : "Or simulate " + plan.goal + " invitations"}
-              </p>
-              <ul className="my-5 flex-1 space-y-2 text-sm">
-                {tierFeatures[plan.id].map((feature) => (
-                  <li key={feature} className="flex items-start gap-2">
-                    <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-                    {feature}
-                  </li>
-                ))}
-              </ul>
-              {plan.id === "free" ? (
-                <Button asChild variant="outline">
-                  <Link to="/problems" search={{}}>
-                    Browse problems <ArrowRight aria-hidden="true" />
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant={selection === plan.id ? "default" : "outline"}
-                  aria-pressed={selection === plan.id}
-                  onClick={() => previewPlan(plan.id === "plus" ? "plus" : "pro")}
-                >
-                  Preview {plan.name} <ArrowRight aria-hidden="true" />
-                </Button>
-              )}
-            </section>
-          ))}
         </div>
-
-        <section
-          aria-labelledby="pricing-demo"
-          className="space-y-4 rounded-xl border border-border/70 bg-card p-4 sm:p-6"
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={pending}
+          onClick={() => void refresh()}
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3
-                id="pricing-demo"
-                ref={demoHeading}
-                tabIndex={-1}
-                className="scroll-mt-24 text-xl font-semibold"
-              >
-                Try the {selected.name} demo
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Simulate a checkout or reach the invitation target.
-              </p>
-            </div>
-            {unlocked && (
-              <span
-                role="status"
-                className="rounded-full bg-success/12 px-3 py-1 text-sm font-medium text-success"
-              >
-                Demo plan unlocked
-              </span>
-            )}
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            <section className="space-y-3 rounded-lg border border-border/70 bg-surface-muted/65 p-4">
-              <h4 className="flex items-center gap-2 text-sm font-semibold">
-                <CreditCard aria-hidden="true" className="size-4 text-primary" /> Sample checkout
-              </h4>
-              <p className="text-sm text-muted-foreground">
-                See the confirmation without entering any payment details.
-              </p>
-              {!paid[selection] && (
-                <form
-                  className="space-y-2"
-                  onSubmit={async (event) => {
-                    event.preventDefault();
-                    if (!code.trim() || coupon === "checking" || coupon === "applied") return;
-                    setCoupon("checking");
-                    setMessage("");
-                    try {
-                      const accepted = await checkCoupon({ data: code });
-                      setCoupon(accepted ? "applied" : "invalid");
-                      if (accepted) setCode("");
-                    } catch {
-                      setCoupon("error");
-                    }
-                  }}
-                >
-                  <label htmlFor="coupon" className="text-sm font-medium">
-                    Coupon code
-                  </label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="coupon"
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder={coupon === "applied" ? "Coupon applied" : "Enter coupon code"}
-                      maxLength={32}
-                      value={code}
-                      disabled={!hydrated || coupon === "applied" || coupon === "checking"}
-                      aria-invalid={coupon === "invalid"}
-                      onChange={(event) => {
-                        setCode(event.target.value);
-                        setCoupon("idle");
-                      }}
-                    />
-                    {coupon === "applied" ? (
-                      <Button
-                        key="remove"
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          setCode("");
-                          setCoupon("idle");
-                        }}
-                      >
-                        Remove
-                      </Button>
-                    ) : (
-                      <Button
-                        key="apply"
-                        type="submit"
-                        disabled={!code.trim() || coupon === "checking"}
-                      >
-                        {coupon === "checking" ? "Checking..." : "Apply"}
-                      </Button>
-                    )}
-                  </div>
-                  <p role="status" className="text-xs text-muted-foreground">
-                    {coupon === "invalid" ? (
-                      "Unknown code. Check your entry."
-                    ) : coupon === "error" ? (
-                      "Unable to verify the coupon. Try again."
-                    ) : discount ? (
-                      <span className="text-success">
-                        100% off &middot; You save {formatPrice(discount)} on {selected.name}
-                      </span>
-                    ) : null}
-                  </p>
-                </form>
+          <RefreshCw aria-hidden="true" />
+          Refresh status
+        </Button>
+      </div>
+
+      {summary && (
+        <>
+          {(summary.paidThrough || summary.nextChargeAt) && (
+            <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+              {summary.paidThrough && (
+                <div>
+                  <dt className="text-muted-foreground">Paid through</dt>
+                  <dd className="font-medium">{formattedDate(summary.paidThrough)}</dd>
+                </div>
               )}
+              {summary.nextChargeAt && (
+                <div>
+                  <dt className="text-muted-foreground">Next scheduled charge</dt>
+                  <dd className="font-medium">{formattedDate(summary.nextChargeAt)}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            {summary.canStart &&
+              proPlanIds.map((id) => (
+                <Button
+                  key={id}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => void changeSubscription(id)}
+                >
+                  Choose {proPlans[id].name} <ArrowRight aria-hidden="true" />
+                </Button>
+              ))}
+            {summary.checkoutUrl && (
+              <Button asChild>
+                <a href={summary.checkoutUrl} target="_blank" rel="noopener noreferrer">
+                  Open Razorpay checkout
+                  {summary.amountPaise !== null &&
+                    ` for ${rupees.format(summary.amountPaise / 100)}`}
+                  <ExternalLink aria-hidden="true" />
+                </a>
+              </Button>
+            )}
+            {summary.hasAccess && (
               <Button
                 type="button"
                 variant="outline"
-                disabled={Boolean(paid[selection]) || coupon === "checking"}
-                onClick={() => {
-                  setPaid((previous) => ({ ...previous, [selection]: true }));
-                  setMessage("Simulated " + formatPrice(checkoutPrice) + " checkout complete.");
-                }}
+                disabled={pending}
+                onClick={() => void loadReport()}
               >
-                {paid[selection]
-                  ? "Simulation complete"
-                  : "Simulate " + formatPrice(checkoutPrice) + " checkout"}
+                {report ? "Refresh weekly report" : "View weekly report"}
               </Button>
-            </section>
-            <section className="min-w-0 space-y-3 rounded-lg border border-border/70 bg-surface-muted/65 p-4">
-              <h4 className="flex items-center gap-2 text-sm font-semibold">
-                <Users aria-hidden="true" className="size-4 text-primary" /> Sample invitations
-              </h4>
-              <p className="text-sm tabular-nums text-muted-foreground">
-                {Math.min(invites, selected.goal)} of {selected.goal} demo sign-ups
-              </p>
-              <ProgressBar label="Demo invitations" value={(invites / selected.goal) * 100} />
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" onClick={shareLink}>
-                  <Link2 aria-hidden="true" /> Copy sample link
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={invites >= selected.goal}
-                  onClick={() => setInvites((count) => Math.min(count + 1, selected.goal))}
-                >
-                  Simulate a sign-up
-                </Button>
-              </div>
-              {referral && (
-                <Input
-                  readOnly
-                  aria-label="Sample referral URL"
-                  value={referral}
-                  onFocus={(event) => event.target.select()}
-                />
-              )}
-            </section>
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <p role="status" className="text-sm text-muted-foreground">
-              {message}
-            </p>
-            {(invites > 0 || referral || paid.plus || paid.pro) && (
+            )}
+            {summary.canCancel && !confirmCancel && (
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setInvites(0);
-                  setPaid({});
-                  setReferral("");
-                  setMessage("Demo reset.");
-                }}
+                disabled={pending}
+                onClick={() => setConfirmCancel(true)}
               >
-                Reset demo
+                Cancel renewal
               </Button>
             )}
           </div>
-        </section>
+          {summary.checkoutUrl && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Razorpay opens in a new tab. Return here after checkout to see your payment status.
+            </p>
+          )}
+          {["pending", "halted"].includes(summary.status) && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Use the link in your Razorpay payment email to retry or update your payment method.
+            </p>
+          )}
+          {confirmCancel && summary.canCancel && (
+            <div className="mt-4 space-y-3 rounded-lg border border-border p-4 text-sm">
+              <p>
+                Cancel future renewals? You can use Pro through the period you’ve already paid for.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  disabled={pending}
+                  onClick={() => void changeSubscription("cancel")}
+                >
+                  Confirm cancellation
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => setConfirmCancel(false)}
+                >
+                  Keep renewal
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {error && (
+        <p className="mt-4 text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      )}
+      {summary?.hasAccess && report && (
+        <div className="mt-6 border-t border-border pt-5">
+          <h3 className="font-semibold">Weekly practice report</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {report.reduce((total, day) => total + day.completed, 0)} problems completed over the
+            past seven days (UTC)
+          </p>
+          <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+            {report.map(({ date, completed }) => (
+              <div key={date} className="rounded-lg border border-border px-3 py-2">
+                <dt className="text-xs text-muted-foreground">
+                  <time dateTime={date}>{formattedDate(date)}</time>
+                </dt>
+                <dd className="mt-1 text-xl font-semibold tabular-nums">{completed}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+    </section>
+  );
+}
 
-        <section
-          aria-labelledby="plan-comparison"
-          className="rounded-xl border border-border/70 bg-card p-4 sm:p-6"
-        >
-          <h3 id="plan-comparison" className="mb-4 text-xl font-semibold">
-            Compare plans
-          </h3>
-          <div className="overflow-x-auto rounded-lg border border-border/70">
-            <table className="w-full min-w-[19rem] text-left text-xs sm:text-sm">
-              <thead className="bg-muted/60">
-                <tr>
-                  <th scope="col" className="px-3 py-3">
-                    Feature
-                  </th>
-                  {plans.map(({ id, name }) => (
-                    <th key={id} scope="col" className="px-2 py-3 text-center">
-                      {name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {comparison.map(({ name, available }) => (
-                  <tr key={name} className="border-t border-border/60">
-                    <th scope="row" className="px-3 py-3 font-medium">
-                      {name}
-                    </th>
-                    {available.map((included, index) => (
-                      <td key={plans[index].id} className="px-2 py-3 text-center">
-                        {included ? (
-                          <Check aria-hidden="true" className="mx-auto size-4 text-primary" />
-                        ) : (
-                          <span aria-hidden="true">—</span>
-                        )}
-                        <span className="sr-only">{included ? "Included" : "Unavailable"}</span>
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+function Pricing() {
+  const { mode } = Route.useLoaderData();
+  const { status, user } = useAuth();
+  const signedIn = status === "authenticated" && Boolean(user);
+
+  return (
+    <AppShell title="Pricing">
+      <div className="mx-auto w-full max-w-5xl space-y-5 px-1 pb-8">
+        <header className="py-3 sm:py-5">
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Plans and pricing</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
+            Practice for free. Upgrade to Pro to see your progress in a weekly report.
+          </p>
+        </header>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          <section
+            aria-labelledby="free-plan"
+            className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-6"
+          >
+            <div>
+              <h3 id="free-plan" className="font-semibold">
+                Free
+              </h3>
+              <p className="mt-3 text-4xl font-bold tracking-tight">{rupees.format(0)}</p>
+              <p className="mt-2 text-sm text-muted-foreground">Free with no time limit.</p>
+            </div>
+            <PlanFeatures
+              features={[
+                "Problem Library and guided visualizations",
+                "Study sessions, notes, and progress tracking",
+              ]}
+            />
+            <Button variant="outline" className="mt-auto self-start" asChild>
+              <Link to="/practice">
+                Start practicing <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+          </section>
+
+          {proPlanIds.map((id) => {
+            const plan = proPlans[id];
+            return (
+              <section
+                key={id}
+                aria-labelledby={`${id}-plan`}
+                className="flex flex-col gap-5 rounded-2xl border border-primary/60 bg-card p-6"
+              >
+                <div>
+                  <h3 id={`${id}-plan`} className="font-semibold text-primary">
+                    {plan.name}
+                  </h3>
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    Marked price <del>{rupees.format(plan.markedPaise / 100)}</del>
+                  </p>
+                  <p className="mt-1 text-4xl font-bold tracking-tight">
+                    {rupees.format(plan.amountPaise / 100)}{" "}
+                    <span className="text-sm font-normal text-muted-foreground">/ {plan.unit}</span>
+                  </p>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Renews {id} for up to {plan.cycles} payments. Cancel future renewals anytime.
+                  </p>
+                </div>
+                <PlanFeatures features={["Everything in Free", "Weekly practice report"]} />
+              </section>
+            );
+          })}
+        </div>
+
+        {mode === "test" && (
+          <p className="text-sm font-medium text-primary">
+            Razorpay test mode. Checkout uses simulated payments.
+          </p>
+        )}
+        {!mode && (
+          <p className="text-sm text-muted-foreground">Pro checkout is currently unavailable.</p>
+        )}
+        {mode && !signedIn && status !== "loading" && (
+          <Button asChild>
+            <Link to="/login" search={{ next: "/pricing" }}>
+              Sign in to get Pro <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
+        {status === "authenticated" && user && <ProAccount key={user.id} userId={user.id} />}
       </div>
     </AppShell>
   );
