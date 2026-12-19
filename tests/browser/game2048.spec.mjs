@@ -58,10 +58,9 @@ test("open 2048 from Arcade without WebGL, play, trap focus, cancel Escape, and 
   const cardTitles = await dialog.locator(".arcade-card strong").allTextContents();
   expect(cardTitles).toEqual(["Pocket Earth", "Bubble Bloom", "Neon Rush", "Sky Stack", "2048"]);
   const card2048 = dialog.getByRole("button", { name: /2048/ });
-  const coverLoaded = await card2048.locator("img").evaluate((img) => {
-    return img.complete && img.naturalWidth > 0;
-  });
-  expect(coverLoaded).toBe(true);
+  await expect
+    .poll(() => card2048.locator("img").evaluate((img) => img.complete && img.naturalWidth > 0))
+    .toBe(true);
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
   await card2048.click();
@@ -172,4 +171,55 @@ test("deterministic best score persists across reload and is never lowered by sm
   await page.getByRole("button", { name: "Mini games", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: /2048/ }).click();
   await expect(page.getByRole("dialog").getByTestId("best-score-value")).toHaveText("256");
+});
+
+test("keeps board height intact and content scrollable on short 320x400 viewports", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(page.getByRole("main")).not.toBeEmpty();
+  await page.getByRole("button", { name: "Mini games", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: /2048/ }).click();
+
+  const board = dialog.getByTestId("game2048-board");
+  await expect(board).toBeVisible();
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  const metrics = await dialog.evaluate((el) => {
+    const body = el.querySelector(".game2048-body");
+    const wrap = el.querySelector(".game2048-board-wrap");
+    const boardEl = el.querySelector(".game2048-board");
+    const newGameBtn = el.querySelector('.game2048-actions button[aria-label="New game"]');
+    if (!body || !wrap || !boardEl || !newGameBtn) return null;
+
+    body.scrollTop = 0;
+    const bodyRect = body.getBoundingClientRect();
+    const wrapRect = wrap.getBoundingClientRect();
+    const boardRect = boardEl.getBoundingClientRect();
+    const btnTopRect = newGameBtn.getBoundingClientRect();
+
+    body.scrollTop = body.scrollHeight;
+    const scrolledBottom = body.scrollTop;
+    const boardBottomRect = boardEl.getBoundingClientRect();
+
+    return {
+      wrapHeight: wrapRect.height,
+      boardHeight: boardRect.height,
+      scrollHeight: body.scrollHeight,
+      clientHeight: body.clientHeight,
+      btnTopDelta: btnTopRect.top - bodyRect.top,
+      boardBottomDelta: boardBottomRect.bottom - bodyRect.bottom,
+      scrolledBottom,
+    };
+  });
+
+  expect(metrics).not.toBeNull();
+  expect(metrics.wrapHeight).toBeGreaterThanOrEqual(metrics.boardHeight - 1);
+  expect(metrics.btnTopDelta).toBeGreaterThanOrEqual(-1);
+  if (metrics.scrollHeight > metrics.clientHeight) {
+    expect(metrics.scrolledBottom).toBeGreaterThan(0);
+    expect(metrics.boardBottomDelta).toBeLessThanOrEqual(1);
+  }
 });

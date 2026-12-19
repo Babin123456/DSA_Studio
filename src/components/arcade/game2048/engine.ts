@@ -1,10 +1,24 @@
 export const BOARD_SIZE = 4;
 export const WIN_TILE = 2048;
 export const BEST_SCORE_KEY = "dsa-studio:2048:best-score:v1";
+export const BEST_SCORE_LOCK_NAME = "dsa-studio:2048:best-score:v1";
 
 export type Direction = "up" | "down" | "left" | "right";
 export type RandomFn = () => number;
 export type StorageLike = Pick<Storage, "getItem" | "setItem">;
+
+export interface LockManagerLike {
+  request<T>(
+    name: string,
+    options: { mode?: "exclusive" | "shared" },
+    callback: () => Promise<T> | T,
+  ): Promise<T>;
+}
+
+export interface BestScoreWriteResult {
+  readonly saved: boolean;
+  readonly bestScore: number;
+}
 
 export interface Tile {
   readonly id: number;
@@ -386,31 +400,65 @@ function getDefaultStorage(): StorageLike | null {
   }
 }
 
+function getDefaultLocks(): LockManagerLike | null {
+  try {
+    if (typeof navigator === "undefined") return null;
+    const locks = navigator.locks;
+    return locks && typeof locks.request === "function" ? locks : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseBestScore(raw: string | null): number {
+  if (!raw || !/^\d+$/.test(raw.trim())) return 0;
+  const parsed = Number(raw.trim());
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
+}
+
 export function readBestScore(storage: StorageLike | null = getDefaultStorage()): number {
   if (!storage) return 0;
   try {
-    const raw = storage.getItem(BEST_SCORE_KEY);
-    if (!raw || !/^\d+$/.test(raw.trim())) return 0;
-    const parsed = Number(raw.trim());
-    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
+    return parseBestScore(storage.getItem(BEST_SCORE_KEY));
   } catch {
     return 0;
   }
 }
 
-export function writeBestScore(
+export async function writeBestScore(
   score: number,
   storage: StorageLike | null = getDefaultStorage(),
-): boolean {
+  locks: LockManagerLike | null = getDefaultLocks(),
+): Promise<BestScoreWriteResult> {
   const safe = sanitizeScore(score);
-  if (!storage) return false;
-  try {
-    // Best-effort guard against stale tabs overwriting a higher score (localStorage is not atomic).
-    const existing = readBestScore(storage);
-    if (existing > safe) return true;
-    storage.setItem(BEST_SCORE_KEY, String(safe));
-    return true;
-  } catch {
-    return false;
+  if (!storage) return { saved: false, bestScore: safe };
+
+  const writeOnce = (): BestScoreWriteResult => {
+    let observed = safe;
+    try {
+      const existing = parseBestScore(storage.getItem(BEST_SCORE_KEY));
+      observed = Math.max(existing, safe);
+      if (existing > safe || existing === safe) {
+        return { saved: true, bestScore: existing };
+      }
+      storage.setItem(BEST_SCORE_KEY, String(observed));
+      return { saved: true, bestScore: observed };
+    } catch {
+      return { saved: false, bestScore: observed };
+    }
+  };
+
+  if (locks && typeof locks.request === "function") {
+    try {
+      // Serialize read-compare-write across same-origin tabs when Web Locks is available.
+      return await locks.request(BEST_SCORE_LOCK_NAME, { mode: "exclusive" }, async () =>
+        writeOnce(),
+      );
+    } catch {
+      // Fall back below if the lock manager fails.
+    }
   }
+
+  // Fallback without Web Locks is best-effort only and is not atomic across concurrent tabs.
+  return writeOnce();
 }

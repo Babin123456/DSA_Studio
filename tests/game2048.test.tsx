@@ -12,6 +12,7 @@ import {
   hasLegalMoves,
   isBoardFull,
   move,
+  BEST_SCORE_LOCK_NAME,
   readBestScore,
   restart,
   shouldConfirmRestart,
@@ -19,6 +20,7 @@ import {
   toGrid,
   undo,
   writeBestScore,
+  type LockManagerLike,
   type StorageLike,
 } from "@/components/arcade/game2048/engine";
 
@@ -349,10 +351,10 @@ describe("2048 pure engine", () => {
     expect(clearGhosts(cleared)).toBe(cleared);
   });
 
-  it("persists and validates best score and handles storage errors gracefully", () => {
+  it("persists and validates best score and handles storage errors gracefully", async () => {
     const { map, storage } = makeMemoryStorage();
     expect(readBestScore(storage)).toBe(0);
-    expect(writeBestScore(4096, storage)).toBe(true);
+    expect(await writeBestScore(4096, storage, null)).toEqual({ saved: true, bestScore: 4096 });
     expect(map.get(BEST_SCORE_KEY)).toBe("4096");
     expect(readBestScore(storage)).toBe(4096);
 
@@ -370,27 +372,96 @@ describe("2048 pure engine", () => {
       },
     };
     expect(readBestScore(throwing)).toBe(0);
-    expect(writeBestScore(128, throwing)).toBe(false);
+    expect(await writeBestScore(128, throwing, null)).toEqual({ saved: false, bestScore: 128 });
     expect(readBestScore(null)).toBe(0);
-    expect(writeBestScore(128, null)).toBe(false);
+    expect(await writeBestScore(128, null, null)).toEqual({ saved: false, bestScore: 128 });
+
+    // Unreadable storage must fail safely without blindly overwriting an existing score.
+    const setItemOnReadError = vi.fn();
+    const readErrorStorage: StorageLike = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: setItemOnReadError,
+    };
+    expect(await writeBestScore(64, readErrorStorage, null)).toEqual({
+      saved: false,
+      bestScore: 64,
+    });
+    expect(setItemOnReadError).not.toHaveBeenCalled();
   });
 
-  it("never overwrites a higher persisted best score with a lower score and repairs malformed values", () => {
+  it("never overwrites a higher persisted best score with a lower score and repairs malformed values", async () => {
     const { map, storage } = makeMemoryStorage();
     const setItemSpy = vi.spyOn(storage, "setItem");
 
-    expect(writeBestScore(4096, storage)).toBe(true);
+    expect(await writeBestScore(4096, storage, null)).toEqual({ saved: true, bestScore: 4096 });
     setItemSpy.mockClear();
 
-    // Lower score from another tab must not overwrite 4096.
-    expect(writeBestScore(256, storage)).toBe(true);
+    // Lower or equal score from another tab must not rewrite storage.
+    expect(await writeBestScore(256, storage, null)).toEqual({ saved: true, bestScore: 4096 });
+    expect(await writeBestScore(4096, storage, null)).toEqual({ saved: true, bestScore: 4096 });
     expect(map.get(BEST_SCORE_KEY)).toBe("4096");
     expect(setItemSpy).not.toHaveBeenCalled();
 
     // Malformed value is treated as 0 and repaired by a valid write.
     map.set(BEST_SCORE_KEY, "corrupt");
-    expect(writeBestScore(128, storage)).toBe(true);
+    expect(await writeBestScore(128, storage, null)).toEqual({ saved: true, bestScore: 128 });
     expect(map.get(BEST_SCORE_KEY)).toBe("128");
+  });
+
+  it("serializes concurrent best-score writes via Web Locks and falls back if locks fail", async () => {
+    const { map, storage } = makeMemoryStorage();
+    const events: string[] = [];
+    let chain = Promise.resolve();
+
+    const locks: LockManagerLike = {
+      request: async (name, options, callback) => {
+        expect(name).toBe(BEST_SCORE_LOCK_NAME);
+        expect(options.mode).toBe("exclusive");
+        const previous = chain;
+        let release!: () => void;
+        chain = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await previous;
+        events.push("enter");
+        try {
+          return await callback();
+        } finally {
+          events.push("exit");
+          release();
+        }
+      },
+    };
+
+    const [first, second] = await Promise.all([
+      writeBestScore(4096, storage, locks),
+      writeBestScore(256, storage, locks),
+    ]);
+    expect(events).toEqual(["enter", "exit", "enter", "exit"]);
+    expect(first).toEqual({ saved: true, bestScore: 4096 });
+    expect(second).toEqual({ saved: true, bestScore: 4096 });
+    expect(map.get(BEST_SCORE_KEY)).toBe("4096");
+
+    // Higher concurrent write after a lower one updates storage cleanly.
+    const [lower, higher] = await Promise.all([
+      writeBestScore(5000, storage, locks),
+      writeBestScore(8192, storage, locks),
+    ]);
+    expect(lower).toEqual({ saved: true, bestScore: 5000 });
+    expect(higher).toEqual({ saved: true, bestScore: 8192 });
+    expect(map.get(BEST_SCORE_KEY)).toBe("8192");
+
+    // When LockManager.request rejects, fall back to direct best-effort write.
+    const failingLocks: LockManagerLike = {
+      request: () => Promise.reject(new Error("Locks unavailable")),
+    };
+    expect(await writeBestScore(9000, storage, failingLocks)).toEqual({
+      saved: true,
+      bestScore: 9000,
+    });
+    expect(map.get(BEST_SCORE_KEY)).toBe("9000");
   });
 
   it("rejects malformed grids in createStateFromGrid", () => {

@@ -93,7 +93,7 @@ export function useGame2048Input({
         }
       }
 
-      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
       if (isEditableTarget(event.target)) return;
 
       const direction = getDirectionFromKey(event);
@@ -101,7 +101,7 @@ export function useGame2048Input({
 
       event.preventDefault();
       event.stopPropagation();
-      if (!latest.blocked && !latest.confirmingRestart) {
+      if (!event.repeat && !latest.blocked && !latest.confirmingRestart) {
         latest.onMove(direction);
       }
     }

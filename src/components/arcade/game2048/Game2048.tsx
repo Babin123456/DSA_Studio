@@ -85,12 +85,18 @@ const TileView = memo(function TileView({ tile }: { tile: RenderTile }) {
       data-col={tile.ghost ? undefined : tile.col}
       aria-hidden={tile.ghost || undefined}
     >
+      {!tile.ghost && (
+        <span className="sr-only">
+          {`Row ${tile.row + 1}, column ${tile.col + 1}: ${tile.value}`}
+        </span>
+      )}
       <div
         className="game2048-tile-inner"
         data-tier={getTileTier(tile.value)}
         data-digits={getDigitBucket(tile.value)}
         data-new={!tile.ghost && tile.isNew ? true : undefined}
         data-merged={!tile.ghost && tile.merged ? true : undefined}
+        aria-hidden="true"
       >
         {tile.value}
       </div>
@@ -183,11 +189,30 @@ export function Game2048({
 
   useEffect(() => {
     if (state.bestScore <= lastPersistedRef.current || state.bestScore <= 0) return;
-    const saved = writeBestScore(state.bestScore);
-    if (saved) {
-      lastPersistedRef.current = state.bestScore;
-    }
-    setStorageSaved(saved);
+    let cancelled = false;
+
+    void writeBestScore(state.bestScore).then((result) => {
+      if (cancelled) return;
+      if (result.saved) {
+        lastPersistedRef.current = Math.max(lastPersistedRef.current, result.bestScore);
+      }
+      setStorageSaved(result.saved);
+
+      setSession((prev) => {
+        if (result.bestScore <= prev.state.bestScore) return prev;
+        const nextState = { ...prev.state, bestScore: result.bestScore };
+        stateRef.current = nextState;
+        return {
+          state: nextState,
+          // Another tab already holds this higher score, so advance baselineBest too.
+          baselineBest: Math.max(prev.baselineBest, result.bestScore),
+        };
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [state.bestScore, state.moveCount]);
 
   useEffect(() => {

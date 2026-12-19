@@ -135,6 +135,125 @@ describe("2048 component and Arcade integration", () => {
     expect(getGridFromDom(board)[0][3]).toBe(4);
   });
 
+  it("prevents scrolling on repeated directional keys without repeating moves and preserves modifiers", () => {
+    const start = createStateFromGrid([
+      [2, 2, 0, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ]);
+    render(
+      <div>
+        <input aria-label="Unrelated input" />
+        <Game2048
+          audio={false}
+          toggleAudio={vi.fn()}
+          back={vi.fn()}
+          initialState={start}
+          random={sequenceRandom([0.999, 0.0])}
+        />
+      </div>,
+    );
+    const board = screen.getByTestId("game2048-board");
+    const gridBefore = getGridFromDom(board);
+
+    for (const init of [
+      { key: "ArrowDown", code: "ArrowDown" },
+      { key: "ArrowUp", code: "ArrowUp" },
+      { key: "ArrowLeft", code: "ArrowLeft" },
+      { key: "d", code: "KeyD" },
+    ]) {
+      const repeated = new KeyboardEvent("keydown", {
+        ...init,
+        repeat: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        board.dispatchEvent(repeated);
+      });
+      expect(repeated.defaultPrevented).toBe(true);
+      expect(getGridFromDom(board)).toEqual(gridBefore);
+      expect(screen.getByTestId("score-value").textContent).toBe("0");
+    }
+
+    for (const mod of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }]) {
+      const modified = new KeyboardEvent("keydown", {
+        key: "ArrowLeft",
+        code: "ArrowLeft",
+        ...mod,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        board.dispatchEvent(modified);
+      });
+      expect(modified.defaultPrevented).toBe(false);
+      expect(getGridFromDom(board)).toEqual(gridBefore);
+    }
+
+    const input = screen.getByLabelText("Unrelated input");
+    const repeatedInInput = new KeyboardEvent("keydown", {
+      key: "ArrowDown",
+      code: "ArrowDown",
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      input.dispatchEvent(repeatedInInput);
+    });
+    expect(repeatedInInput.defaultPrevented).toBe(false);
+    expect(getGridFromDom(board)).toEqual(gridBefore);
+  });
+
+  it("exposes active tile positions and values to screen readers while hiding ghost tiles", () => {
+    vi.useFakeTimers();
+    try {
+      const start = createStateFromGrid([
+        [2, 0, 0, 2],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+      ]);
+      render(
+        <Game2048
+          audio={false}
+          toggleAudio={vi.fn()}
+          back={vi.fn()}
+          initialState={start}
+          random={sequenceRandom([0.999, 0.0])}
+        />,
+      );
+      const board = screen.getByTestId("game2048-board");
+      const activeA = board.querySelector<HTMLElement>('[data-tile-id="1"]')!;
+      const activeB = board.querySelector<HTMLElement>('[data-tile-id="2"]')!;
+      expect(activeA.querySelector(".sr-only")?.textContent).toBe("Row 1, column 1: 2");
+      expect(activeB.querySelector(".sr-only")?.textContent).toBe("Row 1, column 4: 2");
+      expect(activeA.querySelector(".game2048-tile-inner")?.getAttribute("aria-hidden")).toBe(
+        "true",
+      );
+
+      act(() => {
+        fireEvent.keyDown(board, { key: "ArrowLeft", code: "ArrowLeft" });
+      });
+
+      const ghosts = Array.from(board.querySelectorAll<HTMLElement>('[data-ghost="true"]'));
+      expect(ghosts).toHaveLength(2);
+      for (const ghost of ghosts) {
+        expect(ghost.getAttribute("aria-hidden")).toBe("true");
+        expect(ghost.querySelector(".sr-only")).toBeNull();
+      }
+      const merged = board.querySelector<HTMLElement>('[data-value="4"]')!;
+      expect(merged.querySelector(".sr-only")?.textContent).toBe("Row 1, column 1: 4");
+      expect(merged.querySelector(".game2048-tile-inner")?.getAttribute("aria-hidden")).toBe(
+        "true",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("preserves DOM identity across merges so source tiles can slide before ghosts clear", () => {
     vi.useFakeTimers();
     try {
@@ -286,7 +405,7 @@ describe("2048 component and Arcade integration", () => {
     expect(screen.getByTestId("best-score-value").textContent).toBe("128");
   });
 
-  it("handles win state, continue playing, and game-over recovery", () => {
+  it("handles win state, continue playing, and game-over recovery", async () => {
     const nearWin = createStateFromGrid([
       [1024, 1024, 0, 0],
       [0, 0, 0, 0],
@@ -305,7 +424,9 @@ describe("2048 component and Arcade integration", () => {
     const board = screen.getByTestId("game2048-board");
     fireEvent.keyDown(board, { key: "ArrowLeft", code: "ArrowLeft" });
     expect(screen.getByText("You reached 2048!")).toBeTruthy();
-    expect(localStorage.getItem(BEST_SCORE_KEY)).toBe("2048");
+    await waitFor(() => {
+      expect(localStorage.getItem(BEST_SCORE_KEY)).toBe("2048");
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Keep playing" }));
     expect(screen.queryByText("You reached 2048!")).toBeNull();
@@ -468,5 +589,41 @@ describe("2048 component and Arcade integration", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Game sound" }));
     expect(toggleAudio).toHaveBeenCalledTimes(1);
+  });
+
+  it("reconciles displayed best score and baselineBest when another tab stores a higher score", async () => {
+    const start = createStateFromGrid([
+      [2, 2, 0, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ]);
+    render(
+      <Game2048
+        audio={false}
+        toggleAudio={vi.fn()}
+        back={vi.fn()}
+        initialState={start}
+        random={sequenceRandom([0.999, 0.0])}
+      />,
+    );
+    const board = screen.getByTestId("game2048-board");
+    const bestCard = () => screen.getByTestId("best-score-value").closest("[data-best]");
+
+    // Simulate another tab raising the persisted best score after this tab mounted.
+    localStorage.setItem(BEST_SCORE_KEY, "512");
+    fireEvent.keyDown(board, { key: "ArrowLeft", code: "ArrowLeft" });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("best-score-value").textContent).toBe("512");
+    });
+    expect(bestCard()).toBeNull();
+    expect(localStorage.getItem(BEST_SCORE_KEY)).toBe("512");
+
+    // Subsequent lower scoring keeps the reconciled best score and baseline intact.
+    fireEvent.keyDown(board, { key: "ArrowRight", code: "ArrowRight" });
+    expect(screen.getByTestId("score-value").textContent).toBe("4");
+    expect(screen.getByTestId("best-score-value").textContent).toBe("512");
+    expect(bestCard()).toBeNull();
   });
 });
