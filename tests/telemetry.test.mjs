@@ -298,9 +298,10 @@ test("configured Vercel project scopes and paginates metadata and syncs aggregat
         assert.equal(init.headers["Content-Type"], "application/json");
         const query = JSON.parse(init.body);
         assert.deepEqual(query.scope, { type: "project", ownerId: "team_1", projectIds: ["prj_1"] });
-        assert.equal(query.filter, "environment:production");
+        assert.equal(query.filter, "environment eq 'production'");
         assert.equal(query.aggregation, "p75");
         assert.deepEqual(query.granularity, { days: 1 });
+        assert.equal(query.limit, 10);
         assert.equal(query.startTime, "2026-12-13T00:00:00.000Z");
         assert.equal(query.endTime, now);
         if (query.metric === "vercel.speed_insights.cls") {
