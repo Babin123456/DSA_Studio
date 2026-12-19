@@ -34,9 +34,21 @@ export const games = {
     controls: "Tap or press Space to place a tile",
     unit: "Floors",
   },
+  "2048": {
+    name: "2048",
+    mood: "Challenge",
+    color: "#fbbf24",
+    summary: "Merge numbered tiles, build bigger numbers, and reach 2048.",
+    controls: "Arrow keys, WASD, or swipe to merge tiles",
+    unit: "Score",
+  },
 } as const;
 
 export type GameId = keyof typeof games;
+export type Game3DId = Exclude<GameId, "2048">;
+
+// Explicit display order so integer-like keys such as "2048" do not jump to the front.
+export const gameOrder: readonly GameId[] = ["farm", "bloom", "rush", "stack", "2048"];
 
 export interface Stats {
   farm?: FarmView;

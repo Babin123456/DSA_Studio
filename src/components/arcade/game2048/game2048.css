@@ -1,0 +1,696 @@
+/* Theme-adaptive Arcade dialog shell specifically for 2048 (leaves 3D games unchanged). */
+.arcade[role="dialog"][data-game="2048"] {
+  background: var(--card) !important;
+  color: var(--card-foreground) !important;
+  border-color: var(--border);
+  box-shadow:
+    0 24px 70px color-mix(in oklab, black 22%, transparent),
+    0 2px 10px color-mix(in oklab, black 8%, transparent);
+  color-scheme: light;
+}
+
+.dark .arcade[role="dialog"][data-game="2048"] {
+  background: var(--canvas) !important;
+  color: var(--foreground) !important;
+  border-color: var(--border);
+  box-shadow: 0 28px 90px color-mix(in oklab, black 55%, transparent);
+  color-scheme: dark;
+}
+
+.arcade[role="dialog"][data-game="2048"] .arcade-icon {
+  color: var(--muted-foreground);
+}
+
+.arcade[role="dialog"][data-game="2048"] .arcade-icon:hover,
+.arcade[role="dialog"][data-game="2048"] .arcade-icon[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--foreground);
+}
+
+.arcade[role="dialog"][data-game="2048"] .arcade-icon:focus-visible,
+.game2048 button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.game2048 {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--foreground);
+}
+
+.game2048-toolbar {
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--surface) 60%, var(--card));
+}
+
+.dark .game2048-toolbar {
+  background: color-mix(in oklab, var(--card) 75%, var(--canvas));
+}
+
+.game2048-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 1.8vh, 18px);
+  padding: clamp(12px, 2.2vh, 22px) clamp(14px, 3vw, 28px) clamp(10px, 1.6vh, 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.game2048-header {
+  width: min(100%, 444px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.game2048-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.game2048-tagline {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  line-height: 1.3;
+}
+
+.game2048-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.game2048-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.game2048-btn:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: color-mix(in oklab, var(--primary) 35%, var(--border));
+}
+
+.game2048-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.game2048-btn-primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: transparent;
+}
+
+.game2048-btn-primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--primary) 88%, var(--foreground));
+  border-color: transparent;
+}
+
+.game2048-scores {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.game2048-score-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 78px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.dark .game2048-score-card {
+  background: var(--card);
+}
+
+.game2048-score-card[data-best="true"] {
+  border-color: color-mix(in oklab, var(--gold) 65%, var(--border));
+  background: color-mix(in oklab, var(--gold) 12%, var(--surface));
+}
+
+.game2048-score-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.game2048-score-value {
+  font-size: clamp(17px, 2.4vw, 21px);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  color: var(--foreground);
+}
+
+.game2048-score-delta {
+  position: absolute;
+  top: -8px;
+  right: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  pointer-events: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .game2048-score-delta {
+    animation: game2048-delta 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}
+
+@keyframes game2048-delta {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.96);
+  }
+}
+
+.game2048-board-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 0;
+}
+
+.game2048-board {
+  --board-pad: clamp(9px, 1.8vw, 12px);
+  --board-gap: clamp(8px, 1.6vw, 11px);
+  --tile-radius: clamp(8px, 1.6vw, 12px);
+  position: relative;
+  width: min(100%, 444px, max(230px, calc(94dvh - 245px)));
+  aspect-ratio: 1;
+  padding: var(--board-pad);
+  border-radius: calc(var(--tile-radius) + 6px);
+  border: 1px solid color-mix(in oklab, var(--border) 90%, transparent);
+  background: color-mix(in oklab, var(--muted) 88%, var(--border));
+  box-shadow: inset 0 2px 6px color-mix(in oklab, black 6%, transparent);
+  container-type: inline-size;
+  touch-action: none;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+
+.dark .game2048-board {
+  background: #141c31;
+  border-color: color-mix(in oklab, var(--border) 95%, transparent);
+  box-shadow:
+    inset 0 2px 10px color-mix(in oklab, black 35%, transparent),
+    0 12px 32px color-mix(in oklab, black 28%, transparent);
+}
+
+.game2048-board:focus-visible {
+  box-shadow:
+    0 0 0 2px color-mix(in oklab, var(--ring) 38%, transparent),
+    inset 0 2px 6px color-mix(in oklab, black 6%, transparent);
+}
+
+.dark .game2048-board:focus-visible {
+  box-shadow:
+    0 0 0 2px color-mix(in oklab, var(--ring) 45%, transparent),
+    inset 0 2px 10px color-mix(in oklab, black 35%, transparent),
+    0 12px 32px color-mix(in oklab, black 28%, transparent);
+}
+
+.game2048-grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: var(--board-gap);
+}
+
+.game2048-cell {
+  border-radius: var(--tile-radius);
+  background: color-mix(in oklab, var(--card) 58%, transparent);
+}
+
+.dark .game2048-cell {
+  background: #202a45;
+}
+
+.game2048-tiles {
+  position: absolute;
+  inset: var(--board-pad);
+  pointer-events: none;
+}
+
+.game2048-tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: calc((100% - 3 * var(--board-gap)) / 4);
+  height: calc((100% - 3 * var(--board-gap)) / 4);
+  transform: translate3d(
+    calc(var(--col, 0) * (100% + var(--board-gap))),
+    calc(var(--row, 0) * (100% + var(--board-gap))),
+    0
+  );
+  will-change: transform;
+}
+
+.game2048-tile[data-ghost="true"] {
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .game2048-tile {
+    transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game2048-tile[data-ghost="true"] {
+    display: none;
+  }
+}
+
+.game2048-tile-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--tile-radius);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 5px color-mix(in oklab, black 10%, transparent);
+}
+
+.game2048-tile-inner[data-digits="short"] {
+  font-size: clamp(22px, 10.5cqw, 44px);
+}
+
+.game2048-tile-inner[data-digits="medium"] {
+  font-size: clamp(19px, 8.6cqw, 36px);
+}
+
+.game2048-tile-inner[data-digits="long"] {
+  font-size: clamp(16px, 6.9cqw, 29px);
+}
+
+.game2048-tile-inner[data-digits="xlong"] {
+  font-size: clamp(13px, 5.6cqw, 23px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .game2048-tile-inner[data-new="true"] {
+    animation: game2048-spawn 170ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+  }
+
+  .game2048-tile-inner[data-merged="true"] {
+    animation: game2048-merge 190ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+  }
+}
+
+@keyframes game2048-spawn {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes game2048-merge {
+  0% {
+    transform: scale(0.86);
+  }
+  55% {
+    transform: scale(1.11);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Light-mode WCAG AA tile progression */
+.game2048-tile-inner[data-tier="2"] {
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+}
+
+.game2048-tile-inner[data-tier="4"] {
+  background: #e0e7ff;
+  color: #1e1b4b;
+  border: 1px solid #c7d2fe;
+}
+
+.game2048-tile-inner[data-tier="8"] {
+  background: #fde68a;
+  color: #451a03;
+}
+
+.game2048-tile-inner[data-tier="16"] {
+  background: #fb923c;
+  color: #431407;
+}
+
+.game2048-tile-inner[data-tier="32"] {
+  background: #c2410c;
+  color: #ffffff;
+}
+
+.game2048-tile-inner[data-tier="64"] {
+  background: #be123c;
+  color: #ffffff;
+}
+
+.game2048-tile-inner[data-tier="128"] {
+  background: #eab308;
+  color: #1c1917;
+  box-shadow: 0 3px 10px #eab3084d;
+}
+
+.game2048-tile-inner[data-tier="256"] {
+  background: #0f766e;
+  color: #ffffff;
+  box-shadow: 0 3px 10px #0f766e40;
+}
+
+.game2048-tile-inner[data-tier="512"] {
+  background: #0369a1;
+  color: #ffffff;
+  box-shadow: 0 4px 12px #0369a145;
+}
+
+.game2048-tile-inner[data-tier="1024"] {
+  background: #4338ca;
+  color: #ffffff;
+  box-shadow: 0 4px 14px #4338ca55;
+}
+
+.game2048-tile-inner[data-tier="2048"] {
+  background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+  color: #1c1917;
+  box-shadow:
+    0 0 0 1px #d9770680,
+    0 6px 20px #f59e0b66;
+}
+
+.game2048-tile-inner[data-tier="max"] {
+  background: linear-gradient(135deg, #312e81 0%, #6d28d9 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 20px #5b21b666;
+}
+
+/* Dark-mode WCAG AA tile progression */
+.dark .game2048-tile-inner[data-tier="2"] {
+  background: #2b3754;
+  color: #f1f5f9;
+  border-color: #3d4b70;
+}
+
+.dark .game2048-tile-inner[data-tier="4"] {
+  background: #37436e;
+  color: #eef2ff;
+  border-color: #4f5f96;
+}
+
+.dark .game2048-tile-inner[data-tier="8"] {
+  background: #92400e;
+  color: #fef3c7;
+}
+
+.dark .game2048-tile-inner[data-tier="16"] {
+  background: #c2410c;
+  color: #fff7ed;
+}
+
+.dark .game2048-tile-inner[data-tier="32"] {
+  background: #be123c;
+  color: #fff1f2;
+}
+
+.dark .game2048-tile-inner[data-tier="64"] {
+  background: #a21caf;
+  color: #fdf4ff;
+}
+
+.dark .game2048-tile-inner[data-tier="128"] {
+  background: #eab308;
+  color: #141008;
+  box-shadow: 0 0 14px #eab30840;
+}
+
+.dark .game2048-tile-inner[data-tier="256"] {
+  background: #047857;
+  color: #ecfdf5;
+  box-shadow: 0 0 14px #05966945;
+}
+
+.dark .game2048-tile-inner[data-tier="512"] {
+  background: #0369a1;
+  color: #f0f9ff;
+  box-shadow: 0 0 16px #0284c755;
+}
+
+.dark .game2048-tile-inner[data-tier="1024"] {
+  background: #4f46e5;
+  color: #ffffff;
+  box-shadow: 0 0 18px #6366f166;
+}
+
+.dark .game2048-tile-inner[data-tier="2048"] {
+  background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
+  color: #1c1917;
+  box-shadow:
+    0 0 0 1px #fde04799,
+    0 0 26px #f59e0b80;
+}
+
+.dark .game2048-tile-inner[data-tier="max"] {
+  background: linear-gradient(135deg, #5b21b6 0%, #9d174d 100%);
+  color: #ffffff;
+  box-shadow: 0 0 22px #a855f766;
+}
+
+.game2048-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  border-radius: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+  background: color-mix(in oklab, var(--card) 86%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--card-foreground);
+}
+
+.dark .game2048-overlay {
+  background: color-mix(in oklab, var(--canvas) 84%, transparent);
+  color: var(--foreground);
+}
+
+.game2048-overlay[data-variant="win"] {
+  background: color-mix(in oklab, #fef3c7 84%, var(--card));
+}
+
+.dark .game2048-overlay[data-variant="win"] {
+  background: color-mix(in oklab, #451a03 68%, var(--canvas));
+}
+
+.game2048-trophy {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #1c1917;
+  box-shadow: 0 8px 24px #f59e0b55;
+}
+
+.game2048-overlay strong {
+  font-size: clamp(20px, 5cqw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.game2048-overlay p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  max-width: 26ch;
+}
+
+.dark .game2048-overlay[data-variant="win"] p {
+  color: #fde68a;
+}
+
+.game2048-overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .game2048-overlay {
+    animation: game2048-overlay-in 180ms ease-out both;
+  }
+}
+
+@keyframes game2048-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.game2048-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px 4px;
+  color: var(--muted-foreground);
+}
+
+.game2048-storage-note {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 480px) {
+  .arcade[role="dialog"][data-game="2048"][data-playing="true"] {
+    height: fit-content;
+    max-height: 94dvh;
+  }
+
+  .game2048-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .game2048-summary {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .game2048-tagline {
+    display: none;
+  }
+
+  .game2048-scores {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .game2048-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .game2048-btn {
+    min-height: 42px;
+  }
+
+  .game2048-board {
+    width: min(100%, 400px, max(230px, calc(94dvh - 280px)));
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .game2048-body {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    padding: 8px 16px;
+  }
+
+  .game2048-header {
+    width: 220px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .game2048-scores {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .game2048-board-wrap {
+    width: auto;
+  }
+
+  .game2048-board {
+    width: min(300px, calc(100dvh - 80px));
+  }
+
+  .game2048-footer {
+    display: none;
+  }
+}
