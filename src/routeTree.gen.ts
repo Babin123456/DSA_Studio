@@ -32,6 +32,8 @@ import { Route as VisualizationsIndexRouteImport } from './routes/visualizations
 import { Route as VisualizationsIdRouteImport } from './routes/visualizations.$id'
 import { Route as VisualizationsCompareRouteImport } from './routes/visualizations.compare'
 import { Route as VisualizationsCustomRouteImport } from './routes/visualizations.custom'
+import { Route as ApiTelemetryIndexRouteImport } from './routes/api.telemetry.index'
+import { Route as ApiTelemetryDatasetRouteImport } from './routes/api.telemetry.$dataset'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -147,6 +149,16 @@ const VisualizationsCustomRoute = VisualizationsCustomRouteImport.update({
   path: '/visualizations/custom',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTelemetryIndexRoute = ApiTelemetryIndexRouteImport.update({
+  id: '/api/telemetry/',
+  path: '/api/telemetry/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTelemetryDatasetRoute = ApiTelemetryDatasetRouteImport.update({
+  id: '/api/telemetry/$dataset',
+  path: '/api/telemetry/$dataset',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -171,6 +183,8 @@ export interface FileRoutesByFullPath {
   '/visualizations/compare': typeof VisualizationsCompareRoute
   '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations/': typeof VisualizationsIndexRoute
+  '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
+  '/api/telemetry/': typeof ApiTelemetryIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -195,6 +209,8 @@ export interface FileRoutesByTo {
   '/visualizations/compare': typeof VisualizationsCompareRoute
   '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations': typeof VisualizationsIndexRoute
+  '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
+  '/api/telemetry': typeof ApiTelemetryIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -221,6 +237,8 @@ export interface FileRoutesById {
   '/visualizations/compare': typeof VisualizationsCompareRoute
   '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations/': typeof VisualizationsIndexRoute
+  '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
+  '/api/telemetry/': typeof ApiTelemetryIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -247,6 +265,8 @@ export interface FileRouteTypes {
     | '/visualizations/compare'
     | '/visualizations/custom'
     | '/visualizations/'
+    | '/api/telemetry/$dataset'
+    | '/api/telemetry/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -271,6 +291,8 @@ export interface FileRouteTypes {
     | '/visualizations/compare'
     | '/visualizations/custom'
     | '/visualizations'
+    | '/api/telemetry/$dataset'
+    | '/api/telemetry'
   id:
     | '__root__'
     | '/'
@@ -296,6 +318,8 @@ export interface FileRouteTypes {
     | '/visualizations/compare'
     | '/visualizations/custom'
     | '/visualizations/'
+    | '/api/telemetry/$dataset'
+    | '/api/telemetry/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -319,6 +343,8 @@ export interface RootRouteChildren {
   VisualizationsCompareRoute: typeof VisualizationsCompareRoute
   VisualizationsCustomRoute: typeof VisualizationsCustomRoute
   VisualizationsIndexRoute: typeof VisualizationsIndexRoute
+  ApiTelemetryDatasetRoute: typeof ApiTelemetryDatasetRoute
+  ApiTelemetryIndexRoute: typeof ApiTelemetryIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -484,6 +510,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisualizationsCustomRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/telemetry/': {
+      id: '/api/telemetry/'
+      path: '/api/telemetry'
+      fullPath: '/api/telemetry/'
+      preLoaderRoute: typeof ApiTelemetryIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telemetry/$dataset': {
+      id: '/api/telemetry/$dataset'
+      path: '/api/telemetry/$dataset'
+      fullPath: '/api/telemetry/$dataset'
+      preLoaderRoute: typeof ApiTelemetryDatasetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -524,17 +564,9 @@ const rootRouteChildren: RootRouteChildren = {
   VisualizationsCompareRoute: VisualizationsCompareRoute,
   VisualizationsCustomRoute: VisualizationsCustomRoute,
   VisualizationsIndexRoute: VisualizationsIndexRoute,
+  ApiTelemetryDatasetRoute: ApiTelemetryDatasetRoute,
+  ApiTelemetryIndexRoute: ApiTelemetryIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

@@ -1,0 +1,53 @@
+name: Sync Telemetry CSVs
+
+on:
+  schedule:
+    # Every 6 hours (UTC)
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telemetry-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Collect & Upload Telemetry CSVs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Collect env data and upload CSV snapshots
+        env:
+          # Vercel REST API (store as GitHub Actions secret — never in VITE_*)
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          # GitHub REST API (built-in scoped token)
+          GITHUB_TOKEN: ${{ github.token }}
+          # Supabase Storage + read-only table row counts
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # Optional Vercel Blob storage alternative
+          TELEMETRY_STORAGE_PROVIDER: ${{ vars.TELEMETRY_STORAGE_PROVIDER || 'supabase' }}
+          TELEMETRY_SUPABASE_BUCKET: ${{ vars.TELEMETRY_SUPABASE_BUCKET || 'telemetry-csvs' }}
+          TELEMETRY_STORAGE_PREFIX: ${{ vars.TELEMETRY_STORAGE_PREFIX || 'latest' }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+        run: node --experimental-strip-types scripts/sync-telemetry.mjs
