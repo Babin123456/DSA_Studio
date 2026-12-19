@@ -128,6 +128,13 @@ export const TELEMETRY_DATASETS = {
     alwaysPrivate: true,
     columns: ANALYTICS_COLUMNS,
   },
+  vercel_speed_insights: {
+    source: "vercel",
+    description: "Daily p75 production Core Web Vitals, FCP, and TTFB from Speed Insights.",
+    fileName: "vercel_speed_insights.csv",
+    alwaysPrivate: true,
+    columns: ["bucket_start", "window_start", "window_end", "metric", "aggregation", "value", "unit"],
+  },
   github_repo: {
     source: "github",
     description: "GitHub repository summary metrics.",
