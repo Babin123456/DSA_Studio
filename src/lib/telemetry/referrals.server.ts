@@ -1,4 +1,4 @@
-import { getCookie, setCookie } from "@tanstack/react-start/server";
+import { getCookies, setCookie } from "@tanstack/react-start/server";
 import { callTelemetryRpc } from "./supabase.ts";
 
 export const REFERRAL_COOKIE = "dsa_referral";
@@ -6,7 +6,7 @@ const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const DAYS_30 = 30 * 24 * 60 * 60;
 
 function referralCookie() {
-  const [code, browserId, extra] = (getCookie(REFERRAL_COOKIE) ?? "").split(".");
+  const [code, browserId, extra] = (getCookies()[REFERRAL_COOKIE] ?? "").split(".");
   if (code && browserId && !extra && UUID.test(code) && UUID.test(browserId)) {
     return { code, browserId };
   }

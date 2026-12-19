@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   signOut: vi.fn(),
   initializeProfile: vi.fn(),
+  callTelemetryRpc: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -39,6 +40,10 @@ vi.mock("@/lib/auth/config", () => ({
 
 vi.mock("@/lib/auth/profile.server", () => ({
   initializeProfile: mocks.initializeProfile,
+}));
+
+vi.mock("@/lib/telemetry/supabase", () => ({
+  callTelemetryRpc: mocks.callTelemetryRpc,
 }));
 
 type CallbackHandler = (context: { request: Request }) => Response | Promise<Response>;
@@ -179,6 +184,25 @@ describe("OAuth callback session cookies", () => {
     expect(publishedSessionCookies()).toHaveLength(2);
 
     expect(mocks.exchangeCodeForSession).toHaveBeenCalledWith("test-code");
+    expect(mocks.callTelemetryRpc).not.toHaveBeenCalled();
+  });
+
+  it("keeps the authenticated session if referral analytics is unavailable", async () => {
+    const code = "00000000-0000-4000-8000-000000000031";
+    const browser = "00000000-0000-4000-8000-000000000042";
+    mocks.getCookies.mockReturnValue({ [verifierKey]: "test-verifier", dsa_referral: `${code}.${browser}` });
+    mocks.callTelemetryRpc.mockRejectedValue(new Error("Telemetry unavailable"));
+
+    const response = await runCallback();
+    expect(response.headers.get("Location")).toBe("/workspace");
+    expect(publishedSessionCookies()).toHaveLength(2);
+    expect(mocks.callTelemetryRpc).toHaveBeenCalledWith(
+      "record_referred_signup",
+      { p_code: code, p_browser_id: browser, p_user_id: "test-user" },
+      undefined,
+      undefined,
+      1500,
+    );
   });
 
   it("discards every session chunk when profile initialization fails", async () => {

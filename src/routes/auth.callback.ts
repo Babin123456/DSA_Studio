@@ -114,8 +114,12 @@ export const Route = createFileRoute("/auth/callback")({
             return redirectToLogin("profile_init_failed");
           }
 
-          const { recordReferredSignup } = await import("@/lib/telemetry/referrals.server");
-          await recordReferredSignup(user.id);
+          try {
+            const { recordReferredSignup } = await import("@/lib/telemetry/referrals.server");
+            await recordReferredSignup(user.id);
+          } catch {
+            // Referral telemetry is optional for a valid session.
+          }
 
           // Publish session cookies only after
           // successful profile initialization.
