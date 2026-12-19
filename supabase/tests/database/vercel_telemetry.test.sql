@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(10);
+select plan(13);
 
 select ok(
     (select relrowsecurity from pg_class where oid = 'public.vercel_telemetry_snapshots'::regclass),
@@ -66,6 +66,28 @@ select is(
     (select count(*) from public.vercel_telemetry_snapshots where project_id = 'prj_fixture'),
     2::bigint,
     'Replacing one dataset keeps the other snapshot'
+);
+select ok(
+    not has_table_privilege('anon', 'public.vercel_speed_insights', 'SELECT')
+    and not has_table_privilege('authenticated', 'public.vercel_speed_insights', 'SELECT')
+    and has_table_privilege('service_role', 'public.vercel_speed_insights', 'SELECT'),
+    'Speed Insights uses the same private access as Web Analytics'
+);
+select is(
+    public.upsert_vercel_telemetry_snapshots('prj_fixture', '2026-12-19T12:00Z', '[
+        {"dataset": "vercel_speed_insights", "rows": [{
+            "bucket_start": "2026-12-19T00:00Z", "metric": "vercel.speed_insights.lcp_ms",
+            "aggregation": "p75", "value": 1820.5, "unit": "ms"
+        }]}
+    ]'),
+    1,
+    'The scheduled upsert accepts Speed Insights'
+);
+select results_eq(
+    $$select metric, aggregation, value, unit from public.vercel_speed_insights
+      where project_id = 'prj_fixture'$$,
+    $$values ('vercel.speed_insights.lcp_ms'::text, 'p75'::text, 1820.5::double precision, 'ms'::text)$$,
+    'Speed Insights exposes named measures with their units'
 );
 
 select * from finish();

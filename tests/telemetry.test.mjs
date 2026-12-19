@@ -19,6 +19,7 @@ import {
   collectVercelDatasets,
 } from "../src/lib/telemetry/collectors.ts";
 import { syncVercelSnapshots } from "../src/lib/telemetry/supabase.ts";
+import { collectVercelSpeedInsights } from "../src/lib/telemetry/vercel-speed-insights.ts";
 
 test("CSV serializer escapes quotes/commas, neutralizes formulas, and preserves negative numbers", () => {
   const csv = serializeCsv(
@@ -50,13 +51,14 @@ test("redactSecrets strips known token formats and explicit secret values", () =
 test("auth enforces TELEMETRY_API_KEY and blocks always-private datasets from public exposure", async () => {
   const env = {
     TELEMETRY_API_KEY: "test-api-key-12345",
-    TELEMETRY_PUBLIC_DATASETS: "catalog_topics,vercel_env_metadata,vercel_analytics_countries,unknown_set",
+    TELEMETRY_PUBLIC_DATASETS: "catalog_topics,vercel_env_metadata,vercel_analytics_countries,vercel_speed_insights,unknown_set",
   };
 
   const publicSet = getPublicTelemetryDatasets(env);
   assert.equal(publicSet.has("catalog_topics"), true);
   assert.equal(publicSet.has("vercel_env_metadata"), false);
   assert.equal(publicSet.has("vercel_analytics_countries"), false);
+  assert.equal(publicSet.has("vercel_speed_insights"), false);
   assert.equal(publicSet.has("unknown_set"), false);
 
   const unauthPrivate = await authorizeTelemetryRequest(
@@ -225,9 +227,9 @@ test("configured Vercel project scopes and paginates metadata and syncs aggregat
   };
   const requested = new Set();
   const mockFetch = async (url, init) => {
-    assert.equal(init.method, "GET");
     assert.equal(init.headers.Authorization, "Bearer vercel-fixture");
     const { pathname, searchParams } = new URL(url);
+    assert.equal(init.method, pathname === "/v2/observability/query" ? "POST" : "GET");
     if (pathname === "/v2/user") return Response.json({ user: { id: "u1" } });
     assert.equal(searchParams.get("teamId"), "team_1");
     switch (pathname) {
@@ -254,6 +256,23 @@ test("configured Vercel project scopes and paginates metadata and syncs aggregat
       case "/v1/edge-config":
       case "/v1/integrations/configurations":
         return Response.json([]);
+      case "/v2/observability/query": {
+        assert.equal(init.headers["Content-Type"], "application/json");
+        const query = JSON.parse(init.body);
+        assert.deepEqual(query.scope, { type: "project", ownerId: "team_1", projectIds: ["prj_1"] });
+        assert.equal(query.filter, "environment:production");
+        assert.equal(query.aggregation, "p75");
+        assert.deepEqual(query.granularity, { days: 1 });
+        assert.equal(query.startTime, "2026-12-13T00:00:00.000Z");
+        assert.equal(query.endTime, now);
+        if (query.metric === "vercel.speed_insights.cls") {
+          return Response.json({ data: [{ timestamp: query.startTime, [`${query.metric}_p75`]: 0 }] });
+        }
+        if (query.metric === "vercel.speed_insights.lcp_ms") {
+          return Response.json({ data: [{ timestamp: query.startTime, [`p75_${query.metric.replaceAll(".", "_")}`]: "1820.5" }] });
+        }
+        return Response.json({ summary: [] });
+      }
       case "/v1/query/web-analytics/visits/aggregate":
       case "/v1/query/web-analytics/events/aggregate": {
         assert.equal(searchParams.get("projectId"), "prj_1");
@@ -298,13 +317,31 @@ test("configured Vercel project scopes and paginates metadata and syncs aggregat
     assert.deepEqual(stored.vercel_analytics_traffic, []);
     assert.equal(stored.vercel_analytics_countries[0].visitors, 5);
     assert.equal(stored.vercel_analytics_countries[0].pageviews, 8);
+    assert.deepEqual(stored.vercel_speed_insights.map(({ metric, value, unit }) => ({ metric, value, unit })), [
+      { metric: "vercel.speed_insights.cls", value: 0, unit: "score" },
+      { metric: "vercel.speed_insights.lcp_ms", value: 1820.5, unit: "ms" },
+    ]);
     assert.doesNotMatch(init.body, /RAW_SECRET|192\.0\.2\.1|team_other/);
     return Response.json(p_snapshots.length);
   });
-  assert.equal(changed, 8);
+  assert.equal(changed, 9);
 
   await assert.rejects(syncVercelSnapshots(collected, now, { ...env, VERCEL_PROJECT_ID: "another-project" },
     async () => assert.fail("Mismatched project must never write")), /Could not resolve/);
+});
+
+test("a partial Speed Insights result cannot replace a complete snapshot", async () => {
+  const result = await collectVercelSpeedInsights({
+    projectId: "prj_1",
+    ownerId: "user_1",
+    now: new Date("2026-12-19T06:00:00.000Z"),
+    query: async ({ metric }) => metric.endsWith("inp_ms")
+      ? { ok: false, message: "HTTP 403 from /v2/observability/query" }
+      : { ok: true, data: { data: [{ timestamp: "2026-12-18T00:00:00.000Z", value: 7 }] } },
+  });
+  assert.equal(result.status, "error");
+  assert.deepEqual(result.rows, []);
+  assert.match(result.note, /inp_ms.*403/);
 });
 
 test("collectCatalogDatasets computes unique problem counts per topic", () => {

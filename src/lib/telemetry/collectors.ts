@@ -5,6 +5,7 @@ import {
   type TelemetryDatasetName,
 } from "./datasets.ts";
 import { getTelemetrySupabaseConfig, getTelemetrySupabaseHeaders } from "./supabase.ts";
+import { collectVercelSpeedInsights } from "./vercel-speed-insights.ts";
 
 export interface CollectedDataset {
   dataset: TelemetryDatasetName;
@@ -72,11 +73,13 @@ async function fetchJson(
   headers: Record<string, string>,
   fetchImpl: typeof fetch,
   secrets: readonly (string | undefined)[],
+  body?: Record<string, unknown>,
 ): Promise<{ ok: true; data: Record<string, unknown> | unknown[] } | { ok: false; status: number; message: string }> {
   try {
     const response = await fetchImpl(url, {
-      method: "GET",
-      headers,
+      method: body ? "POST" : "GET",
+      headers: body ? { ...headers, "Content-Type": "application/json" } : headers,
+      body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) {
@@ -314,6 +317,7 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
   const projectList: { id: string; name: string }[] = [];
   const projectRows: Record<string, unknown>[] = [];
   let projectsRes: VercelRows;
+  let projectOwnerId = teamId;
   if (projectFilter) {
     const response = await get(`/v9/projects/${encodeURIComponent(projectFilter)}`);
     const project = response.ok ? asRecord(response.data) : null;
@@ -327,6 +331,7 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
       }));
     }
     projectsRes = { rows: [project] };
+    if (typeof project.accountId === "string") projectOwnerId = project.accountId;
   } else {
     projectsRes = await listVercelRows(get, "/v9/projects", "projects", "limit=100", false);
   }
@@ -373,7 +378,20 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
   const projectParams = new URLSearchParams({ limit: "100" });
   if (projectId) projectParams.set("projectId", projectId);
   const projectQuery = projectParams.toString();
-  const analytics = collectVercelAnalytics(get, projectId, options.now?.() ?? new Date());
+  const now = options.now?.() ?? new Date();
+  const analytics = collectVercelAnalytics(get, projectId, now);
+  const speedInsights = collectVercelSpeedInsights({
+    projectId,
+    ownerId: projectOwnerId,
+    now,
+    query: (body) => fetchJson(
+      withTeamId("/v2/observability/query", teamId),
+      headers,
+      fetchImpl,
+      secrets,
+      body,
+    ),
+  });
 
   // 3. Deployments
   const deployRes = await listVercelRows(get, "/v6/deployments", "deployments", projectQuery, Boolean(projectId));
@@ -574,7 +592,7 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
     });
   }
 
-  return [...results, ...(await analytics)];
+  return [...results, ...(await analytics), await speedInsights];
 }
 
 export async function collectGithubDatasets(options: CollectorOptions = {}): Promise<CollectedDataset[]> {

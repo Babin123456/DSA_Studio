@@ -33,6 +33,7 @@ flowchart LR
 | `vercel_analytics_countries` | Vercel | Always private | Visitors and page views by country |
 | `vercel_analytics_traffic` | Vercel | Always private | Visitors and page views by day, route, referrer hostname, device type, browser, and OS |
 | `vercel_analytics_events` | Vercel | Always private | Custom event and visitor counts by event name, where supported by the Vercel plan |
+| `vercel_speed_insights` | Vercel | Always private | Daily p75 LCP, INP, CLS, FCP, and TTFB for production |
 | `github_repo` | GitHub | API key required | Stars, forks, watchers, open issues, license |
 | `github_workflows` | GitHub | API key required | Recent GitHub Actions workflow runs |
 | `github_issues_prs` | GitHub | API key required | Recent issues and pull requests |
@@ -48,6 +49,7 @@ flowchart LR
 ### 1. Apply the Supabase migrations
 
 Apply the [storage migration](../supabase/migrations/20261219043000_create_telemetry_storage.sql) for the private `telemetry-csvs` bucket and the [Vercel telemetry migration](../supabase/migrations/20261219050000_create_vercel_telemetry.sql) for Postgres.
+Apply the [Speed Insights migration](../supabase/migrations/20261219053000_add_vercel_speed_insights.sql) to store and query the performance dataset.
 
 ### 2. Configure GitHub Actions Secrets
 
@@ -61,7 +63,9 @@ In **GitHub → Settings → Secrets and variables → Actions**, add:
 
 To store CSVs in **Vercel Blob**, set the repository variable `TELEMETRY_STORAGE_PROVIDER=vercel-blob` and add secret `BLOB_READ_WRITE_TOKEN`. Postgres writes still use the Supabase credentials.
 
-Enable [Vercel Web Analytics](https://vercel.com/docs/analytics/quickstart) for the DSA Studio project. The app already includes the client component.
+Enable [Vercel Web Analytics](https://vercel.com/docs/analytics/quickstart) and [Speed Insights](https://vercel.com/docs/speed-insights/quickstart) for the DSA Studio project. The app already includes both client components. On Hobby, Speed Insights is available for one project and the sync uses its seven-day reporting window. If an Insights query fails, the previous performance snapshot is preserved.
+
+The Hobby collector uses project metadata, aggregate Web Analytics, and Speed Insights. The full Usage dashboard is outside this sync. The Vercel CLI's CDN and compute metrics require Observability Plus, while the Hobby Usage dashboard provides its own project filter for viewing totals. [Vercel metrics feature access](https://vercel.com/docs/cli/metrics#feature-access) · [Usage dashboard](https://vercel.com/docs/pricing/manage-and-optimize-usage)
 
 `GITHUB_TOKEN` is supplied automatically by GitHub Actions.
 
@@ -97,6 +101,8 @@ where project_id = 'prj_your_dsa_studio_project'
   and dimension = 'country'
 order by visitors desc;
 ```
+
+`public.vercel_speed_insights` returns daily production p75 measurements with a UTC bucket timestamp, named metric, and unit. LCP, INP, FCP, and TTFB are in milliseconds. CLS is a unitless score.
 
 ## API Endpoints
 
