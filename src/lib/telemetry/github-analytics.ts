@@ -60,8 +60,8 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
     return response;
   }
 
-  async function read(path: string, { traffic = false, paged = false, stars = false, query = "" } = {}) {
-    const token = traffic || stars ? trafficToken ?? workflowToken : workflowToken;
+  async function read(path: string, { scoped = false, paged = false, stars = false, query = "" } = {}) {
+    const token = scoped ? trafficToken ?? workflowToken : workflowToken;
     const accept = stars ? "application/vnd.github.star+json" : "application/vnd.github+json";
     if (!paged) {
       return (await request(path, query, token, accept)).json() as Promise<unknown>;
@@ -98,7 +98,7 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
   }
 
   async function daily(kind: "views" | "clones") {
-    const response = record(await read(`traffic/${kind}`, { traffic: true, query: "?per=day" }));
+    const response = record(await read(`traffic/${kind}`, { scoped: true, query: "?per=day" }));
     return list(response[kind]).map((item) => ({
       day: timestamp(item.timestamp).slice(0, 10),
       count: number(item.count),
@@ -117,16 +117,16 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
     collect("github_traffic_views", () => daily("views"), true),
     collect("github_traffic_clones", () => daily("clones"), true),
     collect("github_traffic_referrers", async () =>
-      list(await read("traffic/popular/referrers", { traffic: true })).map((row) => ({
+      list(await read("traffic/popular/referrers", { scoped: true })).map((row) => ({
         referrer: label(row.referrer), count: number(row.count), uniques: number(row.uniques),
       })), true),
     collect("github_traffic_paths", async () =>
-      list(await read("traffic/popular/paths", { traffic: true })).map((row) => ({
+      list(await read("traffic/popular/paths", { scoped: true })).map((row) => ({
         path: label(row.path), title: typeof row.title === "string" ? row.title : "",
         count: number(row.count), uniques: number(row.uniques),
       })), true),
     collect("github_stargazers", async () => checkMembership(
-      list(await read("stargazers", { paged: true, stars: true })).map((row) => {
+      list(await read("stargazers", { scoped: true, paged: true, stars: true })).map((row) => {
         const user = record(row.user);
         return { id: String(number(user.id)), login: label(user.login), source_at: timestamp(row.starred_at) };
       }),
@@ -138,7 +138,7 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
       })),
     )),
     collect("github_subscribers", async () => checkMembership(
-      list(await read("subscribers", { paged: true })).map((row) => ({
+      list(await read("subscribers", { scoped: true, paged: true })).map((row) => ({
         id: String(number(row.id)), login: label(row.login), source_at: null,
       })),
     )),

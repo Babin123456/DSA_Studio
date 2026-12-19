@@ -56,7 +56,7 @@ Add the following under **GitHub → Settings → Secrets and variables → Acti
 - `SUPABASE_URL` — your Supabase project URL (`https://<project>.supabase.co`)
 - `SUPABASE_SERVICE_ROLE_KEY` — server-only Supabase secret key or legacy service role key for database writes and private CSVs
 - `SUPABASE_DB_URL` — the same project's Session pooler connection string from the Supabase **Connect** panel. Replace the password placeholder with the database password and percent-encode any special characters in the password.
-- `TRAFFIC_TOKEN` — a fine-grained GitHub token scoped to DSA Studio with **Administration: Read**. The sync uses it for traffic and stargazers. GitHub Actions supplies `GITHUB_TOKEN` for the other datasets.
+- `TRAFFIC_TOKEN` — a fine-grained GitHub token scoped to DSA Studio with **Administration: Read** for traffic. It also authenticates the stargazer and subscriber lists, which GitHub restricts to repository admins and collaborators. GitHub Actions supplies `GITHUB_TOKEN` for the other datasets. [GitHub stargazer access](https://docs.github.com/en/rest/activity/starring#list-stargazers) · [GitHub subscriber access](https://docs.github.com/en/rest/activity/watching#list-watchers)
 
 To store CSVs in **Vercel Blob**, set the repository variable `TELEMETRY_STORAGE_PROVIDER=vercel-blob` and add secret `BLOB_READ_WRITE_TOKEN`. Postgres writes still use the Supabase credentials.
 

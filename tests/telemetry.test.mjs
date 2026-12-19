@@ -418,7 +418,7 @@ test("GitHub traffic uses the scoped credential and only complete membership sna
     const { pathname, searchParams } = new URL(url);
     const endpoint = pathname.replace("/repos/example/dsa_studio/", "");
     seen.push(endpoint);
-    if (endpoint.startsWith("traffic/") || endpoint === "stargazers") {
+    if (endpoint.startsWith("traffic/") || endpoint === "stargazers" || endpoint === "subscribers") {
       assert.equal(init.headers.Authorization, "Bearer traffic-fixture");
     } else {
       assert.equal(init.headers.Authorization, "Bearer workflow-fixture");
