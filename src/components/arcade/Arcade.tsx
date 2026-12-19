@@ -87,32 +87,48 @@ interface GameProps {
   restart: () => void;
 }
 
+type GameStatus = "loading" | "ready" | "load-error" | "webgl-unavailable" | "context-lost";
+
 function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<Player | null>(null);
   const [paused, setPaused] = useState(false);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [status, setStatus] = useState<GameStatus>("loading");
   const [stats, update] = useState<Stats>({ score: 0 });
   const config = games[id];
 
   useEffect(() => {
     let cancelled = false;
-    function fail() {
-      if (!cancelled) setStatus("error");
+    function fail(reason: "load-error" | "webgl-unavailable" | "context-lost") {
+      if (cancelled) return;
+      if (reason === "context-lost") {
+        player.current?.dispose();
+        player.current = null;
+      }
+      setStatus(reason);
     }
     Promise.all([import("./engine"), id === "farm" ? import("./farm/farm") : null])
       .then(([{ start, scenes }, planet]) => {
         if (cancelled || !canvas.current) return;
-        player.current = start(
+        let failed = false;
+        const created = start(
           canvas.current,
           id === "farm" ? planet!.farm : scenes[id],
           update,
-          fail,
+          (reason) => {
+            failed = true;
+            fail(reason);
+          },
         );
+        if (failed) {
+          created.dispose();
+          return;
+        }
+        player.current = created;
         setStatus("ready");
         canvas.current.focus({ preventScroll: true });
       })
-      .catch(fail);
+      .catch(() => fail("load-error"));
     function autoPause() {
       if (document.hidden) setPaused(true);
     }
@@ -197,11 +213,43 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
         )}
         {(!ready || paused) && (
           <div className="arcade-overlay" role="status">
-            {status === "error" ? (
+            {status === "load-error" ? (
               <>
                 <strong>Couldn’t load the game</strong>
-                <span>Check your connection and enable WebGL 2 in your browser.</span>
-                <button onClick={restart}>Try again</button>
+                <span>
+                  Check your connection and try again.
+                  {id === "farm" ? " Your Pocket Earth save is safe." : ""}
+                </span>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button onClick={restart}>Try again</button>
+                  <button onClick={back}>All games</button>
+                </div>
+              </>
+            ) : status === "webgl-unavailable" ? (
+              <>
+                <strong>WebGL 2 isn’t available</strong>
+                <span>
+                  Your browser or device can’t run 3D games right now.
+                  {id === "farm" ? " Your Pocket Earth save is safe on this device." : ""}
+                </span>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button onClick={back}>All games</button>
+                  <Dialog.Close>Back to workspace</Dialog.Close>
+                </div>
+              </>
+            ) : status === "context-lost" ? (
+              <>
+                <strong>Graphics context was lost</strong>
+                <span>
+                  Your browser reset the 3D display.
+                  {id === "farm"
+                    ? " Your crops, coins, city upgrades, and ferry timers are saved."
+                    : ""}
+                </span>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button onClick={restart}>Restore display</button>
+                  <button onClick={back}>All games</button>
+                </div>
               </>
             ) : status === "loading" ? (
               "Loading game…"

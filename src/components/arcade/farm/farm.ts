@@ -7,9 +7,11 @@ import {
   newGarden,
   readGarden,
   route,
+  saveGarden,
   saveKey,
   sites,
   tend,
+  updateGarden,
   weather,
   yieldAt,
   type FarmAction,
@@ -37,15 +39,18 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
   mist.renderOrder = 100;
   scene.add(mist);
   let garden = readGarden() ?? newGarden(Date.now());
-  let saved = true;
-  function save() {
-    try {
-      localStorage.setItem(saveKey, JSON.stringify(garden));
-    } catch {
-      saved = false;
+  let saved = saveGarden(garden);
+  let disposed = false;
+  function syncFromStorage(event: StorageEvent) {
+    if (disposed || (event.key !== null && event.key !== saveKey)) return;
+    if (!saved) return;
+    const latest = readGarden();
+    if (latest) {
+      garden = latest;
+      report(Date.now());
     }
   }
-  save();
+  window.addEventListener("storage", syncFromStorage);
 
   let index = 0,
     zoomed = false,
@@ -118,20 +123,28 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
       tab = command;
       focus();
     } else {
-      const current = saved ? (readGarden() ?? garden) : garden;
-      const next =
-        command === "dispatch" || command === "collect" || command === "build"
-          ? manage(current, index, command, now)
-          : tend(current, index, command, weather(current.epoch, now).growth);
-      garden = next;
-      if (next !== current) {
-        save();
-        if (command === "dispatch" || command === "build") {
-          zoomed = true;
-          focus();
+      const targetIndex = index;
+      void updateGarden(
+        (current) =>
+          command === "dispatch" || command === "collect" || command === "build"
+            ? manage(current, targetIndex, command, now)
+            : tend(current, targetIndex, command, weather(current.epoch, now).growth),
+        garden,
+        saved,
+      ).then((result) => {
+        if (disposed) return;
+        garden = result.garden;
+        saved = result.saved;
+        if (result.changed) {
+          if (command === "dispatch" || command === "build") {
+            zoomed = true;
+            focus();
+          }
+          tone(440, 0.55, 880);
         }
-        tone(440, 0.55, 880);
-      }
+        report(Date.now());
+      });
+      return;
     }
     report(now);
   }
@@ -141,6 +154,8 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
     action,
     shadows: true,
     dispose() {
+      disposed = true;
+      window.removeEventListener("storage", syncFromStorage);
       earth.dispose();
       city.dispose();
     },

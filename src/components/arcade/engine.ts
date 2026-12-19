@@ -7,14 +7,33 @@ import type { GameScene, World } from "./scene";
 
 export const scenes = { bloom, stack, rush };
 
+export type FailureReason = "webgl-unavailable" | "context-lost";
+
+const noopPlayer: Player = {
+  action() {},
+  pause() {},
+  sound() {},
+  dispose() {},
+};
+
 export function start(
   canvas: HTMLCanvasElement,
   createScene: (world: World) => GameScene,
   update: (stats: Stats) => void,
-  fail: () => void,
+  fail: (reason: FailureReason) => void,
 ): Player {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  let gl: WebGL2RenderingContext | null = null;
+  try {
+    gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
+  } catch {
+    gl = null;
+  }
+  if (!gl) {
+    fail("webgl-unavailable");
+    return noopPlayer;
+  }
+  const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true, alpha: false });
   const scene = new T.Scene();
   let audio: AudioContext | undefined;
   let enabled = false;
@@ -103,23 +122,32 @@ export function start(
     unlock();
     game.key(event.code);
   }
+  let contextLost = false;
+  function onContextLost(event: Event) {
+    event.preventDefault();
+    if (contextLost) return;
+    contextLost = true;
+    cancelAnimationFrame(frame);
+    void audio?.suspend();
+    fail("context-lost");
+  }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   canvas.addEventListener("keydown", key);
   canvas.addEventListener("pointerdown", pointer);
   canvas.addEventListener("pointermove", pointer);
   if (game.release) canvas.addEventListener("pointerup", pointer);
-  canvas.addEventListener("webglcontextlost", fail);
+  canvas.addEventListener("webglcontextlost", onContextLost);
   resize();
   frame = requestAnimationFrame(animate);
   return {
     action(command) {
-      if (paused) return;
+      if (paused || contextLost) return;
       unlock();
       game.action?.(command);
     },
     pause(value) {
-      if (value === paused) return;
+      if (value === paused || contextLost) return;
       paused = value;
       if (paused) cancelAnimationFrame(frame);
       else {
@@ -137,7 +165,7 @@ export function start(
       canvas.removeEventListener("pointerdown", pointer);
       canvas.removeEventListener("pointermove", pointer);
       canvas.removeEventListener("pointerup", pointer);
-      canvas.removeEventListener("webglcontextlost", fail);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       void audio?.close();
       game.dispose?.();
       const resources = new Set<T.BufferGeometry | T.Material>();

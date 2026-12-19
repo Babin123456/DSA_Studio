@@ -19,6 +19,7 @@ interface Plot {
   planted: number;
 }
 export interface Garden {
+  version?: number;
   epoch: number;
   coins: number;
   plots: (Plot | null)[];
@@ -135,6 +136,7 @@ export function readGarden(): Garden | null {
     if (!raw) return null;
     const data: Garden = JSON.parse(raw);
     if (
+      (data.version !== undefined && (!Number.isSafeInteger(data.version) || data.version < 0)) ||
       !Number.isSafeInteger(data.epoch) ||
       !Number.isSafeInteger(data.coins) ||
       data.coins < 0 ||
@@ -167,6 +169,48 @@ export function readGarden(): Garden | null {
   } catch {
     return null;
   }
+}
+
+export function saveGarden(garden: Garden): boolean {
+  try {
+    localStorage.setItem(saveKey, JSON.stringify(garden));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface GardenUpdateResult {
+  garden: Garden;
+  changed: boolean;
+  saved: boolean;
+}
+
+/**
+ * Serialize Pocket Earth read-modify-write updates across tabs using Web Locks
+ * when available, and bump `version` on each committed change. Falls back to
+ * in-memory updates when browser storage is unavailable.
+ */
+export async function updateGarden(
+  mutate: (current: Garden) => Garden,
+  fallback: Garden,
+  useStorage: boolean,
+): Promise<GardenUpdateResult> {
+  const apply = (): GardenUpdateResult => {
+    const current = useStorage ? (readGarden() ?? fallback) : fallback;
+    const next = mutate(current);
+    if (next === current) {
+      return { garden: current, changed: false, saved: useStorage };
+    }
+    const versioned: Garden = { ...next, version: (current.version ?? 0) + 1 };
+    const saved = useStorage ? saveGarden(versioned) : false;
+    return { garden: versioned, changed: true, saved };
+  };
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  if (useStorage && locks && typeof locks.request === "function") {
+    return locks.request(saveKey, apply);
+  }
+  return apply();
 }
 
 // Count the first 18 seconds of every minute twice, including while the app is closed.

@@ -1,0 +1,133 @@
+/**
+ * Cross-tab concurrency, idempotency, and unavailable-storage tests for
+ * src/components/arcade/farm/garden.ts.
+ *
+ * Run with: node --experimental-strip-types tests/pocket-earth-cross-tab.test.mjs
+ */
+
+import assert from "node:assert/strict";
+import {
+  manage,
+  newGarden,
+  readGarden,
+  saveKey,
+  tend,
+  updateGarden,
+  weather,
+} from "../src/components/arcade/farm/garden.ts";
+
+let data = {};
+let failWrites = false;
+let queue = [];
+
+globalThis.localStorage = {
+  getItem: (k) => (k in data ? data[k] : null),
+  setItem: (k, v) => {
+    if (failWrites) throw new Error("QuotaExceededError");
+    data[k] = String(v);
+  },
+};
+
+const locks = {
+  request: (_name, fn) =>
+    new Promise((resolve) => {
+      queue.push(() => resolve(fn()));
+    }),
+};
+
+const grantAll = () => {
+  while (queue.length) queue.shift()();
+};
+
+Object.defineProperty(globalThis, "navigator", { value: { locks }, configurable: true });
+
+let passed = 0;
+let failed = 0;
+
+async function test(name, fn) {
+  data = {};
+  failWrites = false;
+  queue = [];
+  try {
+    await fn();
+    console.log(`  PASS: ${name}`);
+    passed++;
+  } catch (err) {
+    console.error(`  FAIL: ${name}\n    ${err.message}`);
+    failed++;
+  }
+}
+
+await test("simultaneous harvests from two tabs keep both collections", async () => {
+  const now = 1_000_000;
+  const start = newGarden(now);
+  // Field 0 (wheat, 45s) and field 1 (carrots, 240s) both have stored harvests.
+  start.plots[1] = { crop: "carrots", planted: -240 };
+  data[saveKey] = JSON.stringify(start);
+  const growth = weather(start.epoch, now).growth;
+
+  const p1 = updateGarden((g) => tend(g, 0, "wheat", growth), start, true);
+  const p2 = updateGarden((g) => tend(g, 1, "carrots", growth), start, true);
+  grantAll();
+
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.equal(r1.changed, true);
+  assert.equal(r2.changed, true);
+  const saved = readGarden();
+  assert.equal(saved.coins, 6 + 24);
+  assert.equal(saved.version, 2);
+});
+
+await test("simultaneous wind park purchases with 12 coins only succeed once", async () => {
+  const now = 1_000_000;
+  const start = newGarden(now);
+  start.coins = 12;
+  start.cities[2] = { level: 0, departed: now - 5_000 }; // active voyage survives
+  data[saveKey] = JSON.stringify(start);
+
+  const p1 = updateGarden((g) => manage(g, 0, "build", now), start, true);
+  const p2 = updateGarden((g) => manage(g, 1, "build", now), start, true);
+  grantAll();
+
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.equal(r1.changed, true);
+  assert.equal(r2.changed, false);
+  const saved = readGarden();
+  assert.equal(saved.coins, 0);
+  assert.equal(saved.cities[0].level, 1);
+  assert.equal(saved.cities[1].level, 0);
+  assert.equal(saved.cities[2].departed, now - 5_000);
+});
+
+await test("repeated collection of the same harvest is idempotent", async () => {
+  const now = 1_000_000;
+  const start = newGarden(now);
+  data[saveKey] = JSON.stringify(start);
+  const growth = weather(start.epoch, now).growth;
+
+  const p1 = updateGarden((g) => tend(g, 0, "wheat", growth), start, true);
+  const p2 = updateGarden((g) => tend(g, 0, "wheat", growth), start, true);
+  grantAll();
+
+  const [r1, r2] = await Promise.all([p1, p2]);
+  assert.equal(r1.changed, true);
+  assert.equal(r2.changed, false);
+  assert.equal(readGarden().coins, 6);
+});
+
+await test("keeps playing in memory when storage writes fail", async () => {
+  const now = 1_000_000;
+  const start = newGarden(now);
+  failWrites = true;
+  const growth = weather(start.epoch, now).growth;
+
+  const p = updateGarden((g) => tend(g, 0, "wheat", growth), start, true);
+  grantAll();
+  const res = await p;
+  assert.equal(res.changed, true);
+  assert.equal(res.saved, false);
+  assert.equal(res.garden.coins, 6);
+});
+
+console.log(`\n${passed} passed, ${failed} failed\n`);
+if (failed) process.exit(1);
