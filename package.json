@@ -18,6 +18,8 @@
     "test:auth": "node --test tests/auth-redirect.test.mjs tests/auth-state.test.mjs tests/protected-route.test.mjs tests/profile-init.test.mjs && npm run test:auth:components",
     "test:auth:components": "vitest run --config vitest.config.ts",
     "test:security": "node --test tests/issue-claim.test.mjs tests/response-security.test.mjs",
+    "test:telemetry": "node --experimental-strip-types --test tests/telemetry.test.mjs",
+    "telemetry:dry-run": "node --experimental-strip-types scripts/sync-telemetry.mjs --dry-run",
     "test:browser": "playwright test"
   },
   "dependencies": {

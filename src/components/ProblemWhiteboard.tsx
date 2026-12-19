@@ -131,7 +131,7 @@ function WhiteboardEditor({
   );
   const { setWhiteboard } = useProgressActions();
   const dialogRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const nativeFullscreen = useRef(false);
   const [fullscreen, setFullscreen] = useState(false);
   const activeStrokeRef = useRef<WhiteboardStroke | null>(null);
@@ -178,7 +178,6 @@ function WhiteboardEditor({
   }, []);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
     if (!canvas) return;
 
     const render = () => {
@@ -189,7 +188,7 @@ function WhiteboardEditor({
     const observer = new ResizeObserver(render);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [strokes, isDark]);
+  }, [canvas, strokes, isDark]);
 
   useEffect(() => {
     if (saved === lastSavedRef.current || saveState !== "idle") return;
@@ -215,7 +214,7 @@ function WhiteboardEditor({
     setQueuedDrawing(null);
     if (serialized === null) {
       setStatus("The board is full. Undo a stroke or clear the board before drawing more.");
-      if (canvasRef.current) redraw(canvasRef.current, strokes, isDark);
+      if (canvas) redraw(canvas, strokes, isDark);
       return;
     }
 
@@ -497,7 +496,7 @@ function WhiteboardEditor({
         )}
 
         <canvas
-          ref={canvasRef}
+          ref={setCanvas}
           aria-label={`Whiteboard for ${problemId}`}
           className={cn(
             "w-full touch-none rounded-lg border border-border bg-[var(--canvas)]",

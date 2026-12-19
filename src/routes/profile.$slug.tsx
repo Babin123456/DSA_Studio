@@ -13,6 +13,7 @@ import { ProfileConnections } from "@/components/profile/ProfileConnections";
 import { CardStudio, type SavedCard } from "@/components/profile/CardStudio";
 import { ProfileDetailsEditor } from "@/components/profile/ProfileDetailsEditor";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -161,6 +162,19 @@ function PublicCardContent() {
     retry: false,
     queryFn: () => fetchPublishedCardStats({ data: profileId! }),
   });
+  const referral = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await getSupabaseBrowserClient().rpc("get_or_create_referral_code");
+      if (error || typeof data !== "string") throw new Error("Could not create a referral link.");
+      const url = new URL(`/r/${data}`, window.location.origin).href;
+      try {
+        await navigator.clipboard.writeText(url);
+        return { url, copied: true };
+      } catch {
+        return { url, copied: false };
+      }
+    },
+  });
   if (profile.isPending) return <p role="status">Loading profile…</p>;
   if (profile.isError && !profile.data)
     return (
@@ -242,9 +256,14 @@ function PublicCardContent() {
         createdAt={row.created_at}
         action={
           owner ? (
-            <Button size="sm" variant="outline" onClick={(event) => openEditor(event, "profile")}>
-              <Pencil /> Edit profile
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={(event) => openEditor(event, "profile")}>
+                <Pencil /> Edit profile
+              </Button>
+              <Button size="sm" variant="outline" disabled={referral.isPending} onClick={() => referral.mutate()}>
+                Copy referral link
+              </Button>
+            </div>
           ) : !canFollow ? null : user ? (
             <Button
               size="sm"
@@ -264,6 +283,18 @@ function PublicCardContent() {
           )
         }
       >
+        {owner && referral.isError && (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            Could not create a referral link. Try again.
+          </p>
+        )}
+        {owner && referral.data && (
+          referral.data.copied ? (
+            <p role="status" className="mt-2 text-sm">Referral link copied.</p>
+          ) : (
+            <Input readOnly value={referral.data.url} aria-label="Referral link" onFocus={(event) => event.target.select()} />
+          )
+        )}
         <ProfileConnections
           key={row.profile_id}
           profileId={row.profile_id}
