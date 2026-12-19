@@ -40,7 +40,7 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
   const repository = githubRepository(env);
-  const trafficToken = env.GITHUB_TRAFFIC_TOKEN?.trim();
+  const trafficToken = env.TRAFFIC_TOKEN?.trim();
   const workflowToken = env.GITHUB_TOKEN?.trim();
 
   async function request(path: string, query: string, token: string | undefined, accept: string) {
@@ -87,7 +87,7 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
         ...item,
         status: "skipped",
         rows: [],
-        note: repository ? "Set GITHUB_TRAFFIC_TOKEN with repository Administration read access." : "GITHUB_REPOSITORY is not configured.",
+        note: repository ? "Set TRAFFIC_TOKEN with repository Administration read access." : "GITHUB_REPOSITORY is not configured.",
       };
     }
     try {

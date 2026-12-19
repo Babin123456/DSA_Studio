@@ -9,6 +9,7 @@ import {
   getPublicTelemetryDatasets,
 } from "../src/lib/telemetry/auth.ts";
 import {
+  ensureTelemetryStorageBucket,
   getTelemetryStorageConfig,
   readTelemetryObject,
   resolveDatasetObjectKey,
@@ -140,6 +141,40 @@ test("storage adapter validates dataset names and builds authenticated Supabase 
     "https://demo.supabase.co/storage/v1/object/authenticated/telemetry-csvs/latest/vercel_projects.csv",
   );
   assert.equal(read?.content, "id,name\r\np1,Demo\r\n");
+});
+
+test("the sync creates a missing telemetry bucket privately and rejects a public bucket", async () => {
+  const config = getTelemetryStorageConfig({
+    SUPABASE_URL: "https://demo.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "sb_secret_fixture_123456",
+  });
+  assert.ok(config);
+  let bucket;
+  let creates = 0;
+  const mockFetch = async (url, init) => {
+    assert.equal(url, "https://demo.supabase.co/storage/v1/bucket");
+    assert.equal(init.headers.apikey, "sb_secret_fixture_123456");
+    if (init.method !== "POST") return Response.json(bucket ? [bucket] : []);
+
+    creates++;
+    bucket = JSON.parse(init.body);
+    assert.deepEqual(bucket, {
+      id: "telemetry-csvs",
+      name: "telemetry-csvs",
+      public: false,
+      file_size_limit: 10485760,
+      allowed_mime_types: ["text/csv", "application/json"],
+    });
+    return Response.json({ name: bucket.name });
+  };
+
+  await ensureTelemetryStorageBucket(config, mockFetch);
+  await ensureTelemetryStorageBucket(config, mockFetch);
+  assert.equal(creates, 1);
+
+  bucket.public = true;
+  await assert.rejects(ensureTelemetryStorageBucket(config, mockFetch), /must exist and be private/);
+  assert.equal(creates, 1);
 });
 
 test("collectVercelDatasets masks email and strips secret env var values", async () => {
@@ -373,7 +408,7 @@ test("GitHub traffic uses the scoped credential and only complete membership sna
   const env = {
     GITHUB_REPOSITORY: "Example/DSA_Studio",
     GITHUB_TOKEN: "workflow-fixture",
-    GITHUB_TRAFFIC_TOKEN: "traffic-fixture",
+    TRAFFIC_TOKEN: "traffic-fixture",
     SUPABASE_URL: "https://demo.supabase.co",
     SUPABASE_SERVICE_ROLE_KEY: "sb_secret_fixture_123456",
   };

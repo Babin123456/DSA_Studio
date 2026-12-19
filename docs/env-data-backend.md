@@ -46,21 +46,17 @@ flowchart LR
 
 ## Setup
 
-### 1. Apply the Supabase migrations
+### 1. Configure GitHub Actions Secrets
 
-Apply the [storage migration](../supabase/migrations/20261219043000_create_telemetry_storage.sql) for the private `telemetry-csvs` bucket and the [Vercel telemetry migration](../supabase/migrations/20261219050000_create_vercel_telemetry.sql) for Postgres.
-Apply the [Speed Insights migration](../supabase/migrations/20261219053000_add_vercel_speed_insights.sql) to store and query the performance dataset.
-Apply the GitHub telemetry, referral analytics, and GitHub webhook migrations in [the migrations directory](../supabase/migrations/).
-
-### 2. Configure GitHub Actions Secrets
-
-In **GitHub → Settings → Secrets and variables → Actions**, add:
+Add the following under **GitHub → Settings → Secrets and variables → Actions**.
 
 - `VERCEL_TOKEN` — your Vercel personal/team access token (`vcp_...`)
 - `VERCEL_TEAM_ID` — set the owning team ID for a team-owned project
 - `VERCEL_PROJECT_ID` — set DSA Studio's project ID to enable Web Analytics collection and Postgres writes
 - `SUPABASE_URL` — your Supabase project URL (`https://<project>.supabase.co`)
 - `SUPABASE_SERVICE_ROLE_KEY` — server-only Supabase secret key or legacy service role key for database writes and private CSVs
+- `SUPABASE_DB_URL` — the same project's Session pooler connection string from the Supabase **Connect** panel. Replace the password placeholder with the database password and percent-encode any special characters in the password.
+- `TRAFFIC_TOKEN` — a fine-grained GitHub token scoped to DSA Studio with **Administration: Read**. The sync uses it for traffic and stargazers. GitHub Actions supplies `GITHUB_TOKEN` for the other datasets.
 
 To store CSVs in **Vercel Blob**, set the repository variable `TELEMETRY_STORAGE_PROVIDER=vercel-blob` and add secret `BLOB_READ_WRITE_TOKEN`. Postgres writes still use the Supabase credentials.
 
@@ -68,9 +64,11 @@ Enable [Vercel Web Analytics](https://vercel.com/docs/analytics/quickstart) and 
 
 The Hobby collector uses project metadata, aggregate Web Analytics, and Speed Insights. The full Usage dashboard is outside this sync. The Vercel CLI's CDN and compute metrics require Observability Plus, while the Hobby Usage dashboard provides its own project filter for viewing totals. [Vercel metrics feature access](https://vercel.com/docs/cli/metrics#feature-access) · [Usage dashboard](https://vercel.com/docs/pricing/manage-and-optimize-usage)
 
-`GITHUB_TOKEN` is supplied automatically by GitHub Actions.
+### 2. Deploy the schema and backfill telemetry
 
-Set `GITHUB_TRAFFIC_TOKEN` as a GitHub Actions secret using a fine-grained token restricted to DSA Studio with **Administration: Read** access. The sync uses it for traffic and stargazers. The built-in token is used for the other GitHub datasets.
+Run **Sync Telemetry CSVs** with **Apply pending Supabase migrations before syncing** selected. The workflow uses `SUPABASE_DB_URL` to apply the versioned migrations, then collects and writes the available data. Changes to migrations merged into `main` trigger the same sequence. [Supabase migration deployment](https://supabase.com/docs/guides/deployment/database-migrations)
+
+Scheduled runs use the API credentials to refresh the Postgres datasets and publish CSVs. The sync creates the default private `telemetry-csvs` bucket if it is missing. If you configure a custom Supabase bucket, create it as private before running the workflow.
 
 ### 3. Configure Vercel Server Environment Variables
 

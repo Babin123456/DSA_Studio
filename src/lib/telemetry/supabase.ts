@@ -63,7 +63,7 @@ async function syncSnapshots(
     env.VERCEL_TOKEN,
     env.SUPABASE_SERVICE_ROLE_KEY,
     env.GITHUB_TOKEN,
-    env.GITHUB_TRAFFIC_TOKEN,
+    env.TRAFFIC_TOKEN,
     env.BLOB_READ_WRITE_TOKEN,
     env.TELEMETRY_API_KEY,
   ].map((secret) => secret?.trim());
@@ -108,6 +108,12 @@ export async function callTelemetryRpc(
     body: JSON.stringify(args),
     signal: AbortSignal.timeout(timeout),
   });
-  if (!response.ok) throw new Error(`Supabase telemetry database write failed (HTTP ${response.status}).`);
+  if (!response.ok) {
+    const body = response.status === 404 ? await response.json().catch(() => null) : null;
+    if (body?.code === "PGRST202") {
+      throw new Error(`Supabase RPC ${name} is unavailable. Apply the pending Supabase migrations.`);
+    }
+    throw new Error(`Supabase telemetry database write failed (HTTP ${response.status}).`);
+  }
   return response.json();
 }
