@@ -66,7 +66,7 @@ The Hobby collector uses project metadata, aggregate Web Analytics, and Speed In
 
 ### 2. Deploy the schema and backfill telemetry
 
-Run **Sync Telemetry CSVs** with **Apply pending Supabase migrations before syncing** selected. The workflow uses `SUPABASE_DB_URL` to apply the versioned migrations, then collects and writes the available data. Changes to migrations merged into `main` trigger the same sequence. [Supabase migration deployment](https://supabase.com/docs/guides/deployment/database-migrations)
+Run **Sync Telemetry CSVs** with **Apply pending Supabase telemetry migrations before syncing** selected. The workflow uses `SUPABASE_DB_URL` to apply the versioned telemetry migrations, then collects and writes the available data. Changes to telemetry migrations merged into `main` trigger the same sequence. The CLI records each applied migration in Supabase's migration history. [Supabase migration deployment](https://supabase.com/docs/guides/deployment/database-migrations)
 
 Scheduled runs use the API credentials to refresh the Postgres datasets and publish CSVs. The sync creates the default private `telemetry-csvs` bucket if it is missing. If you configure a custom Supabase bucket, create it as private before running the workflow.
 

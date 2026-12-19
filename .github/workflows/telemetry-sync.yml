@@ -5,14 +5,17 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/telemetry-sync.yml"
-      - "supabase/migrations/**"
+      - "scripts/deploy-telemetry-migrations.sh"
+      - "supabase/migrations/*_telemetry*.sql"
+      - "supabase/migrations/*_add_vercel_speed_insights.sql"
+      - "supabase/migrations/*_create_referral_analytics.sql"
   schedule:
     # Twice per hour (UTC), away from the top-of-hour queue.
     - cron: "17,47 * * * *"
   workflow_dispatch:
     inputs:
       apply_migrations:
-        description: Apply pending Supabase migrations before syncing
+        description: Apply pending Supabase telemetry migrations before syncing
         type: boolean
         default: false
 
@@ -65,16 +68,11 @@ jobs:
         if: steps.credentials.outputs.ready == 'true' && (github.event_name == 'push' || inputs.apply_migrations)
         run: npm install -g supabase@3.5.0
 
-      - name: Apply pending Supabase migrations
+      - name: Apply pending Supabase telemetry migrations
         if: steps.credentials.outputs.ready == 'true' && (github.event_name == 'push' || inputs.apply_migrations)
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: |
-          if [[ -z "$SUPABASE_DB_URL" ]]; then
-            echo "::error::Set SUPABASE_DB_URL to the Supabase Session pooler connection string."
-            exit 1
-          fi
-          supabase db push --yes --remote="$SUPABASE_DB_URL"
+        run: bash scripts/deploy-telemetry-migrations.sh
 
       - name: Install dependencies
         if: steps.credentials.outputs.ready == 'true'
