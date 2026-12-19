@@ -9,6 +9,7 @@ import {
   getPublicTelemetryDatasets,
 } from "../src/lib/telemetry/auth.ts";
 import {
+  ensureTelemetryStorageBucket,
   getTelemetryStorageConfig,
   readTelemetryObject,
   resolveDatasetObjectKey,
@@ -142,6 +143,40 @@ test("storage adapter validates dataset names and builds authenticated Supabase 
   assert.equal(read?.content, "id,name\r\np1,Demo\r\n");
 });
 
+test("the sync creates a missing telemetry bucket privately and rejects a public bucket", async () => {
+  const config = getTelemetryStorageConfig({
+    SUPABASE_URL: "https://demo.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "sb_secret_fixture_123456",
+  });
+  assert.ok(config);
+  let bucket;
+  let creates = 0;
+  const mockFetch = async (url, init) => {
+    assert.equal(url, "https://demo.supabase.co/storage/v1/bucket");
+    assert.equal(init.headers.apikey, "sb_secret_fixture_123456");
+    if (init.method !== "POST") return Response.json(bucket ? [bucket] : []);
+
+    creates++;
+    bucket = JSON.parse(init.body);
+    assert.deepEqual(bucket, {
+      id: "telemetry-csvs",
+      name: "telemetry-csvs",
+      public: false,
+      file_size_limit: 10485760,
+      allowed_mime_types: ["text/csv", "application/json"],
+    });
+    return Response.json({ name: bucket.name });
+  };
+
+  await ensureTelemetryStorageBucket(config, mockFetch);
+  await ensureTelemetryStorageBucket(config, mockFetch);
+  assert.equal(creates, 1);
+
+  bucket.public = true;
+  await assert.rejects(ensureTelemetryStorageBucket(config, mockFetch), /must exist and be private/);
+  assert.equal(creates, 1);
+});
+
 test("collectVercelDatasets masks email and strips secret env var values", async () => {
   const mockFetch = async (url) => {
     const pathname = new URL(url).pathname;
@@ -263,9 +298,10 @@ test("configured Vercel project scopes and paginates metadata and syncs aggregat
         assert.equal(init.headers["Content-Type"], "application/json");
         const query = JSON.parse(init.body);
         assert.deepEqual(query.scope, { type: "project", ownerId: "team_1", projectIds: ["prj_1"] });
-        assert.equal(query.filter, "environment:production");
+        assert.equal(query.filter, "environment eq 'production'");
         assert.equal(query.aggregation, "p75");
         assert.deepEqual(query.granularity, { days: 1 });
+        assert.equal(query.limit, 10);
         assert.equal(query.startTime, "2026-12-13T00:00:00.000Z");
         assert.equal(query.endTime, now);
         if (query.metric === "vercel.speed_insights.cls") {
@@ -373,7 +409,7 @@ test("GitHub traffic uses the scoped credential and only complete membership sna
   const env = {
     GITHUB_REPOSITORY: "Example/DSA_Studio",
     GITHUB_TOKEN: "workflow-fixture",
-    GITHUB_TRAFFIC_TOKEN: "traffic-fixture",
+    TRAFFIC_TOKEN: "traffic-fixture",
     SUPABASE_URL: "https://demo.supabase.co",
     SUPABASE_SERVICE_ROLE_KEY: "sb_secret_fixture_123456",
   };
@@ -382,7 +418,7 @@ test("GitHub traffic uses the scoped credential and only complete membership sna
     const { pathname, searchParams } = new URL(url);
     const endpoint = pathname.replace("/repos/example/dsa_studio/", "");
     seen.push(endpoint);
-    if (endpoint.startsWith("traffic/") || endpoint === "stargazers") {
+    if (endpoint.startsWith("traffic/") || endpoint === "stargazers" || endpoint === "subscribers") {
       assert.equal(init.headers.Authorization, "Bearer traffic-fixture");
     } else {
       assert.equal(init.headers.Authorization, "Bearer workflow-fixture");
@@ -408,10 +444,12 @@ test("GitHub traffic uses the scoped credential and only complete membership sna
       });
     }
     if (endpoint === "forks") return new Response(null, { status: 503 });
+    if (endpoint === "subscribers") return new Response(null, { status: 403 });
     if (endpoint === "languages") return Response.json({ TypeScript: 100 });
     return Response.json([]);
   } });
   assert.equal(seen.filter((path) => path === "stargazers").length, 2);
+  assert.equal(datasets.find(({ dataset }) => dataset === "github_subscribers")?.status, "skipped");
 
   const updated = await syncGithubSnapshots(datasets, collectedAt, env, async (url, init) => {
     assert.equal(url, "https://demo.supabase.co/rest/v1/rpc/upsert_github_telemetry");
@@ -421,9 +459,10 @@ test("GitHub traffic uses the scoped credential and only complete membership sna
     assert.deepEqual(rows.github_traffic_clones, [{ day: "2026-12-18", count: 11, uniques: 5 }]);
     assert.deepEqual(rows.github_stargazers.map((row) => row.login), ["one", "two"]);
     assert.equal(rows.github_forks, undefined);
+    assert.equal(rows.github_subscribers, undefined);
     return Response.json(payload.p_snapshots.length);
   });
-  assert.equal(updated, 9);
+  assert.equal(updated, 8);
 });
 
 test("GitHub star deletions are recorded only for signed deliveries on the configured repository", async () => {

@@ -54,8 +54,9 @@ export async function collectVercelSpeedInsights({
       scope: { type: "project", ownerId, projectIds: [projectId] },
       metric,
       aggregation: "p75",
-      filter: "environment:production",
+      filter: "environment eq 'production'",
       granularity: { days: 1 },
+      limit: 10,
       startTime,
       endTime,
     });

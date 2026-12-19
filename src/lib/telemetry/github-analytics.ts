@@ -36,11 +36,13 @@ export function githubRepository(env: Record<string, string | undefined>): strin
 
 const API_VERSION = "2022-11-28";
 
+class GithubMembershipAccessDenied extends Error {}
+
 export async function collectGithubAnalytics(options: CollectorOptions = {}): Promise<CollectedDataset[]> {
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
   const repository = githubRepository(env);
-  const trafficToken = env.GITHUB_TRAFFIC_TOKEN?.trim();
+  const trafficToken = env.TRAFFIC_TOKEN?.trim();
   const workflowToken = env.GITHUB_TOKEN?.trim();
 
   async function request(path: string, query: string, token: string | undefined, accept: string) {
@@ -55,13 +57,21 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
       },
       signal: AbortSignal.timeout(15_000),
     });
+    if (
+      response.status === 403 &&
+      (path === "stargazers" || path === "subscribers") &&
+      response.headers.get("x-ratelimit-remaining") !== "0" &&
+      !response.headers.has("retry-after")
+    ) {
+      throw new GithubMembershipAccessDenied(`GitHub denied access to ${path} with the configured credential.`);
+    }
     if (!response.ok) throw new Error(`HTTP ${response.status} from GitHub ${path}.`);
     if (response.status === 202) throw new Error(`GitHub is preparing ${path} statistics.`);
     return response;
   }
 
-  async function read(path: string, { traffic = false, paged = false, stars = false, query = "" } = {}) {
-    const token = traffic || stars ? trafficToken ?? workflowToken : workflowToken;
+  async function read(path: string, { scoped = false, paged = false, stars = false, query = "" } = {}) {
+    const token = scoped ? trafficToken ?? workflowToken : workflowToken;
     const accept = stars ? "application/vnd.github.star+json" : "application/vnd.github+json";
     if (!paged) {
       return (await request(path, query, token, accept)).json() as Promise<unknown>;
@@ -87,18 +97,21 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
         ...item,
         status: "skipped",
         rows: [],
-        note: repository ? "Set GITHUB_TRAFFIC_TOKEN with repository Administration read access." : "GITHUB_REPOSITORY is not configured.",
+        note: repository ? "Set TRAFFIC_TOKEN with repository Administration read access." : "GITHUB_REPOSITORY is not configured.",
       };
     }
     try {
       return { ...item, status: "ok", rows: await load(), note: "" };
     } catch (error) {
+      if (error instanceof GithubMembershipAccessDenied) {
+        return { ...item, status: "skipped", rows: [], note: error.message };
+      }
       return { ...item, status: "error", rows: [], note: error instanceof Error ? error.message : "GitHub collection failed." };
     }
   }
 
   async function daily(kind: "views" | "clones") {
-    const response = record(await read(`traffic/${kind}`, { traffic: true, query: "?per=day" }));
+    const response = record(await read(`traffic/${kind}`, { scoped: true, query: "?per=day" }));
     return list(response[kind]).map((item) => ({
       day: timestamp(item.timestamp).slice(0, 10),
       count: number(item.count),
@@ -117,16 +130,16 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
     collect("github_traffic_views", () => daily("views"), true),
     collect("github_traffic_clones", () => daily("clones"), true),
     collect("github_traffic_referrers", async () =>
-      list(await read("traffic/popular/referrers", { traffic: true })).map((row) => ({
+      list(await read("traffic/popular/referrers", { scoped: true })).map((row) => ({
         referrer: label(row.referrer), count: number(row.count), uniques: number(row.uniques),
       })), true),
     collect("github_traffic_paths", async () =>
-      list(await read("traffic/popular/paths", { traffic: true })).map((row) => ({
+      list(await read("traffic/popular/paths", { scoped: true })).map((row) => ({
         path: label(row.path), title: typeof row.title === "string" ? row.title : "",
         count: number(row.count), uniques: number(row.uniques),
       })), true),
     collect("github_stargazers", async () => checkMembership(
-      list(await read("stargazers", { paged: true, stars: true })).map((row) => {
+      list(await read("stargazers", { scoped: true, paged: true, stars: true })).map((row) => {
         const user = record(row.user);
         return { id: String(number(user.id)), login: label(user.login), source_at: timestamp(row.starred_at) };
       }),
@@ -138,7 +151,7 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
       })),
     )),
     collect("github_subscribers", async () => checkMembership(
-      list(await read("subscribers", { paged: true })).map((row) => ({
+      list(await read("subscribers", { scoped: true, paged: true })).map((row) => ({
         id: String(number(row.id)), login: label(row.login), source_at: null,
       })),
     )),

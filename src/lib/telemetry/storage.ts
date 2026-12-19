@@ -93,6 +93,53 @@ function encodeObjectPath(objectPath: string): string {
     .join("/");
 }
 
+export async function ensureTelemetryStorageBucket(
+  config: TelemetryStorageConfig,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  if (config.provider !== "supabase") return;
+  if (!config.supabaseUrl || !config.supabaseServiceRoleKey) {
+    throw new Error("Missing Supabase Storage credentials.");
+  }
+
+  const url = `${config.supabaseUrl}/storage/v1/bucket`;
+  const headers = getTelemetrySupabaseHeaders(config.supabaseServiceRoleKey);
+  async function findBucket() {
+    const response = await fetchImpl(url, {
+      headers,
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error(`Could not list Supabase Storage buckets (HTTP ${response.status}).`);
+    const buckets: { id: string; public: boolean }[] = await response.json();
+    return buckets.find((bucket) => bucket.id === config.supabaseBucket);
+  }
+
+  let bucket = await findBucket();
+  if (!bucket && config.supabaseBucket === DEFAULT_BUCKET) {
+    const response = await fetchImpl(url, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: DEFAULT_BUCKET,
+        name: DEFAULT_BUCKET,
+        public: false,
+        file_size_limit: 10 * 1024 * 1024,
+        allowed_mime_types: ["text/csv", "application/json"],
+      }),
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (response.ok) return;
+    bucket = await findBucket();
+    if (!bucket) throw new Error(`Could not create the private Supabase telemetry bucket (HTTP ${response.status}).`);
+  }
+
+  if (!bucket || bucket.public !== false) {
+    throw new Error(`Supabase Storage bucket "${config.supabaseBucket}" must exist and be private.`);
+  }
+}
+
 export async function writeTelemetryObject(
   objectPath: string,
   content: string,

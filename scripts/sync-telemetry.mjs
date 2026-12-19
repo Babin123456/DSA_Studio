@@ -14,6 +14,7 @@ import {
   collectVercelDatasets,
 } from "../src/lib/telemetry/collectors.ts";
 import {
+  ensureTelemetryStorageBucket,
   getTelemetryStorageConfig,
   resolveDatasetObjectKey,
   resolveManifestJsonKey,
@@ -78,7 +79,7 @@ async function main() {
     process.env.SUPABASE_SERVICE_ROLE_KEY,
     process.env.BLOB_READ_WRITE_TOKEN,
     process.env.GITHUB_TOKEN,
-    process.env.GITHUB_TRAFFIC_TOKEN,
+    process.env.TRAFFIC_TOKEN,
     process.env.TELEMETRY_API_KEY,
   ];
 
@@ -132,8 +133,9 @@ async function main() {
       console.error("[telemetry]", redactSecrets(err instanceof Error ? err.message : "GitHub database sync failed.", secrets));
       process.exitCode = 1;
     }
-    if (githubAnalytics.some((item) => item.status === "error" &&
-      ["github_traffic_views", "github_traffic_clones", "github_stargazers", "github_forks"].includes(item.dataset)
+    if (githubAnalytics.some((item) =>
+      (item.dataset.startsWith("github_traffic_") && item.status !== "ok") ||
+      (item.status === "error" && ["github_stargazers", "github_forks"].includes(item.dataset))
     )) {
       process.exitCode = 1;
     }
@@ -141,6 +143,10 @@ async function main() {
 
   if (outDir) {
     await mkdir(outDir, { recursive: true });
+  }
+
+  if (!dryRun) {
+    await ensureTelemetryStorageBucket(storageConfig);
   }
 
   for (const item of collected) {
@@ -157,7 +163,7 @@ async function main() {
       // Do not overwrite an existing good snapshot with an empty errored/skipped run.
       if (item.status === "ok") {
         const key = resolveDatasetObjectKey(item.dataset, storageConfig);
-        await writeTelemetryObject(key, csv, "text/csv; charset=utf-8", storageConfig);
+        await writeTelemetryObject(key, csv, "text/csv", storageConfig);
       }
     }
 
@@ -203,13 +209,13 @@ async function main() {
     await writeTelemetryObject(
       resolveDatasetObjectKey("manifest", storageConfig),
       manifestCsv,
-      "text/csv; charset=utf-8",
+      "text/csv",
       storageConfig,
     );
     await writeTelemetryObject(
       resolveManifestJsonKey(storageConfig),
       manifestJson,
-      "application/json; charset=utf-8",
+      "application/json",
       storageConfig,
     );
   }
@@ -238,7 +244,7 @@ main().catch((err) => {
     process.env.SUPABASE_SERVICE_ROLE_KEY,
     process.env.BLOB_READ_WRITE_TOKEN,
     process.env.GITHUB_TOKEN,
-    process.env.GITHUB_TRAFFIC_TOKEN,
+    process.env.TRAFFIC_TOKEN,
     process.env.TELEMETRY_API_KEY,
   ]);
   console.error("[telemetry] Fatal error:", safeMsg);
