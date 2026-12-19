@@ -39,6 +39,7 @@ const USER_A = "00000000-0000-4000-8000-000000000064";
 const USER_B = "00000000-0000-4000-8000-000000000065";
 
 const GUEST_KEY = "dsa-sheet-progress-v1";
+const DRAWING = JSON.stringify([{ tool: "pen", color: "#1d4ed8", size: 3, points: [[100, 200]] }]);
 
 const server = new Map<string, Map<string, ProgressEntry>>();
 
@@ -82,9 +83,17 @@ function Probe() {
       <a href="/visualizations/bfs">Learn BFS</a>
 
       <output data-testid="note">{progress["two-sum"]?.notes ?? "empty"}</output>
+      <output data-testid="drawing">{progress["two-sum"]?.whiteboard ?? ""}</output>
 
       <button type="button" disabled={!ready} onClick={() => actions.setNotes("two-sum", "edited")}>
         Edit note
+      </button>
+      <button
+        type="button"
+        disabled={!ready}
+        onClick={() => void actions.setWhiteboard("two-sum", DRAWING)}
+      >
+        Save drawing
       </button>
     </>
   );
@@ -218,6 +227,20 @@ afterEach(() => {
 // ==========================================
 
 describe("authenticated progress integration", () => {
+  it("syncs an account drawing and restores it from the server for the same account", async () => {
+    const first = render(<Tree id={USER_A} />);
+    await waitFor(() => expect(screen.getByTestId("note").textContent).toBe("private A"));
+    fireEvent.click(screen.getByRole("button", { name: "Save drawing" }));
+    await waitFor(() => expect(server.get(USER_A)?.get("two-sum")?.whiteboard).toBe(DRAWING));
+    expect(server.get(USER_B)?.get("two-sum")?.whiteboard).toBe("");
+    expect(JSON.parse(localStorage.getItem(GUEST_KEY) ?? "{}")["two-sum"].whiteboard).toBe("");
+
+    first.unmount();
+    localStorage.clear();
+    render(<Tree id={USER_A} />);
+    await waitFor(() => expect(screen.getByTestId("drawing").textContent).toBe(DRAWING));
+  });
+
   it("keeps guest progress local without calling the cloud", async () => {
     render(<Tree id={null} />);
 
