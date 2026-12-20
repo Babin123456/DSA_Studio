@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
+  redirect,
   createRootRouteWithContext,
   useRouter,
   useRouterState,
@@ -23,6 +24,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { getCurrentUser } from "@/lib/auth/auth.functions";
 import { ProgressSyncProvider } from "@/lib/progress/ProgressSyncProvider";
+import { OfflineWorkspaceStatus } from "@/components/OfflineWorkspaceStatus";
+import { isBrowserOffline, isOfflineStudyPath } from "@/lib/offline-workspace";
 
 function NotFoundComponent() {
   return (
@@ -85,8 +88,13 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: ({ location }) => {
+    if (isBrowserOffline() && !isOfflineStudyPath(location.pathname)) {
+      throw redirect({ to: "/", replace: true });
+    }
+  },
   loader: async ({ location }) => {
-    if (location.pathname.startsWith("/s/")) return { user: null };
+    if (isBrowserOffline() || location.pathname.startsWith("/s/")) return { user: null };
     try {
       const user = await getCurrentUser();
 
@@ -182,6 +190,7 @@ function RootComponent() {
                   <MobileSidebarCloser />
 
                   <PersistentWorkspaceLayout>
+                    <OfflineWorkspaceStatus />
                     <Outlet />
                   </PersistentWorkspaceLayout>
 

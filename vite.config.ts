@@ -6,20 +6,25 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import type { NitroConfig } from "nitro/types";
+import { offlineBuild } from "./scripts/offline-build.ts";
+import { offlineShellPath } from "./src/lib/offline-workspace.ts";
 
 const nitro = {
   preset: process.env.NITRO_PRESET,
   compressPublicAssets: process.env.NITRO_PRESET === "node_server",
   routeRules: {
     "/assets/**": { headers: { "cache-control": "public, max-age=31536000, immutable" } },
+    "/offline-worker.js": { headers: { "cache-control": "no-cache" } },
+    [offlineShellPath]: { headers: { "cache-control": "no-cache", "x-robots-tag": "noindex" } },
   },
 } satisfies NitroConfig;
 
 export default defineConfig({
   nitro,
+  plugins: [offlineBuild()],
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
     server: { entry: "server" },
+    client: { entry: "client" },
   },
 });

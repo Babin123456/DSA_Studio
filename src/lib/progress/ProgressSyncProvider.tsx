@@ -179,7 +179,7 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
   );
 
   useEffect(() => {
-    if (!binding || !state || !state.ready || state.status !== "idle") {
+    if (!binding || !state?.hasSynced || state.offline || state.status !== "idle") {
       return;
     }
 
