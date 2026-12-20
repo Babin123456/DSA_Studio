@@ -102,6 +102,7 @@ test("auth enforces TELEMETRY_API_KEY and blocks always-private datasets from pu
 
 test("storage adapter validates dataset names and builds authenticated Supabase Storage requests", async () => {
   const config = getTelemetryStorageConfig({
+    SUPABASE_SERVER_URL: "  ",
     SUPABASE_URL: "https://demo.supabase.co/",
     SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
     TELEMETRY_SUPABASE_BUCKET: "telemetry-csvs",
@@ -230,9 +231,9 @@ test("collectVercelDatasets masks email and strips secret env var values", async
 });
 
 test("collectSupabaseAggregates sends HEAD count requests and never fetches rows", async () => {
+  const requests = [];
   const mockFetch = async (url, init) => {
-    assert.equal(init.method, "HEAD");
-    assert.equal(init.headers.Prefer, "count=exact");
+    requests.push({ path: new URL(url).pathname, method: init.method, prefer: init.headers.Prefer });
     return new Response(null, {
       status: 206,
       headers: { "content-range": "0-0/42" },
@@ -249,8 +250,14 @@ test("collectSupabaseAggregates sends HEAD count requests and never fetches rows
   });
 
   assert.equal(result.status, "ok");
-  assert.equal(result.rows.length, 5);
-  assert.equal(result.rows[0].row_count, 42);
+  assert.deepEqual(requests.map(({ path }) => path), [
+    "/rest/v1/profiles",
+    "/rest/v1/user_progress",
+    "/rest/v1/sheets",
+    "/rest/v1/sheet_share_links",
+  ]);
+  assert.ok(requests.every(({ method, prefer }) => method === "HEAD" && prefer === "count=exact"));
+  assert.deepEqual(result.rows.map(({ row_count }) => row_count), [42, 42, 42, 42]);
 });
 
 test("configured Vercel project scopes and paginates metadata and syncs aggregate country counts", async () => {
@@ -264,6 +271,7 @@ test("configured Vercel project scopes and paginates metadata and syncs aggregat
     TELEMETRY_STORAGE_PROVIDER: "vercel-blob",
   };
   const requested = new Set();
+  const aliasProjectIds = [];
   const mockFetch = async (url, init) => {
     assert.equal(init.headers.Authorization, "Bearer vercel-fixture");
     const { pathname, searchParams } = new URL(url);
@@ -287,7 +295,7 @@ test("configured Vercel project scopes and paginates metadata and syncs aggregat
       case "/v9/projects/prj_1/domains":
         return Response.json({ domains: [{ name: "dsa-studio.example" }] });
       case "/v4/aliases":
-        assert.equal(searchParams.get("projectId"), "prj_1");
+        aliasProjectIds.push(searchParams.get("projectId"));
         return new Response(null, { status: 503 });
       case "/v9/projects/prj_1/env":
         return Response.json({ envs: [{ key: "PRIVATE_TOKEN", value: "RAW_SECRET" }] });
@@ -338,6 +346,7 @@ test("configured Vercel project scopes and paginates metadata and syncs aggregat
   assert.equal(datasets.vercel_account.rows.length, 2);
   assert.deepEqual(datasets.vercel_deployments.rows.map((row) => row.uid), ["new", "old"]);
   assert.equal(datasets.vercel_domains.status, "error");
+  assert.deepEqual(aliasProjectIds, ["prj_1"]);
   assert.equal(datasets.vercel_analytics_events.status, "error");
   assert.equal(requested.size, 8);
   assert.deepEqual(datasets.vercel_analytics_countries.rows.map((row) => row.value), ["IN", "Others", null]);

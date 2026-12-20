@@ -58,7 +58,7 @@ Add the following under **GitHub → Settings → Secrets and variables → Acti
 - `SUPABASE_DB_URL` — the same project's Session pooler connection string from the Supabase **Connect** panel. Replace the password placeholder with the database password and percent-encode any special characters in the password.
 - `TRAFFIC_TOKEN` — a fine-grained GitHub token scoped to DSA Studio with **Administration: Read** for traffic. It also authenticates the stargazer and subscriber lists, which GitHub restricts to repository admins and collaborators. GitHub Actions supplies `GITHUB_TOKEN` for the other datasets. [GitHub stargazer access](https://docs.github.com/en/rest/activity/starring#list-stargazers) · [GitHub subscriber access](https://docs.github.com/en/rest/activity/watching#list-watchers)
 
-To store CSVs in **Vercel Blob**, set the repository variable `TELEMETRY_STORAGE_PROVIDER=vercel-blob` and add secret `BLOB_READ_WRITE_TOKEN`. Postgres writes still use the Supabase credentials.
+To store CSVs in **Vercel Blob**, create a private Blob store. Set the repository variable `TELEMETRY_STORAGE_PROVIDER=vercel-blob` and add the store's `BLOB_READ_WRITE_TOKEN` as an Actions secret. Postgres writes still use the Supabase credentials. [Vercel Blob private storage](https://vercel.com/docs/vercel-blob/private-storage)
 
 Enable [Vercel Web Analytics](https://vercel.com/docs/analytics/quickstart) and [Speed Insights](https://vercel.com/docs/speed-insights/quickstart) for the DSA Studio project. The app already includes both client components. On Hobby, Speed Insights is available for one project and the sync uses its seven-day reporting window. If an Insights query fails, the previous performance snapshot is preserved.
 
@@ -75,8 +75,9 @@ Scheduled runs use the API credentials to refresh the Postgres datasets and publ
 In **Vercel → Project → Settings → Environment Variables** (server-side; no `VITE_` prefix):
 
 - `TELEMETRY_API_KEY` — strong random secret used to authenticate calls to `/api/telemetry*`
-- `SUPABASE_SERVER_URL` or `VITE_SUPABASE_URL` — your Supabase project URL
-- `SUPABASE_SERVICE_ROLE_KEY` — service role key for reading private CSV snapshots
+- For Supabase Storage, set `SUPABASE_SERVER_URL`, `SUPABASE_URL`, or `VITE_SUPABASE_URL` to the project URL and set `SUPABASE_SERVICE_ROLE_KEY`. If the workflow uses a custom bucket, set the same `TELEMETRY_SUPABASE_BUCKET` on the server.
+- For Vercel Blob, set `TELEMETRY_STORAGE_PROVIDER=vercel-blob` and `BLOB_READ_WRITE_TOKEN` for the same private store used by Actions.
+- If you customize `TELEMETRY_STORAGE_PREFIX`, use the same value in Actions and in the Vercel server environment. Both default to `latest`.
 - `TELEMETRY_PUBLIC_DATASETS` *(optional)* — comma-separated allowlist of non-sensitive datasets (e.g. `catalog_topics,catalog_problems,github_repo`). Datasets marked **Always private** cannot be exposed publicly.
 
 ### 4. Trigger or Test Locally

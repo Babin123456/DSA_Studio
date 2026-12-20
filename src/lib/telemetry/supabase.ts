@@ -3,9 +3,10 @@ import { redactSecrets, TELEMETRY_DATASETS } from "./datasets.ts";
 import { githubRepository } from "./github-analytics.ts";
 
 export function getTelemetrySupabaseConfig(env: Record<string, string | undefined> = process.env) {
-  const url = (env.SUPABASE_SERVER_URL ?? env.SUPABASE_URL ?? env.VITE_SUPABASE_URL ?? "")
-    .trim()
-    .replace(/\/+$/, "");
+  const configuredUrl = [env.SUPABASE_SERVER_URL, env.SUPABASE_URL, env.VITE_SUPABASE_URL]
+    .map((value) => value?.trim())
+    .find(Boolean);
+  const url = configuredUrl?.replace(/\/+$/, "");
   const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   return url && key ? { url, key } : null;
 }

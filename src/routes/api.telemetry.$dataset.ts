@@ -68,21 +68,25 @@ export const Route = createFileRoute("/api/telemetry/$dataset")({
             { columns: string[]; rowCount: number; rows: Record<string, string>[] }
           > = {};
 
-          await Promise.all(
-            TELEMETRY_DATASET_NAMES.map(async (name) => {
-              const obj = await readTelemetryObject(
-                resolveDatasetObjectKey(name, storageConfig),
-                storageConfig,
-              );
-              if (!obj) return;
-              const parsed = parseCsv(obj.content);
-              datasets[name] = {
-                columns: parsed.columns,
-                rowCount: parsed.rows.length,
-                rows: parsed.rows,
-              };
-            }),
-          );
+          try {
+            await Promise.all(
+              TELEMETRY_DATASET_NAMES.map(async (name) => {
+                const obj = await readTelemetryObject(
+                  resolveDatasetObjectKey(name, storageConfig),
+                  storageConfig,
+                );
+                if (!obj) return;
+                const parsed = parseCsv(obj.content);
+                datasets[name] = {
+                  columns: parsed.columns,
+                  rowCount: parsed.rows.length,
+                  rows: parsed.rows,
+                };
+              }),
+            );
+          } catch {
+            return jsonResponse({ error: "Failed to load the telemetry bundle from storage." }, 502);
+          }
 
           return jsonResponse({
             generatedAt: manifest?.generatedAt ?? null,

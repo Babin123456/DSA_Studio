@@ -23,6 +23,7 @@ import { Route as StudyRouteImport } from './routes/study'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated.profile'
 import { Route as AuthenticatedSheetsRouteImport } from './routes/_authenticated.sheets'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated.workspace'
+import { Route as ApiOgImageRouteImport } from './routes/api.og-image'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as ProfileSlugRouteImport } from './routes/profile.$slug'
 import { Route as RCodeRouteImport } from './routes/r.$code'
@@ -106,6 +107,11 @@ const AuthenticatedWorkspaceRoute = AuthenticatedWorkspaceRouteImport.update({
   path: '/workspace',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const ApiOgImageRoute = ApiOgImageRouteImport.update({
+  id: '/api/og-image',
+  path: '/api/og-image',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/sheets': typeof AuthenticatedSheetsRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
+  '/api/og-image': typeof ApiOgImageRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/profile/$slug': typeof ProfileSlugRoute
   '/r/$code': typeof RCodeRoute
@@ -215,6 +222,7 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileRoute
   '/sheets': typeof AuthenticatedSheetsRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
+  '/api/og-image': typeof ApiOgImageRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/profile/$slug': typeof ProfileSlugRoute
   '/r/$code': typeof RCodeRoute
@@ -245,6 +253,7 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/_authenticated/sheets': typeof AuthenticatedSheetsRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
+  '/api/og-image': typeof ApiOgImageRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/profile/$slug': typeof ProfileSlugRoute
   '/r/$code': typeof RCodeRoute
@@ -275,6 +284,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/sheets'
     | '/workspace'
+    | '/api/og-image'
     | '/auth/callback'
     | '/profile/$slug'
     | '/r/$code'
@@ -303,6 +313,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/sheets'
     | '/workspace'
+    | '/api/og-image'
     | '/auth/callback'
     | '/profile/$slug'
     | '/r/$code'
@@ -332,6 +343,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile'
     | '/_authenticated/sheets'
     | '/_authenticated/workspace'
+    | '/api/og-image'
     | '/auth/callback'
     | '/profile/$slug'
     | '/r/$code'
@@ -359,6 +371,7 @@ export interface RootRouteChildren {
   ProgressRoute: typeof ProgressRoute
   RevisionRoute: typeof RevisionRoute
   StudyRoute: typeof StudyRoute
+  ApiOgImageRoute: typeof ApiOgImageRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   ProfileSlugRoute: typeof ProfileSlugRoute
   RCodeRoute: typeof RCodeRoute
@@ -473,6 +486,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/workspace'
       preLoaderRoute: typeof AuthenticatedWorkspaceRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/api/og-image': {
+      id: '/api/og-image'
+      path: '/api/og-image'
+      fullPath: '/api/og-image'
+      preLoaderRoute: typeof ApiOgImageRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/auth/callback': {
       id: '/auth/callback'
@@ -596,6 +616,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProgressRoute: ProgressRoute,
   RevisionRoute: RevisionRoute,
   StudyRoute: StudyRoute,
+  ApiOgImageRoute: ApiOgImageRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   ProfileSlugRoute: ProfileSlugRoute,
   RCodeRoute: RCodeRoute,

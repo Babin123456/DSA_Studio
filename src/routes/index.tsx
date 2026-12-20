@@ -33,11 +33,11 @@ export const Route = createFileRoute("/")({
   pendingComponent: DashboardPending,
   head: () => ({
     meta: [
-      { title: "Dashboard — DSA Studio" },
+      { title: "DSA Studio — Practice Tracker" },
       {
         name: "description",
         content:
-          "Track your DSA practice progress across graphs, DP, trees, sliding window, and more.",
+          "A clean workspace for structured DSA practice with per-topic progress and revision.",
       },
       { property: "og:title", content: "DSA Studio — Practice Tracker" },
       {

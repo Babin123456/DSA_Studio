@@ -1,3 +1,4 @@
+import { get, put } from "@vercel/blob";
 import { isValidDatasetName, TELEMETRY_DATASETS } from "./datasets.ts";
 import { getTelemetrySupabaseConfig, getTelemetrySupabaseHeaders } from "./supabase.ts";
 
@@ -10,7 +11,6 @@ export interface TelemetryStorageConfig {
   supabaseServiceRoleKey?: string;
   supabaseBucket: string;
   blobReadWriteToken?: string;
-  blobBaseUrl: string;
 }
 
 export interface StoredTelemetryObject {
@@ -20,7 +20,6 @@ export interface StoredTelemetryObject {
 
 const DEFAULT_BUCKET = "telemetry-csvs";
 const DEFAULT_PREFIX = "latest";
-const DEFAULT_BLOB_BASE = "https://blob.vercel-storage.com";
 const SAFE_SEGMENT_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 
 function sanitizePrefix(raw: string | undefined): string {
@@ -40,7 +39,6 @@ export function getTelemetryStorageConfig(
   const providerRaw = (env.TELEMETRY_STORAGE_PROVIDER ?? "supabase").trim().toLowerCase();
   const prefix = sanitizePrefix(env.TELEMETRY_STORAGE_PREFIX);
   const supabaseBucket = (env.TELEMETRY_SUPABASE_BUCKET ?? DEFAULT_BUCKET).trim();
-  const blobBaseUrl = (env.TELEMETRY_BLOB_BASE_URL ?? DEFAULT_BLOB_BASE).replace(/\/+$/, "");
 
   if (providerRaw === "vercel-blob") {
     const token = env.BLOB_READ_WRITE_TOKEN?.trim();
@@ -50,7 +48,6 @@ export function getTelemetryStorageConfig(
       prefix,
       supabaseBucket,
       blobReadWriteToken: token,
-      blobBaseUrl,
     };
   }
 
@@ -70,7 +67,6 @@ export function getTelemetryStorageConfig(
     supabaseUrl: supabase.url,
     supabaseServiceRoleKey: supabase.key,
     supabaseBucket,
-    blobBaseUrl,
   };
 }
 
@@ -153,19 +149,13 @@ export async function writeTelemetryObject(
     if (!config.blobReadWriteToken) {
       throw new Error("Missing BLOB_READ_WRITE_TOKEN.");
     }
-    const url = `${config.blobBaseUrl}/${encodeObjectPath(objectPath)}`;
-    const response = await fetchImpl(url, {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${config.blobReadWriteToken}`,
-        "x-content-type": contentType,
-        "x-add-random-suffix": "0",
-      },
-      body: content,
+    await put(objectPath, content, {
+      access: "private",
+      token: config.blobReadWriteToken,
+      contentType,
+      allowOverwrite: true,
+      abortSignal: AbortSignal.timeout(15_000),
     });
-    if (!response.ok) {
-      throw new Error(`Vercel Blob upload failed (${response.status}).`);
-    }
     return { key: objectPath, bytes };
   }
 
@@ -202,20 +192,16 @@ export async function readTelemetryObject(
     if (!config.blobReadWriteToken) {
       throw new Error("Missing BLOB_READ_WRITE_TOKEN.");
     }
-    const url = `${config.blobBaseUrl}/${encodeObjectPath(objectPath)}`;
-    const response = await fetchImpl(url, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${config.blobReadWriteToken}`,
-      },
+    const result = await get(objectPath, {
+      access: "private",
+      token: config.blobReadWriteToken,
+      useCache: false,
+      abortSignal: AbortSignal.timeout(15_000),
     });
-    if (response.status === 404) return null;
-    if (!response.ok) {
-      throw new Error(`Vercel Blob read failed (${response.status}).`);
-    }
+    if (result?.statusCode !== 200) return null;
     return {
-      content: await response.text(),
-      contentType: response.headers.get("content-type") ?? "text/csv; charset=utf-8",
+      content: await new Response(result.stream).text(),
+      contentType: result.blob.contentType,
     };
   }
 
