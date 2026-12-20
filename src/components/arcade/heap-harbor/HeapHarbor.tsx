@@ -163,11 +163,14 @@ export function HeapHarbor({ audio, toggleAudio, back }: HeapHarborProps) {
       ) {
         return;
       }
-      if (target && !harborRoot.contains(target) && target.closest("button, a, [role='tab']")) {
+      if (target && target !== document.body && !harborRoot.contains(target)) {
         return;
       }
       const current = stateRef.current;
       const key = event.key;
+      if (target?.closest("[role='tab']")) {
+        return;
+      }
       const focusedControl =
         target?.closest("button") &&
         !target.closest(".heap-harbor-boat") &&
@@ -192,7 +195,13 @@ export function HeapHarbor({ audio, toggleAudio, back }: HeapHarborProps) {
 
       if (key === " " || key === "Enter") {
         event.preventDefault();
-        apply(confirmFocus(current), current);
+        const boat = target?.closest<HTMLElement>(".heap-harbor-boat");
+        const berth = boat?.dataset.index;
+        if (berth !== undefined) {
+          apply(selectBerth(current, Number(berth)), current);
+        } else {
+          apply(confirmFocus(current), current);
+        }
         return;
       }
       if (key === "p" || key === "P") {
@@ -259,13 +268,39 @@ export function HeapHarbor({ audio, toggleAudio, back }: HeapHarborProps) {
             <h2>{round.title}</h2>
             <p className="heap-harbor-summary">{round.summary}</p>
           </div>
-          <div className="heap-harbor-rounds" role="tablist" aria-label="Harbor rounds">
+          <div
+            className="heap-harbor-rounds"
+            role="tablist"
+            aria-label="Harbor rounds"
+            onKeyDown={(event) => {
+              const tabs = Array.from(
+                event.currentTarget.querySelectorAll<HTMLButtonElement>("[role='tab']"),
+              );
+              const currentIndex = tabs.findIndex((tab) => tab === event.target);
+              if (currentIndex < 0) return;
+              let nextIndex = currentIndex;
+              if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+                nextIndex = (currentIndex + 1) % tabs.length;
+              } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+                nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+              } else if (event.key === "Home") {
+                nextIndex = 0;
+              } else if (event.key === "End") {
+                nextIndex = tabs.length - 1;
+              } else {
+                return;
+              }
+              event.preventDefault();
+              tabs[nextIndex]?.focus();
+            }}
+          >
             {ROUNDS.map((item, index) => (
               <button
                 key={item.id}
                 type="button"
                 role="tab"
                 aria-selected={index === state.roundIndex}
+                tabIndex={index === state.roundIndex ? 0 : -1}
                 className="heap-harbor-round"
                 onClick={() => apply(startRound(index), state)}
               >

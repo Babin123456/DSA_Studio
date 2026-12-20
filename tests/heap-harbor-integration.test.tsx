@@ -65,6 +65,48 @@ describe("Heap Harbor in the Arcade", () => {
     expect(harbor().getAttribute("data-heap")).toBe("1,3,2,7,4");
   });
 
+  it("activates the focused berth on Enter instead of the stored berth", () => {
+    render(<HeapHarbor audio={false} toggleAudio={() => undefined} back={() => undefined} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Round 1" }));
+    fireEvent.click(screen.getByTestId("heap-harbor-place-action"));
+    fireEvent.click(screen.getByTestId("heap-harbor-place-action"));
+    expect(harbor().getAttribute("data-heap")).toBe("6,4");
+
+    const berth0 = within(screen.getByTestId("heap-harbor-tree")).getByRole("button", {
+      name: /Berth 0,/,
+    });
+    berth0.focus();
+    fireEvent.keyDown(berth0, { key: "Enter" });
+    expect(harbor().getAttribute("data-heap")).toBe("4,6");
+  });
+
+  it("ignores dispatch keys when the arcade dialog itself is focused", async () => {
+    render(<MiniGames />);
+    fireEvent.click(screen.getByRole("button", { name: "Mini games" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /Heap Harbor/ }));
+    await within(dialog).findByTestId("heap-harbor");
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Round 2" }));
+    expect(within(dialog).getByTestId("heap-harbor").getAttribute("data-heap")).toBe("1,3,2,7,4");
+
+    dialog.focus();
+    fireEvent.keyDown(dialog, { key: "x" });
+    expect(within(dialog).getByTestId("heap-harbor").getAttribute("data-heap")).toBe("1,3,2,7,4");
+  });
+
+  it("moves focus between round tabs with arrow keys", () => {
+    render(<HeapHarbor audio={false} toggleAudio={() => undefined} back={() => undefined} />);
+    const practice = screen.getByRole("tab", { name: "Practice" });
+    practice.focus();
+    fireEvent.keyDown(practice, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Round 1" }));
+    expect(screen.getByRole("tab", { name: "Practice" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Round 1" }), { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(practice);
+  });
+
   it("supports keyboard placement, swapping, and dispatch", () => {
     render(<HeapHarbor audio={false} toggleAudio={() => undefined} back={() => undefined} />);
     const game = harbor();
