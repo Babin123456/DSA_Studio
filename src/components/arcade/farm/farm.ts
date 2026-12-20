@@ -3,11 +3,11 @@ import type { GameScene, World } from "../scene";
 import { makeEarth, rad } from "./earth";
 import { makeCity } from "./city";
 import {
+  initGarden,
   manage,
   newGarden,
   readGarden,
   route,
-  saveGarden,
   saveKey,
   sites,
   tend,
@@ -39,8 +39,14 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
   mist.renderOrder = 100;
   scene.add(mist);
   let garden = readGarden() ?? newGarden(Date.now());
-  let saved = saveGarden(garden);
+  let saved = true;
   let disposed = false;
+  void initGarden(garden, true).then((result) => {
+    if (disposed) return;
+    garden = result.garden;
+    saved = result.saved;
+    report(Date.now());
+  });
   function syncFromStorage(event: StorageEvent) {
     if (disposed || (event.key !== null && event.key !== saveKey)) return;
     if (!saved) return;

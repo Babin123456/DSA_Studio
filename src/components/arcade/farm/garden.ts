@@ -188,8 +188,9 @@ export interface GardenUpdateResult {
 
 /**
  * Serialize Pocket Earth read-modify-write updates across tabs using Web Locks
- * when available, and bump `version` on each committed change. Falls back to
- * in-memory updates when browser storage is unavailable.
+ * when available, and bump `version` on each committed change. Without Web
+ * Locks, checks the stored version before writing and retries if stale. Falls
+ * back to in-memory updates when browser storage is unavailable.
  */
 export async function updateGarden(
   mutate: (current: Garden) => Garden,
@@ -210,7 +211,35 @@ export async function updateGarden(
   if (useStorage && locks && typeof locks.request === "function") {
     return locks.request(saveKey, apply);
   }
+  if (!useStorage) return apply();
+  const maxRetries = 4;
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    const before = readGarden();
+    const expectedVersion = before?.version ?? 0;
+    const current = before ?? fallback;
+    const next = mutate(current);
+    if (next === current) {
+      return { garden: current, changed: false, saved: true };
+    }
+    const latest = readGarden();
+    if ((latest?.version ?? 0) !== expectedVersion) continue;
+    const versioned: Garden = { ...next, version: expectedVersion + 1 };
+    const saved = saveGarden(versioned);
+    return { garden: versioned, changed: true, saved };
+  }
   return apply();
+}
+
+/**
+ * Initialize a tab's Pocket Earth state through the same serialized persistence
+ * path as actions, adopting any existing save instead of overwriting it.
+ */
+export async function initGarden(fallback: Garden, useStorage = true): Promise<GardenUpdateResult> {
+  return updateGarden(
+    (current) => (current === fallback ? { ...current } : current),
+    fallback,
+    useStorage,
+  );
 }
 
 // Count the first 18 seconds of every minute twice, including while the app is closed.

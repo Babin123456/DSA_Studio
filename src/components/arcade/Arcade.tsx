@@ -218,7 +218,11 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
                 <strong>Couldn’t load the game</strong>
                 <span>
                   Check your connection and try again.
-                  {id === "farm" ? " Your Pocket Earth save is safe." : ""}
+                  {id === "farm"
+                    ? stats.farm?.saved === false
+                      ? " Browser storage is unavailable, so recent progress wasn’t saved."
+                      : " Your Pocket Earth save is safe."
+                    : ""}
                 </span>
                 <div className="flex flex-wrap justify-center gap-2">
                   <button onClick={restart}>Try again</button>
@@ -230,7 +234,11 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
                 <strong>WebGL 2 isn’t available</strong>
                 <span>
                   Your browser or device can’t run 3D games right now.
-                  {id === "farm" ? " Your Pocket Earth save is safe on this device." : ""}
+                  {id === "farm"
+                    ? stats.farm?.saved === false
+                      ? " Browser storage is unavailable, so progress cannot be saved on this device."
+                      : " Your Pocket Earth save is safe on this device."
+                    : ""}
                 </span>
                 <div className="flex flex-wrap justify-center gap-2">
                   <button onClick={back}>All games</button>
@@ -243,7 +251,9 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
                 <span>
                   Your browser reset the 3D display.
                   {id === "farm"
-                    ? " Your crops, coins, city upgrades, and ferry timers are saved."
+                    ? stats.farm?.saved === false
+                      ? " Browser storage is unavailable, so recent changes may not have been saved."
+                      : " Your crops, coins, city upgrades, and ferry timers are saved."
                     : ""}
                 </span>
                 <div className="flex flex-wrap justify-center gap-2">

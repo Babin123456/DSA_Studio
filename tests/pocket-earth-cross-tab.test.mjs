@@ -7,6 +7,7 @@
 
 import assert from "node:assert/strict";
 import {
+  initGarden,
   manage,
   newGarden,
   readGarden,
@@ -127,6 +128,58 @@ await test("keeps playing in memory when storage writes fail", async () => {
   assert.equal(res.changed, true);
   assert.equal(res.saved, false);
   assert.equal(res.garden.coins, 6);
+});
+
+await test("opening a second tab during a purchase does not overwrite it", async () => {
+  const now = 1_000_000;
+  const tab1Initial = newGarden(now);
+  tab1Initial.coins = 12;
+  data[saveKey] = JSON.stringify(tab1Initial);
+
+  // Tab 2 opens with a stale snapshot before Tab 1 commits its wind park purchase.
+  const tab2Stale = newGarden(now);
+  const pPurchase = updateGarden((g) => manage(g, 0, "build", now), tab1Initial, true);
+  const pInit = initGarden(tab2Stale, true);
+  grantAll();
+
+  const [purchaseRes, initRes] = await Promise.all([pPurchase, pInit]);
+  assert.equal(purchaseRes.changed, true);
+  assert.equal(initRes.changed, false);
+  const saved = readGarden();
+  assert.equal(saved.coins, 0);
+  assert.equal(saved.cities[0].level, 1);
+  assert.equal(initRes.garden.cities[0].level, 1);
+});
+
+await test("fallback without Web Locks detects stale version and retries", async () => {
+  Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true });
+  const now = 1_000_000;
+  const start = newGarden(now);
+  start.coins = 12;
+  data[saveKey] = JSON.stringify(start);
+
+  // Simulate another tab committing a purchase between our initial read and write check.
+  let injected = false;
+  const res = await updateGarden(
+    (g) => {
+      if (!injected) {
+        injected = true;
+        const other = manage(g, 0, "build", now);
+        data[saveKey] = JSON.stringify({ ...other, version: (g.version ?? 0) + 1 });
+      }
+      return manage(g, 1, "build", now);
+    },
+    start,
+    true,
+  );
+  // Restore mocked locks for any subsequent tests.
+  Object.defineProperty(globalThis, "navigator", { value: { locks }, configurable: true });
+
+  assert.equal(res.changed, false);
+  const saved = readGarden();
+  assert.equal(saved.coins, 0);
+  assert.equal(saved.cities[0].level, 1);
+  assert.equal(saved.cities[1].level, 0);
 });
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
