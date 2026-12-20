@@ -3,7 +3,6 @@ import { createFileRoute, Link, Navigate, redirect, useRouter } from "@tanstack/
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, UserPlus, UserCheck } from "lucide-react";
-import { getCardPreview } from "@/lib/card-preview.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { CARD_STATS_REFRESH_MS, cardSchema, isProfilePathSegment } from "@/lib/studio-card";
@@ -25,7 +24,10 @@ import { ProfileHeading, ProfileLearning } from "@/components/profile/ProfileOve
 import { UNIQUE_PROBLEM_IDS } from "@/data/problems";
 
 const loadCardPreview = createIsomorphicFn()
-  .server((slug: string) => getCardPreview({ data: slug }))
+  .server(async (slug: string) => {
+    const { getCardPreview } = await import("@/lib/card-preview.server");
+    return getCardPreview(slug);
+  })
   .client(() => null);
 const CardStudio = lazy(() =>
   import("@/components/profile/CardStudio").then(({ CardStudio }) => ({ default: CardStudio })),

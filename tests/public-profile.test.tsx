@@ -32,7 +32,7 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a href="#link">{children}</a>,
 }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: vi.fn() }));
-vi.mock("@/lib/card-preview.functions", () => ({ getCardPreview: vi.fn() }));
+vi.mock("@/lib/card-preview.server", () => ({ getCardPreview: vi.fn() }));
 vi.mock("@/lib/studio-card.functions", () => ({ fetchPublishedCardStats: vi.fn() }));
 vi.mock("@/lib/auth/profile.functions", () => ({ getProfile: vi.fn(), updateProfile: vi.fn() }));
 vi.mock("@/lib/supabase/client", () => ({ getSupabaseBrowserClient: vi.fn() }));
