@@ -28,7 +28,7 @@ const {
   GITHUB_EVENT_PATH: eventPath,
 } = process.env;
 const dryRun = process.argv.includes("--dry-run");
-const backfill = process.argv.includes("--backfill");
+const backfill = event === "workflow_dispatch" || process.argv.includes("--backfill");
 
 async function request(url, { method = "GET", body, allowMissing = false } = {}) {
   const response = await fetch(url, {
@@ -122,11 +122,11 @@ async function applyLabels(item, { isPullRequest = false, syncLevels = false } =
 
   if (!backfill) await ensureLabels(missing);
   const url = `${repoUrl}/issues/${item.number}/labels`;
-  if (missing.length) {
-    await write(url, { method: "POST", body: { labels: missing } });
-  }
   for (const name of stale) {
     await write(`${url}/${encodeURIComponent(name)}`, { method: "DELETE", allowMissing: true });
+  }
+  if (missing.length) {
+    await write(url, { method: "POST", body: { labels: missing } });
   }
   console.log(
     `${isPullRequest ? "PR" : "Issue"} #${item.number}: +[${missing.join(", ")}] -[${stale.join(", ")}]`,
