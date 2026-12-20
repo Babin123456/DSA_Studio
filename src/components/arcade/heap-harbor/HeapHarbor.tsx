@@ -216,7 +216,13 @@ export function HeapHarbor({ audio, toggleAudio, back }: HeapHarborProps) {
       }
       if (dir[key]) {
         event.preventDefault();
-        apply(moveFocus(current, dir[key]), current);
+        const boat = target?.closest<HTMLElement>(".heap-harbor-boat");
+        const berth = boat?.dataset.index;
+        const origin =
+          berth !== undefined && Number.isInteger(Number(berth))
+            ? { ...current, focus: Number(berth) }
+            : current;
+        apply(moveFocus(origin, dir[key]), current);
       }
     }
 

@@ -107,6 +107,30 @@ describe("Heap Harbor in the Arcade", () => {
     expect(document.activeElement).toBe(practice);
   });
 
+  it("starts arrow navigation from the DOM-focused berth", () => {
+    render(<HeapHarbor audio={false} toggleAudio={() => undefined} back={() => undefined} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Round 2" }));
+    expect(harbor().getAttribute("data-heap")).toBe("1,3,2,7,4");
+
+    const berth3 = within(screen.getByTestId("heap-harbor-tree")).getByRole("button", {
+      name: /Berth 3,/,
+    });
+    berth3.focus();
+    fireEvent.keyDown(berth3, { key: "ArrowDown" });
+
+    const tree = screen.getByTestId("heap-harbor-tree");
+    expect(
+      within(tree)
+        .getByRole("button", { name: /Berth 3,/ })
+        .getAttribute("data-focused"),
+    ).toBe("true");
+    expect(
+      within(tree)
+        .getByRole("button", { name: /Berth 1,/ })
+        .getAttribute("data-focused"),
+    ).toBeNull();
+  });
+
   it("supports keyboard placement, swapping, and dispatch", () => {
     render(<HeapHarbor audio={false} toggleAudio={() => undefined} back={() => undefined} />);
     const game = harbor();
