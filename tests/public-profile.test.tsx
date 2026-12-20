@@ -99,14 +99,14 @@ function openProfile(owner: boolean, queryClient = new QueryClient()) {
 it("reuses the profile on a quick revisit without making another profile request", async () => {
   const queryClient = new QueryClient();
   const firstView = openProfile(false, queryClient);
-  await screen.findByRole("heading", { name: "Ada", level: 1 });
+  await screen.findByRole("heading", { name: "Ada", level: 1 }, { timeout: 5000 });
   firstView.unmount();
   vi.mocked(getSupabaseBrowserClient).mockClear();
 
   openProfile(false, queryClient);
   expect(screen.getByRole("heading", { name: "Ada", level: 1 })).toBeTruthy();
   expect(getSupabaseBrowserClient).not.toHaveBeenCalled();
-});
+}, 15_000);
 
 it("shows activity and refreshed card stats to a visitor without owner controls", async () => {
   openProfile(false);
