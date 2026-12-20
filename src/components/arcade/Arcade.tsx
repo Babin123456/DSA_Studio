@@ -25,9 +25,14 @@ import { FarmPanel } from "./farm/FarmPanel";
 import "./arcade.css";
 
 const loadGame2048 = () => import("./game2048/Game2048");
+const loadHeapHarbor = () => import("./heap-harbor/HeapHarbor");
 
 function createLazyGame2048() {
   return lazy(loadGame2048);
+}
+
+function createLazyHeapHarbor() {
+  return lazy(loadHeapHarbor);
 }
 
 interface GameErrorBoundaryProps {
@@ -98,6 +103,7 @@ export function Arcade() {
   const [audio, setAudio] = useState(false);
   const [game2048Attempt, setGame2048Attempt] = useState(0);
   const [LazyGame2048, setLazyGame2048] = useState(createLazyGame2048);
+  const [LazyHeapHarbor] = useState(createLazyHeapHarbor);
   const escapeHandlerRef = useRef<((repeat: boolean) => boolean) | null>(null);
   const registerEscape = useCallback((handler: ((repeat: boolean) => boolean) | null) => {
     escapeHandlerRef.current = handler;
@@ -142,6 +148,20 @@ export function Arcade() {
               />
             </Suspense>
           </GameErrorBoundary>
+        ) : game === "heap-harbor" ? (
+          <Suspense
+            fallback={
+              <div className="arcade-overlay" role="status">
+                Loading game…
+              </div>
+            }
+          >
+            <LazyHeapHarbor
+              audio={audio}
+              toggleAudio={() => setAudio((enabled) => !enabled)}
+              back={() => setGame(null)}
+            />
+          </Suspense>
         ) : game ? (
           <Game
             key={game + round}

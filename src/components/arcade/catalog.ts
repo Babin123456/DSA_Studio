@@ -42,13 +42,28 @@ export const games = {
     controls: "Arrow keys, WASD, or swipe to merge tiles",
     unit: "Score",
   },
+  "heap-harbor": {
+    name: "Heap Harbor",
+    mood: "Puzzle",
+    color: "#5eead4",
+    summary: "Dock cargo boats by priority, then send the smallest number out first.",
+    controls: "Tap or click boats to swap · arrows and Enter · X to send a boat out",
+    unit: "Sailed",
+  },
 } as const;
 
 export type GameId = keyof typeof games;
-export type Game3DId = Exclude<GameId, "2048">;
+export type Game3DId = Exclude<GameId, "2048" | "heap-harbor">;
 
 // Explicit display order so integer-like keys such as "2048" do not jump to the front.
-export const gameOrder: readonly GameId[] = ["farm", "bloom", "rush", "stack", "2048"];
+export const gameOrder: readonly GameId[] = [
+  "farm",
+  "bloom",
+  "rush",
+  "stack",
+  "2048",
+  "heap-harbor",
+];
 
 export interface Stats {
   farm?: FarmView;

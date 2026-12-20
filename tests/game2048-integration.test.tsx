@@ -39,7 +39,7 @@ describe("2048 component and Arcade integration", () => {
   });
 
   it("preserves explicit Arcade game order with 2048 placed deliberately last", async () => {
-    expect(gameOrder).toEqual(["farm", "bloom", "rush", "stack", "2048"]);
+    expect(gameOrder).toEqual(["farm", "bloom", "rush", "stack", "2048", "heap-harbor"]);
     expect(new Set(gameOrder)).toEqual(new Set(Object.keys(games)));
 
     render(<MiniGames />);
@@ -47,7 +47,14 @@ describe("2048 component and Arcade integration", () => {
     const dialog = screen.getByRole("dialog");
     const cards = Array.from(dialog.querySelectorAll<HTMLButtonElement>(".arcade-card"));
     const names = cards.map((card) => card.querySelector("strong")?.textContent);
-    expect(names).toEqual(["Pocket Earth", "Bubble Bloom", "Neon Rush", "Sky Stack", "2048"]);
+    expect(names).toEqual([
+      "Pocket Earth",
+      "Bubble Bloom",
+      "Neon Rush",
+      "Sky Stack",
+      "2048",
+      "Heap Harbor",
+    ]);
   });
 
   it("handles rapid consecutive moves within the same tick without dropping state", () => {
