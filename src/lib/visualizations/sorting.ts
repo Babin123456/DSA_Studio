@@ -25,10 +25,10 @@ export function parseSortingInput(raw: string): ParseResult<SortingInput> {
 
   const values: number[] = [];
   for (const token of tokens) {
-    const value = Number(token);
-    if (!Number.isFinite(value) || !Number.isInteger(value)) {
+    if (!/^-?\d+$/.test(token)) {
       return { ok: false, error: `"${token}" is not a whole number.` };
     }
+    const value = Number(token);
     if (Math.abs(value) > 999) {
       return { ok: false, error: "Use numbers between -999 and 999." };
     }

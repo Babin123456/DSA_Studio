@@ -237,6 +237,12 @@ test("Sorting input parser validates numeric ranges and counts", () => {
   assert.equal(parseSortingInput("5").ok, false);
   assert.equal(parseSortingInput("a,b").ok, false);
   assert.equal(parseSortingInput("1.5, 2").ok, false);
+  assert.equal(parseSortingInput("3.0, 2").ok, false);
+  assert.equal(parseSortingInput("1e2, 2").ok, false);
+  assert.equal(parseSortingInput("0x10, 2").ok, false);
+  assert.equal(parseSortingInput("0b101, 2").ok, false);
+  assert.equal(parseSortingInput("0o10, 2").ok, false);
+  assert.equal(parseSortingInput("+5, 2").ok, false);
   assert.equal(parseSortingInput("1000, 2").ok, false);
   assert.equal(parseSortingInput(Array.from({ length: 21 }, () => "1").join(",")).ok, false);
 });
