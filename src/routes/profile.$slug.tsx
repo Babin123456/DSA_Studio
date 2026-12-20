@@ -415,6 +415,9 @@ function PublicCardContent() {
                   onCancel={() => closeEditor()}
                   onSaving={setSaving}
                   onSaved={(handle) => {
+                    if (handle) {
+                      void queryClient.invalidateQueries({ queryKey: ["public-profile", handle] });
+                    }
                     closeEditor(handle);
                     if (!handle) {
                       void profile.refetch();

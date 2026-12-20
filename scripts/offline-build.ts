@@ -27,10 +27,12 @@ export function offlineBuild(): Plugin {
         .map((name) => `/${name}`)
         .sort();
       const paths = ["/favicon.png", ...bundles];
+      const favicon = readFileSync(new URL("../public/favicon.png", import.meta.url));
       const worker = readFileSync(new URL("./offline-worker.js", import.meta.url), "utf8");
       const routeCheck = isOfflineStudyPath.toString();
       const version = createHash("sha256")
         .update(JSON.stringify([paths, offlineShellPath, routeCheck, shell, worker]))
+        .update(favicon)
         .digest("hex")
         .slice(0, 16);
 
