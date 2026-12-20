@@ -1,0 +1,65 @@
+name: Deploy public profile schema
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-profile-migrations
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Supabase CLI
+        run: npm install -g supabase@3.5.0
+
+      - name: Apply pending public profile migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          node <<'NODE'
+          const project = 'bwuezsviheooulgejfjf';
+          const connection = process.env.SUPABASE_DB_URL && URL.canParse(process.env.SUPABASE_DB_URL)
+            ? new URL(process.env.SUPABASE_DB_URL)
+            : null;
+          if (!connection || !['postgres:', 'postgresql:'].includes(connection.protocol) ||
+              !(connection.hostname === `db.${project}.supabase.co` ||
+                (connection.hostname.endsWith('.pooler.supabase.com') &&
+                 connection.username.endsWith(`.${project}`)))) {
+            throw new Error('SUPABASE_DB_URL must point to the production DSA Studio project.');
+          }
+          NODE
+
+          workdir=$(mktemp -d "$RUNNER_TEMP/public-profile-db.XXXXXX")
+          mkdir -p "$workdir/supabase/migrations"
+          cp supabase/config.jsonc "$workdir/supabase/"
+
+          # Keep the remote history intact and add only the missing profile migrations.
+          supabase migration fetch --yes --remote="$SUPABASE_DB_URL" --workdir "$workdir"
+          for migration in \
+            20261212180000_profile_page_and_follows.sql \
+            20261213113000_public_profile_handles.sql \
+            20261213120000_public_profile_follow_lists.sql; do
+            version=${migration%%_*}
+            if ! compgen -G "$workdir/supabase/migrations/${version}_*.sql" > /dev/null; then
+              cp "supabase/migrations/$migration" "$workdir/supabase/migrations/"
+            fi
+          done
+
+          supabase db push --dry-run --include-all --remote="$SUPABASE_DB_URL" --workdir "$workdir"
+          supabase db push --yes --include-all --remote="$SUPABASE_DB_URL" --workdir "$workdir"
