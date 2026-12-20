@@ -1,0 +1,38 @@
+name: Competition Labels
+
+on:
+  issues:
+    types: [opened, reopened, transferred]
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/competition-labels.yml
+      - .github/scripts/competition-labels.mjs
+  schedule:
+    # Reconcile fork PRs and size changes using the repository API.
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: competition-labels
+  cancel-in-progress: false
+
+jobs:
+  label:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Update competition labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/competition-labels.mjs
