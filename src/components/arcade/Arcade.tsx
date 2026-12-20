@@ -1,4 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   ArrowLeft,
@@ -11,28 +20,134 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { games, type GameId, type Player, type Stats } from "./catalog";
+import { gameOrder, games, type Game3DId, type GameId, type Player, type Stats } from "./catalog";
 import { FarmPanel } from "./farm/FarmPanel";
 import "./arcade.css";
+
+const loadGame2048 = () => import("./game2048/Game2048");
+
+function createLazyGame2048() {
+  return lazy(loadGame2048);
+}
+
+interface GameErrorBoundaryProps {
+  children: ReactNode;
+  onRetry: () => void;
+  onBack: () => void;
+}
+
+interface GameErrorBoundaryState {
+  hasError: boolean;
+}
+
+class GameErrorBoundary extends Component<GameErrorBoundaryProps, GameErrorBoundaryState> {
+  state: GameErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): GameErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <>
+          <div className="arcade-toolbar">
+            <button
+              className="arcade-icon"
+              aria-label="All games"
+              title="All games"
+              onClick={this.props.onBack}
+            >
+              <ArrowLeft />
+            </button>
+            <strong>2048</strong>
+          </div>
+          <div className="arcade-stage">
+            <div className="arcade-overlay" role="alert">
+              <strong>Couldn’t load the game</strong>
+              <span>Check your connection and try again, or reload the page.</span>
+              <div className="flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    this.setState({ hasError: false });
+                    this.props.onRetry();
+                  }}
+                >
+                  Try again
+                </button>
+                <button type="button" onClick={this.props.onBack}>
+                  All games
+                </button>
+                <button type="button" onClick={() => window.location.reload()}>
+                  Reload page
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export function Arcade() {
   const [game, setGame] = useState<GameId | null>(null);
   const [round, setRound] = useState(0);
   const [audio, setAudio] = useState(false);
+  const [game2048Attempt, setGame2048Attempt] = useState(0);
+  const [LazyGame2048, setLazyGame2048] = useState(createLazyGame2048);
+  const escapeHandlerRef = useRef<((repeat: boolean) => boolean) | null>(null);
+  const registerEscape = useCallback((handler: ((repeat: boolean) => boolean) | null) => {
+    escapeHandlerRef.current = handler;
+  }, []);
+  const retryGame2048 = useCallback(() => {
+    setLazyGame2048(createLazyGame2048());
+    setGame2048Attempt((attempt) => attempt + 1);
+  }, []);
   return (
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in" />
-      <Dialog.Content className="arcade" data-playing={!!game}>
+      <Dialog.Content
+        className="arcade"
+        data-playing={!!game}
+        data-game={game ?? undefined}
+        onEscapeKeyDown={(event) => {
+          if (escapeHandlerRef.current?.(event.repeat)) event.preventDefault();
+        }}
+      >
         {game && <Dialog.Title className="sr-only">{games[game].name}</Dialog.Title>}
         <Dialog.Description className="sr-only">
           {game ? games[game].controls : "Choose a game to play without leaving your workspace."}
         </Dialog.Description>
-        {game ? (
+        {game === "2048" ? (
+          <GameErrorBoundary
+            key={game2048Attempt}
+            onRetry={retryGame2048}
+            onBack={() => setGame(null)}
+          >
+            <Suspense
+              fallback={
+                <div className="arcade-overlay" role="status">
+                  Loading game…
+                </div>
+              }
+            >
+              <LazyGame2048
+                audio={audio}
+                toggleAudio={() => setAudio((enabled) => !enabled)}
+                back={() => setGame(null)}
+                registerEscape={registerEscape}
+              />
+            </Suspense>
+          </GameErrorBoundary>
+        ) : game ? (
           <Game
             key={game + round}
             id={game}
             audio={audio}
-            toggleAudio={() => setAudio(!audio)}
+            toggleAudio={() => setAudio((enabled) => !enabled)}
             back={() => setGame(null)}
             restart={() => setRound(round + 1)}
           />
@@ -43,7 +158,7 @@ export function Arcade() {
             </div>
             <Dialog.Title>Mini games</Dialog.Title>
             <div className="arcade-cards">
-              {(Object.keys(games) as GameId[]).map((id) => {
+              {gameOrder.map((id) => {
                 const item = games[id];
                 return (
                   <button
@@ -80,7 +195,7 @@ export function Arcade() {
 }
 
 interface GameProps {
-  id: GameId;
+  id: Game3DId;
   audio: boolean;
   toggleAudio: () => void;
   back: () => void;
