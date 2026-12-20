@@ -95,40 +95,64 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       return { user: null };
     }
   },
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "DSA Studio — Practice Tracker" },
-      {
-        name: "description",
-        content:
-          "A clean workspace for structured DSA practice — track progress, revise, and master patterns.",
-      },
-      { property: "og:title", content: "DSA Studio — Practice Tracker" },
-      {
-        property: "og:description",
-        content: "Level-by-level DSA practice across graphs, DP, trees, sliding window, and more.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-    links: [
-      { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
-      },
-    ],
-    scripts: [
-      {
-        children: `try{var m=localStorage.getItem('dsa-sheet-theme');if(!m){m=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(m==='dark'){document.documentElement.classList.add('dark');}var p=localStorage.getItem('dsa-studio-theme-preset')||'clean-slate';document.documentElement.setAttribute('data-theme',p);var a=localStorage.getItem('dsa-studio-theme-artwork');var isArt=(a===null||a==='true')&&(p!=='clean-slate');document.documentElement.setAttribute('data-theme-artwork',isArt?'true':'false');}catch(e){}`,
-      },
-    ],
-  }),
+  head: ({ matches }) => {
+    const pathname = matches[matches.length - 1]?.pathname ?? "/";
+    const shareUrl = new URL(pathname, "https://dsa-studio-nine.vercel.app").toString();
+    const imageUrl = new URL("/api/og-image", "https://dsa-studio-nine.vercel.app");
+    imageUrl.searchParams.set("ref", shareUrl);
+
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { title: "DSA Studio — Practice Tracker" },
+        {
+          name: "description",
+          content:
+            "A clean workspace for structured DSA practice with per-topic progress and revision.",
+        },
+        { property: "og:title", content: "DSA Studio — Practice Tracker" },
+        {
+          property: "og:description",
+          content:
+            "A clean workspace for structured DSA practice with per-topic progress and revision.",
+        },
+        { property: "og:url", content: shareUrl },
+        { property: "og:site_name", content: "DSA Studio" },
+        { property: "og:type", content: "website" },
+        { property: "og:image", content: imageUrl.toString() },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        {
+          property: "og:image:alt",
+          content: "DSA Studio — Track your DSA practice, topic by topic",
+        },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: "DSA Studio — Practice Tracker" },
+        {
+          name: "twitter:description",
+          content:
+            "A clean workspace for structured DSA practice with per-topic progress and revision.",
+        },
+        { name: "twitter:image", content: imageUrl.toString() },
+      ],
+      links: [
+        { rel: "stylesheet", href: appCss },
+        { rel: "icon", href: "/favicon.png", type: "image/png" },
+        { rel: "preconnect", href: "https://fonts.googleapis.com" },
+        { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+        {
+          rel: "stylesheet",
+          href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
+        },
+      ],
+      scripts: [
+        {
+          children: `try{var m=localStorage.getItem('dsa-sheet-theme');if(!m){m=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(m==='dark'){document.documentElement.classList.add('dark');}var p=localStorage.getItem('dsa-studio-theme-preset')||'clean-slate';document.documentElement.setAttribute('data-theme',p);var a=localStorage.getItem('dsa-studio-theme-artwork');var isArt=(a===null||a==='true')&&(p!=='clean-slate');document.documentElement.setAttribute('data-theme-artwork',isArt?'true':'false');}catch(e){}`,
+        },
+      ],
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
