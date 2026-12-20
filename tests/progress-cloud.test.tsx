@@ -366,6 +366,33 @@ describe("cloud progress repository", () => {
     expect(Object.keys(repository.getSnapshot().progress)).toHaveLength(0);
   });
 
+  it("persists a completed reset before account teardown discards its snapshot", async () => {
+    const { queue, transport, load } = setup();
+    const onOperationConfirmed = vi.fn();
+    const repository = createCloudRepository({
+      userId: USER_A,
+      queue,
+      transport,
+      onOperationConfirmed,
+    });
+    const started = deferred<void>();
+    const response = deferred<ProgressRecord[]>();
+    load.mockImplementationOnce(() => {
+      started.resolve();
+      return response.promise;
+    });
+
+    repository.reset();
+    const syncing = repository.sync();
+    await started.promise;
+    response.resolve([]);
+    queueMicrotask(() => repository.dispose());
+    await syncing;
+
+    expect(queue.hasPending()).toBe(false);
+    expect(onOperationConfirmed).toHaveBeenCalledWith({});
+  });
+
   it("preserves confirmed progress when a remote read fails", async () => {
     const { repository, load } = setup({
       "two-sum": entry({

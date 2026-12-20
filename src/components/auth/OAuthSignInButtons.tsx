@@ -7,7 +7,7 @@ import type { OAuthProvider } from "@/lib/auth/types";
 
 const labels = { google: "Google", github: "GitHub" } as const;
 const providers: OAuthProvider[] =
-  import.meta.env.VITE_GOOGLE_AUTH_ENABLED === "true" ? ["google", "github"] : ["github"];
+  import.meta.env.VITE_GOOGLE_AUTH_ENABLED !== "false" ? ["google", "github"] : ["github"];
 
 export function OAuthSignInButtons({ next = "/" }: { next?: string }) {
   const { signInWithOAuth, status } = useAuth();

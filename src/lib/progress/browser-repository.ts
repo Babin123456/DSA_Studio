@@ -13,7 +13,8 @@ import { createProgressStorage, getBrowserStorage } from "./progress-storage";
 
 import type { ProgressPatch } from "./progress.types";
 
-const REFRESH_INTERVAL_MS = 30_000;
+const REFRESH_INTERVAL_MS = 60_000;
+const MIN_REFRESH_GAP_MS = 30_000;
 const SYNC_DELAY_MS = 200;
 
 export interface BrowserProgressSnapshot extends CloudSnapshot {
@@ -43,6 +44,8 @@ export function createBrowserProgressRepository(options: BrowserRepositoryOption
   let disposed = false;
   let started = false;
   let ready = false;
+  let lastSyncAttemptAt: number | undefined;
+  let lastSuccessfulSyncAt: number | undefined;
 
   let cacheWarning: string | null = null;
 
@@ -82,6 +85,7 @@ export function createBrowserProgressRepository(options: BrowserRepositoryOption
 
       fallback.flushVolatile();
 
+      lastSyncAttemptAt = Date.now();
       const success = await task();
 
       if (disposed) {
@@ -90,6 +94,7 @@ export function createBrowserProgressRepository(options: BrowserRepositoryOption
 
       if (success) {
         ready = true;
+        lastSuccessfulSyncAt = Date.now();
 
         if (cache) {
           try {
@@ -299,12 +304,15 @@ export function createBrowserProgressRepository(options: BrowserRepositoryOption
     publish();
   }
 
-  function onFocus(): void {
-    schedule(0);
-  }
+  function scheduleRefresh(): void {
+    if (document.visibilityState !== "visible") return;
 
-  function onVisibilityChange(): void {
-    if (document.visibilityState === "visible") {
+    const { pending, status } = repository.getSnapshot();
+    if (status === "syncing") return;
+
+    const lastRefresh = status === "error" ? lastSyncAttemptAt : lastSuccessfulSyncAt;
+    const age = lastRefresh === undefined ? Infinity : Date.now() - lastRefresh;
+    if ((pending > 0 && status !== "error") || age < 0 || age >= MIN_REFRESH_GAP_MS) {
       schedule(0);
     }
   }
@@ -328,7 +336,7 @@ export function createBrowserProgressRepository(options: BrowserRepositoryOption
     if (event.key.startsWith(getQueuePrefix(userId))) {
       repository.refreshLocal();
 
-      schedule();
+      if (repository.getSnapshot().pending > 0) schedule();
 
       return;
     }
@@ -365,21 +373,19 @@ export function createBrowserProgressRepository(options: BrowserRepositoryOption
 
     window.addEventListener("offline", onOffline);
 
-    window.addEventListener("focus", onFocus);
+    window.addEventListener("focus", scheduleRefresh);
 
     window.addEventListener("storage", onStorage);
 
-    document.addEventListener("visibilitychange", onVisibilityChange);
+    document.addEventListener("visibilitychange", scheduleRefresh);
 
     refreshTimer = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        schedule(0);
-      }
+      if (document.hasFocus()) scheduleRefresh();
     }, REFRESH_INTERVAL_MS);
 
     publish();
 
-    schedule(0);
+    scheduleRefresh();
   }
 
   function subscribe(listener: () => void): () => void {
@@ -416,13 +422,13 @@ export function createBrowserProgressRepository(options: BrowserRepositoryOption
 
       window.removeEventListener("offline", onOffline);
 
-      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("focus", scheduleRefresh);
 
       window.removeEventListener("storage", onStorage);
 
       window.removeEventListener("beforeunload", onBeforeUnload);
 
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+      document.removeEventListener("visibilitychange", scheduleRefresh);
     }
 
     unsubscribeRepository();

@@ -11,26 +11,38 @@ import type { TraceInput } from "@/lib/visualizations/types";
 
 export function ArrayOperationControls({
   defaultText,
+  initialTrace,
   atEnd,
   hasRun,
   onRun,
   onRestore,
 }: {
   defaultText: string;
+  initialTrace?: string;
   atEnd: boolean;
   hasRun: boolean;
-  onRun: (input: TraceInput) => void;
+  onRun: (input: TraceInput, text: string) => void;
   onRestore: () => void;
 }) {
   const id = useId();
   const [defaultValues, , defaultIndex, defaultValue] = defaultText.split(" | ");
-  const [values, setValues] = useState(defaultValues);
-  const [operationId, setOperationId] = useState("insert");
-  const [index, setIndex] = useState(defaultIndex);
-  const [value, setValue] = useState(defaultValue);
-  const [secondIndex, setSecondIndex] = useState("0");
+  const [initialValues, initialOperation, first, second] = (initialTrace ?? defaultText)
+    .split("|")
+    .map((part) => part.trim());
+  const initialOptions = ARRAY_OPERATION_OPTIONS.find(({ id }) => id === initialOperation);
+  const [values, setValues] = useState(initialValues);
+  const [operationId, setOperationId] = useState(initialOptions?.id ?? "insert");
+  const [index, setIndex] = useState(initialOptions?.index ? (first ?? "") : defaultIndex);
+  const [value, setValue] = useState(
+    initialOptions?.value ? ((initialOptions.index ? second : first) ?? "") : defaultValue,
+  );
+  const [secondIndex, setSecondIndex] = useState(
+    initialOperation === "swap" ? (second ?? "") : "0",
+  );
   const [error, setError] = useState("");
-  const [result, setResult] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(() =>
+    initialTrace === undefined ? null : traceArrayOperation(initialTrace).values.join(", "),
+  );
   const operation = ARRAY_OPERATION_OPTIONS.find(({ id }) => id === operationId)!;
 
   function run() {
@@ -38,8 +50,9 @@ export function ArrayOperationControls({
     const second =
       operation.id === "swap" ? secondIndex : operation.index && operation.value ? value : "";
     try {
-      const parsed = traceArrayOperation([values, operation.id, first, second].join(" | "));
-      onRun({ steps: parsed.steps });
+      const text = [values, operation.id, first, second].join(" | ");
+      const parsed = traceArrayOperation(text);
+      onRun({ steps: parsed.steps }, parsed.inputText);
       setResult(parsed.values.join(", "));
       setError("");
     } catch (err) {

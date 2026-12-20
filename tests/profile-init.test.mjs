@@ -100,3 +100,15 @@ test("rejects failed profile initialization", async () => {
     /Unable to initialize user profile/,
   );
 });
+
+test("Google metadata creates a profile without a GitHub handle", async () => {
+  const { supabase, profiles } = createMockSupabase();
+  await initializeProfile(supabase, {
+    id: "google-user",
+    user_metadata: { name: "Ada", picture: "https://example.org/ada.jpg" },
+  });
+  const profile = profiles.get("google-user");
+  assert.equal(profile.username, null);
+  assert.equal(profile.display_name, "Ada");
+  assert.equal(profile.avatar_url, "https://example.org/ada.jpg");
+});

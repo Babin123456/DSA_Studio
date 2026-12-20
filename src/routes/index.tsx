@@ -68,8 +68,14 @@ function Dashboard() {
   const remaining = total - solved;
   const pct = total ? Math.round((solved / total) * 100) : 0;
 
-  const byDifficulty = (d: "Easy" | "Medium" | "Hard") =>
-    solvedIds.filter((id) => PROBLEM_MAP[id].difficulty === d).length;
+  const byDifficulty = (d: "Easy" | "Medium" | "Hard") => {
+    const tot = UNIQUE_PROBLEM_IDS.filter((id) => PROBLEM_MAP[id].difficulty === d).length;
+    const sol = solvedIds.filter((id) => PROBLEM_MAP[id].difficulty === d).length;
+    return { total: tot, solved: sol, pct: tot ? Math.round((sol / tot) * 100) : 0 };
+  };
+  const easy = byDifficulty("Easy");
+  const medium = byDifficulty("Medium");
+  const hard = byDifficulty("Hard");
 
   // Count only problems that still exist in the catalog, so this matches
   // the Revision page (storage may hold IDs that were since removed).
@@ -309,10 +315,10 @@ function Dashboard() {
           </div>
 
           {/* Difficulty split */}
-          <div className="md:flex-[1.15] grid grid-cols-3 gap-[clamp(0.5rem,1.4vh,1rem)]">
-            <DiffCard label="Easy" value={byDifficulty("Easy")} tone="easy" />
-            <DiffCard label="Medium" value={byDifficulty("Medium")} tone="medium" />
-            <DiffCard label="Hard" value={byDifficulty("Hard")} tone="hard" />
+          <div className="md:flex-[1.15] grid grid-cols-1 gap-[clamp(0.625rem,1.4vh,1rem)] sm:grid-cols-3">
+            <DiffProgress label="Easy" tone="easy" {...easy} />
+            <DiffProgress label="Medium" tone="medium" {...medium} />
+            <DiffProgress label="Hard" tone="hard" {...hard} />
           </div>
 
           <div className="md:flex-[1.85] grid gap-[clamp(0.75rem,1.8vh,1.25rem)] lg:grid-cols-3">
@@ -411,36 +417,46 @@ function StatCard({ label, value, icon }: { label: string; value: number; icon: 
   );
 }
 
-function DiffCard({
+function DiffProgress({
   label,
-  value,
   tone,
+  solved,
+  total,
+  pct,
 }: {
   label: string;
-  value: number;
   tone: "easy" | "medium" | "hard";
+  solved: number;
+  total: number;
+  pct: number;
 }) {
   const toneMap = {
-    easy: "bg-easy-bg text-easy-foreground",
-    medium: "bg-medium-bg text-medium-foreground",
-    hard: "bg-hard-bg text-hard-foreground",
+    easy: "text-easy-foreground bg-easy-bg",
+    medium: "text-medium-foreground bg-medium-bg",
+    hard: "text-hard-foreground bg-hard-bg",
   } as const;
   return (
-    <div className="h-full rounded-xl border border-border/70 bg-surface backdrop-blur-md px-2.5 sm:px-4 py-[clamp(0.75rem,1.8vh,1.35rem)] min-h-[clamp(74px,11vh,110px)] flex flex-col justify-between shadow-xs card-glass-line hover-lift-glow">
-      <div className="flex items-center justify-between gap-1">
-        <span className="truncate text-fluid-2xs font-medium uppercase tracking-wide text-muted-foreground">
-          {label}
-          <span className="hidden sm:inline"> solved</span>
-        </span>
+    <div className="h-full min-h-[clamp(7rem,15vh,9rem)] rounded-xl border border-border/70 bg-surface px-4 py-[clamp(0.875rem,1.8vh,1.35rem)] backdrop-blur-md shadow-xs card-glass-line hover-lift-glow sm:px-5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="truncate text-fluid-sm font-semibold text-foreground">{label}</span>
         <span
-          className={`shrink-0 rounded px-[clamp(0.375rem,0.5vw,0.625rem)] py-[clamp(0.1rem,0.2vh,0.25rem)] text-fluid-2xs font-semibold ${toneMap[tone]}`}
+          className={`shrink-0 rounded-md px-2 py-1 text-fluid-xs font-semibold ${toneMap[tone]}`}
         >
-          {label}
+          {pct}%
         </span>
       </div>
-      <div className="mt-[clamp(0.25rem,0.8vh,0.5rem)] text-fluid-2xl font-semibold text-foreground">
-        {value}
+      <div className="mt-[clamp(0.625rem,1.2vh,0.875rem)] flex items-baseline justify-between gap-2">
+        <div className="text-fluid-xl font-semibold text-foreground">
+          {solved}{" "}
+          <span className="text-fluid-sm font-normal text-muted-foreground">/ {total}</span>
+        </div>
+        <span className="text-fluid-xs text-muted-foreground">solved</span>
       </div>
+      <ProgressBar
+        label={`${label} difficulty progress`}
+        value={pct}
+        className="mt-[clamp(0.625rem,1.2vh,0.875rem)] h-[clamp(0.5rem,calc(0.35rem+0.15vw+0.4vh),0.8rem)]"
+      />
     </div>
   );
 }

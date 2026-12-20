@@ -42,8 +42,7 @@ const SUPABASE_AGGREGATE_TABLES = [
   "profiles",
   "user_progress",
   "sheets",
-  "sheet_items",
-  "share_links",
+  "sheet_share_links",
 ] as const;
 
 function toIsoTimestamp(value: unknown): string {

@@ -18,14 +18,26 @@ const {
   generateBubbleSortSteps,
   generateSelectionSortSteps,
   generateInsertionSortSteps,
+  generateMergeSortSteps,
 } = await import("../src/lib/visualizations/sorting.ts");
 const {
   VISUALIZATIONS,
   getVisualization,
   getVisualizationForProblem,
+  getRelatedPracticeProblems,
   getVisualizationsForTopic,
   isVisualizationSupported,
+  RELATED_PRACTICE_PROBLEM_IDS,
+  resolveRelatedPracticeProblems,
 } = await import("../src/lib/visualizations/registry.ts");
+const {
+  LESSON_RESUME_STORAGE_KEY,
+  clearResumableLesson,
+  getDefaultStepCount,
+  parseResumableLesson,
+  readResumableLesson,
+  saveResumableLesson,
+} = await import("../src/lib/visualizations/lesson-resume.ts");
 
 let passed = 0;
 let failed = 0;
@@ -145,7 +157,6 @@ test("Sorting steps never mutate earlier snapshots", () => {
     "each recorded step must remain stable for prev/next navigation",
   );
 });
-
 test("Graph input parser accepts valid edges and rejects malformed input", () => {
   const valid = parseGraphInput("A-B, B-C");
   assert.equal(valid.ok, true);
@@ -159,7 +170,64 @@ test("Graph input parser accepts valid edges and rejects malformed input", () =>
   assert.equal(parseGraphInput("AB").ok, false);
   assert.equal(parseGraphInput("A-A").ok, false);
 });
+test("Dijkstra handles weighted shortest paths and edge cases", () => {
+  const definition = getVisualization("dijkstra-shortest-path");
+  assert.ok(definition, "Dijkstra lesson should be registered");
 
+  // Default graph: shortest path A -> C -> B -> D costs 5.
+  const defaultInput = definition.parseInput(definition.defaultValueText);
+  assert.equal(defaultInput.ok, true);
+
+  const defaultSteps = definition.generateSteps(defaultInput.input);
+  assert.ok(defaultSteps.length >= 3);
+
+  const finalFacts = defaultSteps.at(-1).facts;
+  const distance = (node) => finalFacts.find((fact) => fact.label === `Distance to ${node}`)?.value;
+
+  assert.equal(distance("A"), 0);
+  assert.equal(distance("C"), 2);
+  assert.equal(distance("B"), 3);
+  assert.equal(distance("D"), 5);
+  assert.equal(distance("X"), "∞");
+  assert.equal(distance("Y"), "∞");
+
+  // Zero-weight edges are valid.
+  const zeroWeight = definition.parseInput("A-B:0, B-C:2 | A");
+  assert.equal(zeroWeight.ok, true);
+
+  const zeroFacts = definition.generateSteps(zeroWeight.input).at(-1).facts;
+  assert.equal(zeroFacts.find((fact) => fact.label === "Distance to B")?.value, 0);
+  assert.equal(zeroFacts.find((fact) => fact.label === "Distance to C")?.value, 2);
+
+  // A later route must improve B's earlier tentative distance.
+  const improved = definition.parseInput("A-B:10, A-C:1, C-B:1 | A");
+  assert.equal(improved.ok, true);
+
+  const improvedSteps = definition.generateSteps(improved.input);
+  const relaxations = improvedSteps.filter(
+    (step) =>
+      step.facts.some((fact) => fact.label === "Current edge" && fact.value === "C-B") &&
+      step.facts.some((fact) => fact.label === "Updated" && fact.value === "Yes"),
+  );
+
+  assert.ok(relaxations.length > 0, "C-B should improve B's tentative distance");
+  assert.equal(improvedSteps.at(-1).facts.find((fact) => fact.label === "Distance to B")?.value, 2);
+
+  // Invalid inputs.
+  assert.equal(definition.parseInput("A-B:-1 | A").ok, false);
+  assert.equal(definition.parseInput("A-B:abc | A").ok, false);
+  assert.equal(definition.parseInput("A-B:2").ok, false);
+
+  // ASCII lowercase is accepted and normalized.
+  assert.equal(definition.parseInput("a-b:1 | a").ok, true);
+
+  // Unicode characters that uppercase to ASCII letters must be rejected.
+  assert.equal(definition.parseInput("A-ſ:1 | A").ok, false);
+  assert.equal(definition.parseInput("A-S:1 | ſ").ok, false);
+
+  // Duplicate edges are detected regardless of direction and letter case.
+  assert.equal(definition.parseInput("A-B:1, b-a:2 | A").ok, false);
+});
 test("Sorting input parser validates numeric ranges and counts", () => {
   const valid = parseSortingInput("5, 3, 1");
   assert.equal(valid.ok, true);
@@ -169,6 +237,12 @@ test("Sorting input parser validates numeric ranges and counts", () => {
   assert.equal(parseSortingInput("5").ok, false);
   assert.equal(parseSortingInput("a,b").ok, false);
   assert.equal(parseSortingInput("1.5, 2").ok, false);
+  assert.equal(parseSortingInput("3.0, 2").ok, false);
+  assert.equal(parseSortingInput("1e2, 2").ok, false);
+  assert.equal(parseSortingInput("0x10, 2").ok, false);
+  assert.equal(parseSortingInput("0b101, 2").ok, false);
+  assert.equal(parseSortingInput("0o10, 2").ok, false);
+  assert.equal(parseSortingInput("+5, 2").ok, false);
   assert.equal(parseSortingInput("1000, 2").ok, false);
   assert.equal(parseSortingInput(Array.from({ length: 21 }, () => "1").join(",")).ok, false);
 });
@@ -180,10 +254,11 @@ test("Registry exposes unique identifiers and topic mappings", () => {
   assert.ok(getVisualization("dfs"));
   assert.ok(getVisualization("bubble-sort"));
   assert.ok(getVisualization("selection-sort"));
+  assert.ok(getVisualization("merge-sort"));
   assert.equal(getVisualization("unknown"), undefined);
 
   assert.equal(getVisualizationsForTopic("graphs").length, 2);
-  assert.equal(getVisualizationsForTopic("sorting").length, 3);
+  assert.equal(getVisualizationsForTopic("sorting").length, 4);
   assert.equal(getVisualizationsForTopic("trees").length, 3);
 });
 
@@ -192,6 +267,57 @@ test("Unsupported algorithms are not reported as visualizable", () => {
   assert.equal(isVisualizationSupported("sorting", "Bubble Sort"), true);
   assert.equal(isVisualizationSupported("trees", "Inorder Traversal"), true);
   assert.equal(isVisualizationSupported("graphs", "Dijkstra"), false);
+});
+
+test("Related practice mappings resolve to at most three available catalog problems", () => {
+  assert.deepEqual(RELATED_PRACTICE_PROBLEM_IDS, {
+    "binary-search": ["binary-search", "search-insert-position", "sqrtx"],
+    "maximum-subarray": [
+      "maximum-subarray",
+      "maximum-product-subarray",
+      "maximum-sum-of-two-non-overlapping-subarrays",
+    ],
+    "fenwick-prefix-query": [
+      "range-sum-query-mutable",
+      "gfg-count-inversions-fenwick",
+      "count-of-smaller-numbers-after-self-seg",
+    ],
+  });
+  const catalog = Object.fromEntries(
+    Object.values(RELATED_PRACTICE_PROBLEM_IDS)
+      .flat()
+      .map((id) => [
+        id,
+        { id, title: id, url: `https://example.com/${id}`, platform: "LeetCode", difficulty: "Easy" },
+      ]),
+  );
+  for (const [visualizationId, problemIds] of Object.entries(RELATED_PRACTICE_PROBLEM_IDS)) {
+    const problems = getRelatedPracticeProblems(visualizationId, (id) => catalog[id]);
+    assert.ok(problems.length > 0, visualizationId);
+    assert.ok(problems.length <= 3, visualizationId);
+    assert.deepEqual(problems.map((problem) => problem.id), problemIds);
+    assert.ok(problems.every((problem) => problem.difficulty));
+  }
+});
+
+test("Related practice skips unavailable catalog entries and returns no results for fallback", () => {
+  const availableProblem = {
+    id: "binary-search",
+    title: "Binary Search",
+    url: "https://example.com/binary-search",
+    platform: "LeetCode",
+    difficulty: "Easy",
+  };
+  const partialCatalog = { [availableProblem.id]: availableProblem };
+  assert.deepEqual(
+    resolveRelatedPracticeProblems(
+      ["binary-search", "retired-problem"],
+      (id) => partialCatalog[id],
+    ),
+    [availableProblem],
+  );
+  assert.deepEqual(resolveRelatedPracticeProblems(["retired-problem"], () => undefined), []);
+  assert.deepEqual(getRelatedPracticeProblems("unmapped-visualization", () => undefined), []);
 });
 
 test("Revision resolves registered problem IDs and leaves other problems unsupported", () => {
@@ -299,6 +425,188 @@ test("Every visualization definition includes comprehensive theory and valid lea
       assert.ok(res.url.startsWith("https://"), `resource url must be https: ${res.url}`);
     }
   }
+});
+
+function finalMetrics(steps) {
+  const last = steps.at(-1).metrics;
+  assert.ok(last, "every sorting step must expose cumulative metrics");
+  return { comparisons: last.comparisons, writes: last.writes };
+}
+
+function assertMetricsGrowSensibly(steps) {
+  for (let i = 1; i < steps.length; i++) {
+    const previous = steps[i - 1].metrics;
+    const current = steps[i].metrics;
+    assert.ok(current.comparisons >= previous.comparisons);
+    assert.ok(current.writes >= previous.writes);
+    assert.ok(current.comparisons - previous.comparisons <= 1);
+    assert.equal(
+      current.writes - previous.writes,
+      steps[i].swapped ? 2 : 0,
+      "each swap must add exactly two array writes",
+    );
+  }
+  assert.deepEqual(steps[0].metrics, { comparisons: 0, writes: 0 });
+}
+
+test("Bubble sort counts comparisons and writes for known inputs", () => {
+  const walkthrough = generateBubbleSortSteps({ values: [5, 1, 4, 2, 8] });
+  assert.deepEqual(walkthrough.at(-1).array, [1, 2, 4, 5, 8]);
+  assert.deepEqual(finalMetrics(walkthrough), { comparisons: 9, writes: 8 });
+  assert.equal(walkthrough.filter((s) => s.comparing !== null).length, 9);
+  assertMetricsGrowSensibly(walkthrough);
+
+  const sorted = generateBubbleSortSteps({ values: [1, 2, 3] });
+  assert.deepEqual(finalMetrics(sorted), { comparisons: 2, writes: 0 });
+
+  const reversed = generateBubbleSortSteps({ values: [3, 2, 1] });
+  assert.deepEqual(finalMetrics(reversed), { comparisons: 3, writes: 6 });
+});
+
+test("Selection sort counts comparisons and writes for known inputs", () => {
+  const reversed = generateSelectionSortSteps({ values: [3, 2, 1] });
+  assert.deepEqual(reversed.at(-1).array, [1, 2, 3]);
+  assert.deepEqual(finalMetrics(reversed), { comparisons: 3, writes: 2 });
+  assertMetricsGrowSensibly(reversed);
+
+  const sorted = generateSelectionSortSteps({ values: [1, 2, 3] });
+  assert.deepEqual(finalMetrics(sorted), { comparisons: 3, writes: 0 });
+
+  const duplicate = generateSelectionSortSteps({ values: [2, 2, 1] });
+  assert.deepEqual(duplicate.at(-1).array, [1, 2, 2]);
+  assert.deepEqual(finalMetrics(duplicate), { comparisons: 3, writes: 2 });
+});
+
+test("Insertion sort counts comparisons and writes for known inputs", () => {
+  const reversed = generateInsertionSortSteps({ values: [3, 2, 1] });
+  assert.deepEqual(reversed.at(-1).array, [1, 2, 3]);
+  assert.deepEqual(finalMetrics(reversed), { comparisons: 3, writes: 6 });
+  assertMetricsGrowSensibly(reversed);
+
+  const sorted = generateInsertionSortSteps({ values: [1, 2, 3] });
+  assert.deepEqual(finalMetrics(sorted), { comparisons: 2, writes: 0 });
+
+  const duplicates = generateInsertionSortSteps({ values: [4, 2, 4, -1, 2] });
+  assert.deepEqual(duplicates.at(-1).array, [-1, 2, 2, 4, 4]);
+  assert.deepEqual(finalMetrics(duplicates), { comparisons: 8, writes: 12 });
+});
+
+test("Sorting counters stay at zero for empty and single-element arrays", () => {
+  for (const generateSteps of [
+    generateBubbleSortSteps,
+    generateSelectionSortSteps,
+    generateInsertionSortSteps,
+    generateMergeSortSteps,
+  ]) {
+    assert.deepEqual(finalMetrics(generateSteps({ values: [] })), { comparisons: 0, writes: 0 });
+    assert.deepEqual(finalMetrics(generateSteps({ values: [7] })), { comparisons: 0, writes: 0 });
+  }
+});
+
+test("Sorting counters match the number of comparison steps for every default input", () => {
+  for (const [generateSteps, isComparisonStep] of [
+    [generateBubbleSortSteps, (step) => step.comparing !== null],
+    [generateSelectionSortSteps, (step) => step.comparing !== null && !step.swapped],
+    [generateInsertionSortSteps, (step) => step.comparing !== null && !step.swapped],
+  ]) {
+    const steps = generateSteps(DEFAULT_SORTING_INPUT);
+    assert.ok(isSorted(steps.at(-1).array));
+    assert.equal(
+      finalMetrics(steps).comparisons,
+      steps.filter(isComparisonStep).length,
+      "comparisons must equal the number of recorded comparisons",
+    );
+    assertMetricsGrowSensibly(steps);
+  }
+});
+
+test("Merge sort comparison snapshots preserve both source values", () => {
+  const steps = generateMergeSortSteps({ values: [2, 1] });
+  const comparison = steps.find((step) => step.comparing !== null);
+  assert.ok(comparison);
+  assert.deepEqual(comparison.array, [2, 1]);
+  assert.deepEqual(comparison.mergeOutput, [1]);
+  assert.deepEqual(steps.at(-1).array, [1, 2]);
+});
+
+test("Merge sort shows split and merge phases and handles duplicates and negative values", () => {
+  const input = { values: [4, -2, 4, 1, -2] };
+  const steps = generateMergeSortSteps(input);
+  assert.deepEqual(input.values, [4, -2, 4, 1, -2]);
+  assert.deepEqual(steps[0].array, input.values);
+  assert.deepEqual(steps.at(-1).array, [-2, -2, 1, 4, 4]);
+  assert.ok(steps.some((step) => step.message.startsWith("Split range")));
+  assert.ok(steps.some((step) => step.message.startsWith("Merge sorted ranges")));
+  assert.ok(steps.some((step) => step.message.startsWith("Write merged range")));
+
+  const comparison = steps.find((step) => step.mergeOutput?.length && step.comparing);
+  assert.ok(comparison, "merge snapshots should include comparison highlights and a temporary buffer");
+  const [leftIndex, rightIndex] = comparison.comparing;
+  assert.deepEqual(comparison.array.slice(leftIndex, rightIndex + 1), [4, -2]);
+  assert.deepEqual(comparison.mergeOutput, [-2]);
+  assert.deepEqual(
+    generateMergeSortSteps({ values: [-3, -1, 0, 2] }).at(-1).array,
+    [-3, -1, 0, 2],
+  );
+  assert.deepEqual(
+    generateMergeSortSteps({ values: [4, 3, 2, 1] }).at(-1).array,
+    [1, 2, 3, 4],
+  );
+  assert.deepEqual(
+    generateMergeSortSteps({ values: [1, 2] }).at(-1).sortedIndices,
+    [0, 1],
+  );
+});
+
+test("Lesson resume storage saves, validates, and clears independently of problem progress", () => {
+  const store = new Map([["dsa-sheet-progress-v1", '{"two-sum":{"completed":true}}']]);
+  const storage = {
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, value),
+    removeItem: (key) => store.delete(key),
+  };
+
+  const binary = getVisualization("binary-search");
+  assert.ok(binary);
+  const totalSteps = getDefaultStepCount(binary);
+  assert.ok(totalSteps >= 2);
+
+  assert.equal(saveResumableLesson("binary-search", 2, storage), true);
+  const resumed = readResumableLesson(storage);
+  assert.equal(resumed?.definition.id, "binary-search");
+  assert.equal(resumed?.step, 2);
+  assert.equal(resumed?.totalSteps, totalSteps);
+
+  // Last step remains resumable (Option A)
+  assert.equal(saveResumableLesson("binary-search", totalSteps, storage), true);
+  assert.equal(readResumableLesson(storage)?.step, totalSteps);
+
+  // Deleted lessons and invalid steps are rejected and cleaned up safely
+  assert.equal(parseResumableLesson('{"id":"deleted-lesson","step":2}'), null);
+  store.set(LESSON_RESUME_STORAGE_KEY, '{"id":"deleted-lesson","step":2}');
+  assert.equal(readResumableLesson(storage), null);
+  assert.equal(store.has(LESSON_RESUME_STORAGE_KEY), false);
+
+  for (const bad of [
+    "not-json",
+    "[]",
+    '{"id":"","step":2}',
+    '{"id":"binary-search","step":0}',
+    '{"id":"binary-search","step":-1}',
+    '{"id":"binary-search","step":1.5}',
+    '{"id":"binary-search","step":"2"}',
+    `{"id":"binary-search","step":${totalSteps + 1}}`,
+  ]) {
+    store.set(LESSON_RESUME_STORAGE_KEY, bad);
+    assert.equal(readResumableLesson(storage), null, `expected null for ${bad}`);
+    assert.equal(store.has(LESSON_RESUME_STORAGE_KEY), false);
+  }
+
+  // Clear leaves problem progress intact
+  saveResumableLesson("binary-search", 2, storage);
+  clearResumableLesson(storage);
+  assert.equal(readResumableLesson(storage), null);
+  assert.equal(store.get("dsa-sheet-progress-v1"), '{"two-sum":{"completed":true}}');
 });
 
 console.log(`\n📊 Results: ${passed} passed, ${failed} failed\n`);

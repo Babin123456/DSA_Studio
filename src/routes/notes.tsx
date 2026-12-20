@@ -1,12 +1,14 @@
-﻿import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
 import { ExternalLink, Search, StickyNote } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DifficultyBadge } from "@/components/DifficultyBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { ProblemNotesDialog } from "@/components/ProblemNotes";
+import { PersonalNotesLibrary } from "@/components/notes/PersonalNotesLibrary";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ALL_PLACEMENTS, getProblem } from "@/data/problems";
 import { hasNotes, useProgress, useProgressAccess } from "@/lib/progress-store";
 
@@ -14,7 +16,10 @@ export const Route = createFileRoute("/notes")({
   head: () => ({
     meta: [
       { title: "Notes Library | DSA Studio" },
-      { name: "description", content: "Find and revisit your saved problem notes." },
+      {
+        name: "description",
+        content: "Organize your notes, saved blackboards, and problem breakdowns.",
+      },
     ],
   }),
   component: NotesPage,
@@ -33,7 +38,7 @@ function NotesPage() {
         <header className="rounded-xl border border-border/70 bg-card p-4 shadow-sm sm:p-6">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Notes Library</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-            Search your saved explanations, edge cases, and approaches across problems.
+            Keep your own notes and blackboards alongside your saved problem breakdowns.
           </p>
         </header>
         <ClientOnly
@@ -43,7 +48,24 @@ function NotesPage() {
             </p>
           }
         >
-          <SavedNotes key={owner} />
+          <Tabs defaultValue="personal" className="space-y-3">
+            <TabsList aria-label="Notes collections">
+              <TabsTrigger value="personal">My notes</TabsTrigger>
+              <TabsTrigger value="problems">Problem notes</TabsTrigger>
+            </TabsList>
+            <TabsContent value="personal">
+              {owner === "loading" ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  Loading personal notes...
+                </p>
+              ) : (
+                <PersonalNotesLibrary key={owner} owner={owner} />
+              )}
+            </TabsContent>
+            <TabsContent value="problems" className="space-y-4">
+              <SavedNotes key={owner} />
+            </TabsContent>
+          </Tabs>
         </ClientOnly>
       </div>
     </AppShell>
@@ -93,7 +115,7 @@ function SavedNotes() {
     <>
       {allNotes.length === 0 ? (
         <EmptyState
-          title="No saved notes yet"
+          title="No problem notes yet"
           description="Add a note while practising or studying to find it here later."
           action={
             <Button asChild>

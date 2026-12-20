@@ -47,10 +47,8 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
-    if (
-      (request.method === "GET" || request.method === "HEAD") &&
-      new URL(request.url).pathname === "/healthz"
-    ) {
+    const pathname = new URL(request.url).pathname;
+    if ((request.method === "GET" || request.method === "HEAD") && pathname === "/healthz") {
       return secureResponse(
         request,
         new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } }),
@@ -58,6 +56,11 @@ export default {
     }
 
     try {
+      if (pathname === "/robots.txt" || pathname === "/sitemap.xml") {
+        const { getCrawlerResponse } = await import("./lib/crawl.server");
+        return secureResponse(request, getCrawlerResponse(pathname, request.method));
+      }
+
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return secureResponse(request, await normalizeCatastrophicSsrResponse(response));

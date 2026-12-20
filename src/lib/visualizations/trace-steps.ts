@@ -38,11 +38,18 @@ export function fields(raw: string, count: number) {
 export function lane(
   label: string,
   values: (string | number)[],
-  options: { active?: number[]; complete?: number[]; muted?: number[]; captions?: string[] } = {},
+  options: {
+    active?: number[];
+    complete?: number[];
+    muted?: number[];
+    captions?: string[];
+    spatial?: TraceLane["spatial"];
+  } = {},
 ): TraceLane {
-  const { active, complete, muted, captions } = options;
+  const { active, complete, muted, captions, spatial } = options;
   return {
     label,
+    ...(spatial && { spatial }),
     cells: values.map((value, index) => ({
       value,
       caption: captions?.[index],
@@ -378,10 +385,12 @@ export function reverseList(raw: string): TraceStep[] {
   const reversed: number[] = [];
   const show = () => [
     lane("Reversed chain", reversed, {
+      spatial: "chain",
       active: reversed.length ? [0] : [],
       captions: reversed.map((_, i) => (i === reversed.length - 1 ? "→ null" : "→ next")),
     }),
     lane("Remaining chain", remaining, {
+      spatial: "chain",
       active: remaining.length ? [0] : [],
       captions: remaining.map((_, i) => (i === remaining.length - 1 ? "→ null" : "→ next")),
     }),

@@ -96,7 +96,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     }
   },
   head: ({ matches }) => {
-    const pathname = matches[matches.length - 1]?.pathname ?? "/";
+    const requestedPath = matches.at(-1)?.pathname ?? "/";
+    const pathname = /^\/s(?:\/|$)/i.test(requestedPath) ? "/" : requestedPath;
     const shareUrl = new URL(pathname, "https://dsa-studio-nine.vercel.app").toString();
     const imageUrl = new URL("/api/og-image", "https://dsa-studio-nine.vercel.app");
     imageUrl.searchParams.set("ref", shareUrl);
@@ -128,12 +129,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           content: "DSA Studio — Track your DSA practice, topic by topic",
         },
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: "DSA Studio — Practice Tracker" },
-        {
-          name: "twitter:description",
-          content:
-            "A clean workspace for structured DSA practice with per-topic progress and revision.",
-        },
         { name: "twitter:image", content: imageUrl.toString() },
       ],
       links: [

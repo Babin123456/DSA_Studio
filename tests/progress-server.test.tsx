@@ -48,7 +48,6 @@ vi.mock("@tanstack/react-start", () => ({
 import {
   getUserProgress,
   saveUserProgress,
-  saveUserWhiteboard,
   resetUserProgress,
 } from "../src/lib/progress/progress.functions";
 
@@ -130,7 +129,7 @@ describe("progress input validation", () => {
     ).toBe(false);
   });
 
-  it("accepts queued whiteboards but keeps them out of the atomic progress RPC", () => {
+  it("accepts whiteboards in both queued and authenticated progress mutations", () => {
     const whiteboard = JSON.stringify([
       { tool: "pen", color: "#1d4ed8", size: 3, points: [[100, 200]] },
     ]);
@@ -150,7 +149,7 @@ describe("progress input validation", () => {
         operationId: OPERATION_ID,
         patch: { whiteboard },
       }).success,
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("rejects invalid timestamps", () => {
@@ -357,7 +356,7 @@ describe("authenticated progress functions", () => {
     expect(result?.entry.notes).toBe("Use a hash map");
   });
 
-  it("saves a whiteboard through the field-specific RPC", async () => {
+  it("saves a whiteboard and progress with the same operation ID", async () => {
     const whiteboard = JSON.stringify([
       { tool: "pen", color: "#1d4ed8", size: 3, points: [[100, 200]] },
     ]);
@@ -366,16 +365,23 @@ describe("authenticated progress functions", () => {
       error: null,
     });
 
-    const result = await saveUserWhiteboard({
-      data: { expectedUserId: USER_A, problemId: "two-sum", whiteboard },
+    const result = await saveUserProgress({
+      data: {
+        expectedUserId: USER_A,
+        operationId: OPERATION_ID,
+        problemId: "two-sum",
+        patch: { whiteboard, bookmarked: true },
+      },
     });
 
-    expect(mocks.rpc).toHaveBeenCalledWith("save_user_progress_whiteboard", {
+    expect(mocks.rpc).toHaveBeenCalledWith("apply_user_progress_operation", {
       p_expected_user_id: USER_A,
+      p_operation_id: OPERATION_ID,
+      p_kind: "patch",
       p_problem_id: "two-sum",
-      p_whiteboard: whiteboard,
+      p_patch: { whiteboard, bookmarked: true },
     });
-    expect(result.entry.whiteboard).toBe(whiteboard);
+    expect(result?.entry.whiteboard).toBe(whiteboard);
   });
 
   it("loads progress using owner filters and pagination", async () => {

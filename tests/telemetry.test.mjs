@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createHmac } from "node:crypto";
 
 import { serializeCsv, parseCsv } from "../src/lib/telemetry/csv.ts";
 import { isValidDatasetName, redactSecrets } from "../src/lib/telemetry/datasets.ts";
@@ -8,6 +9,7 @@ import {
   getPublicTelemetryDatasets,
 } from "../src/lib/telemetry/auth.ts";
 import {
+  ensureTelemetryStorageBucket,
   getTelemetryStorageConfig,
   readTelemetryObject,
   resolveDatasetObjectKey,
@@ -18,7 +20,9 @@ import {
   collectSupabaseAggregates,
   collectVercelDatasets,
 } from "../src/lib/telemetry/collectors.ts";
-import { syncVercelSnapshots } from "../src/lib/telemetry/supabase.ts";
+import { syncGithubSnapshots, syncVercelSnapshots } from "../src/lib/telemetry/supabase.ts";
+import { collectGithubAnalytics } from "../src/lib/telemetry/github-analytics.ts";
+import { handleGithubTelemetryWebhook } from "../src/lib/telemetry/github-webhook.ts";
 import { collectVercelSpeedInsights } from "../src/lib/telemetry/vercel-speed-insights.ts";
 
 test("CSV serializer escapes quotes/commas, neutralizes formulas, and preserves negative numbers", () => {
@@ -98,6 +102,7 @@ test("auth enforces TELEMETRY_API_KEY and blocks always-private datasets from pu
 
 test("storage adapter validates dataset names and builds authenticated Supabase Storage requests", async () => {
   const config = getTelemetryStorageConfig({
+    SUPABASE_SERVER_URL: "  ",
     SUPABASE_URL: "https://demo.supabase.co/",
     SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
     TELEMETRY_SUPABASE_BUCKET: "telemetry-csvs",
@@ -137,6 +142,40 @@ test("storage adapter validates dataset names and builds authenticated Supabase 
     "https://demo.supabase.co/storage/v1/object/authenticated/telemetry-csvs/latest/vercel_projects.csv",
   );
   assert.equal(read?.content, "id,name\r\np1,Demo\r\n");
+});
+
+test("the sync creates a missing telemetry bucket privately and rejects a public bucket", async () => {
+  const config = getTelemetryStorageConfig({
+    SUPABASE_URL: "https://demo.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "sb_secret_fixture_123456",
+  });
+  assert.ok(config);
+  let bucket;
+  let creates = 0;
+  const mockFetch = async (url, init) => {
+    assert.equal(url, "https://demo.supabase.co/storage/v1/bucket");
+    assert.equal(init.headers.apikey, "sb_secret_fixture_123456");
+    if (init.method !== "POST") return Response.json(bucket ? [bucket] : []);
+
+    creates++;
+    bucket = JSON.parse(init.body);
+    assert.deepEqual(bucket, {
+      id: "telemetry-csvs",
+      name: "telemetry-csvs",
+      public: false,
+      file_size_limit: 10485760,
+      allowed_mime_types: ["text/csv", "application/json"],
+    });
+    return Response.json({ name: bucket.name });
+  };
+
+  await ensureTelemetryStorageBucket(config, mockFetch);
+  await ensureTelemetryStorageBucket(config, mockFetch);
+  assert.equal(creates, 1);
+
+  bucket.public = true;
+  await assert.rejects(ensureTelemetryStorageBucket(config, mockFetch), /must exist and be private/);
+  assert.equal(creates, 1);
 });
 
 test("collectVercelDatasets masks email and strips secret env var values", async () => {
@@ -192,9 +231,9 @@ test("collectVercelDatasets masks email and strips secret env var values", async
 });
 
 test("collectSupabaseAggregates sends HEAD count requests and never fetches rows", async () => {
+  const requests = [];
   const mockFetch = async (url, init) => {
-    assert.equal(init.method, "HEAD");
-    assert.equal(init.headers.Prefer, "count=exact");
+    requests.push({ path: new URL(url).pathname, method: init.method, prefer: init.headers.Prefer });
     return new Response(null, {
       status: 206,
       headers: { "content-range": "0-0/42" },
@@ -211,8 +250,14 @@ test("collectSupabaseAggregates sends HEAD count requests and never fetches rows
   });
 
   assert.equal(result.status, "ok");
-  assert.equal(result.rows.length, 5);
-  assert.equal(result.rows[0].row_count, 42);
+  assert.deepEqual(requests.map(({ path }) => path), [
+    "/rest/v1/profiles",
+    "/rest/v1/user_progress",
+    "/rest/v1/sheets",
+    "/rest/v1/sheet_share_links",
+  ]);
+  assert.ok(requests.every(({ method, prefer }) => method === "HEAD" && prefer === "count=exact"));
+  assert.deepEqual(result.rows.map(({ row_count }) => row_count), [42, 42, 42, 42]);
 });
 
 test("configured Vercel project scopes and paginates metadata and syncs aggregate country counts", async () => {
@@ -226,6 +271,7 @@ test("configured Vercel project scopes and paginates metadata and syncs aggregat
     TELEMETRY_STORAGE_PROVIDER: "vercel-blob",
   };
   const requested = new Set();
+  const aliasProjectIds = [];
   const mockFetch = async (url, init) => {
     assert.equal(init.headers.Authorization, "Bearer vercel-fixture");
     const { pathname, searchParams } = new URL(url);
@@ -249,7 +295,7 @@ test("configured Vercel project scopes and paginates metadata and syncs aggregat
       case "/v9/projects/prj_1/domains":
         return Response.json({ domains: [{ name: "dsa-studio.example" }] });
       case "/v4/aliases":
-        assert.equal(searchParams.get("projectId"), "prj_1");
+        aliasProjectIds.push(searchParams.get("projectId"));
         return new Response(null, { status: 503 });
       case "/v9/projects/prj_1/env":
         return Response.json({ envs: [{ key: "PRIVATE_TOKEN", value: "RAW_SECRET" }] });
@@ -260,9 +306,10 @@ test("configured Vercel project scopes and paginates metadata and syncs aggregat
         assert.equal(init.headers["Content-Type"], "application/json");
         const query = JSON.parse(init.body);
         assert.deepEqual(query.scope, { type: "project", ownerId: "team_1", projectIds: ["prj_1"] });
-        assert.equal(query.filter, "environment:production");
+        assert.equal(query.filter, "environment eq 'production'");
         assert.equal(query.aggregation, "p75");
         assert.deepEqual(query.granularity, { days: 1 });
+        assert.equal(query.limit, 10);
         assert.equal(query.startTime, "2026-12-13T00:00:00.000Z");
         assert.equal(query.endTime, now);
         if (query.metric === "vercel.speed_insights.cls") {
@@ -299,6 +346,7 @@ test("configured Vercel project scopes and paginates metadata and syncs aggregat
   assert.equal(datasets.vercel_account.rows.length, 2);
   assert.deepEqual(datasets.vercel_deployments.rows.map((row) => row.uid), ["new", "old"]);
   assert.equal(datasets.vercel_domains.status, "error");
+  assert.deepEqual(aliasProjectIds, ["prj_1"]);
   assert.equal(datasets.vercel_analytics_events.status, "error");
   assert.equal(requested.size, 8);
   assert.deepEqual(datasets.vercel_analytics_countries.rows.map((row) => row.value), ["IN", "Others", null]);
@@ -363,4 +411,93 @@ test("collectCatalogDatasets computes unique problem counts per topic", () => {
 
   assert.equal(topics.rows[0].problem_count, 2);
   assert.equal(problems.rows[0].topics, "arrays");
+});
+
+test("GitHub traffic uses the scoped credential and only complete membership snapshots reach Postgres", async () => {
+  const collectedAt = "2026-12-19T06:00:00.000Z";
+  const env = {
+    GITHUB_REPOSITORY: "Example/DSA_Studio",
+    GITHUB_TOKEN: "workflow-fixture",
+    TRAFFIC_TOKEN: "traffic-fixture",
+    SUPABASE_URL: "https://demo.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "sb_secret_fixture_123456",
+  };
+  const seen = [];
+  const datasets = await collectGithubAnalytics({ env, fetchImpl: async (url, init) => {
+    const { pathname, searchParams } = new URL(url);
+    const endpoint = pathname.replace("/repos/example/dsa_studio/", "");
+    seen.push(endpoint);
+    if (endpoint.startsWith("traffic/") || endpoint === "stargazers" || endpoint === "subscribers") {
+      assert.equal(init.headers.Authorization, "Bearer traffic-fixture");
+    } else {
+      assert.equal(init.headers.Authorization, "Bearer workflow-fixture");
+    }
+    if (endpoint === "stargazers") {
+      assert.equal(init.headers.Accept, "application/vnd.github.star+json");
+      if (searchParams.get("page") === "1") {
+        return Response.json([{ user: { id: 7, login: "one" }, starred_at: collectedAt }], {
+          headers: { Link: '<https://api.github.com/repositories/3/stargazers?page=2>; rel="next"' },
+        });
+      }
+      return Response.json([{ user: { id: 8, login: "two" }, starred_at: collectedAt }]);
+    }
+    if (endpoint === "traffic/views" || endpoint === "traffic/clones") {
+      assert.equal(searchParams.get("per"), "day");
+      return Response.json({
+        [endpoint.split("/").at(-1)]: [{ timestamp: "2026-12-18T00:00:00.000Z", count: 11, uniques: 5 }],
+      });
+    }
+    if (endpoint === "forks" && searchParams.get("page") === "1") {
+      return Response.json([{ id: 11, owner: { login: "forker" }, created_at: collectedAt, full_name: "forker/dsa" }], {
+        headers: { Link: '<https://api.github.com/repos/example/dsa_studio/forks?page=2>; rel="next"' },
+      });
+    }
+    if (endpoint === "forks") return new Response(null, { status: 503 });
+    if (endpoint === "subscribers") return new Response(null, { status: 403 });
+    if (endpoint === "languages") return Response.json({ TypeScript: 100 });
+    return Response.json([]);
+  } });
+  assert.equal(seen.filter((path) => path === "stargazers").length, 2);
+  assert.equal(datasets.find(({ dataset }) => dataset === "github_subscribers")?.status, "skipped");
+
+  const updated = await syncGithubSnapshots(datasets, collectedAt, env, async (url, init) => {
+    assert.equal(url, "https://demo.supabase.co/rest/v1/rpc/upsert_github_telemetry");
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.p_repository, "example/dsa_studio");
+    const rows = Object.fromEntries(payload.p_snapshots.map(({ dataset, rows }) => [dataset, rows]));
+    assert.deepEqual(rows.github_traffic_clones, [{ day: "2026-12-18", count: 11, uniques: 5 }]);
+    assert.deepEqual(rows.github_stargazers.map((row) => row.login), ["one", "two"]);
+    assert.equal(rows.github_forks, undefined);
+    assert.equal(rows.github_subscribers, undefined);
+    return Response.json(payload.p_snapshots.length);
+  });
+  assert.equal(updated, 8);
+});
+
+test("GitHub star deletions are recorded only for signed deliveries on the configured repository", async () => {
+  const env = {
+    GITHUB_TELEMETRY_WEBHOOK_SECRET: "webhook-fixture",
+    GITHUB_TELEMETRY_REPOSITORY: "example/dsa",
+    SUPABASE_URL: "https://demo.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "sb_secret_fixture_123456",
+  };
+  const body = JSON.stringify({ repository: { full_name: "Example/DSA" }, action: "deleted", sender: { id: 1, login: "alice" }, starred_at: null });
+  const delivery = "00000000-0000-4000-8000-000000000001";
+  const signature = createHmac("sha256", env.GITHUB_TELEMETRY_WEBHOOK_SECRET).update(body).digest("hex");
+  const request = (signatureValue) => new Request("https://studio.example/api/telemetry/github-webhook", {
+    method: "POST",
+    headers: { "X-GitHub-Event": "star", "X-GitHub-Delivery": delivery, "X-Hub-Signature-256": `sha256=${signatureValue}` },
+    body,
+  });
+  const rejected = await handleGithubTelemetryWebhook(request("0".repeat(64)), env, async () => assert.fail("Invalid signature must never write"));
+  assert.equal(rejected.status, 401);
+  const accepted = await handleGithubTelemetryWebhook(request(signature), env, async (url, init) => {
+    assert.equal(url, "https://demo.supabase.co/rest/v1/rpc/record_github_webhook_event");
+    assert.deepEqual(JSON.parse(init.body), {
+      p_delivery_id: delivery, p_repository: "example/dsa", p_kind: "star",
+      p_subject_id: "1", p_login: "alice", p_action: "deleted", p_source_at: null,
+    });
+    return Response.json(true);
+  });
+  assert.equal(accepted.status, 204);
 });

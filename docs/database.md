@@ -60,8 +60,8 @@ npx supabase@3.5.0 stop
 
 The `user_progress` table keeps each user's completion, revision, bookmark,
 notes, and problem-specific whiteboard data together. Whiteboards are saved
-through an authenticated, field-specific RPC so a drawing update cannot
-overwrite unrelated progress fields.
+through the existing idempotent progress operation, which applies drawing and
+progress changes together and preserves fields outside the patch.
 
 ```mermaid
 erDiagram
@@ -255,11 +255,17 @@ npx supabase@3.5.0 test db
 | ---------------------- | ---------: |
 | Schema and constraints |         18 |
 | Profile RLS            |         15 |
+| User progress RLS      |         28 |
+| Progress operations    |         27 |
 | Sheet RLS              |         14 |
 | Share-link RLS         |         14 |
-| Total                  |         61 |
+| Sheet publication      |         10 |
+| Studio cards           |          5 |
+| Public profiles        |         25 |
+| Public profile handles |         12 |
+| Total                  |        168 |
 
-The tests cover foreign keys, unique constraints, ownership restrictions, unauthorized writes, anonymous access, token hash validation, profile initialization compatibility, and cascading deletion.
+The tests cover foreign keys, unique constraints, ownership restrictions, unauthorized writes, anonymous access, token hash validation, profile initialization compatibility, aggregate-only public progress, and cascading deletion.
 
 Tests create temporary fixtures inside transactions and roll them back after execution.
 
@@ -292,3 +298,19 @@ Live OAuth, browser session management, and provider integration are tested sepa
 Apply `supabase/migrations/20261208120000_add_sheet_publication.sql` to the Supabase project used by the deployment. It adds the RPCs that publish, resolve, and revoke links.
 
 Publishing replaces the previous link and copies the saved title, description, and ordered catalog problem IDs into a separate snapshot. People who receive the full URL can open that snapshot without signing in. Guests cannot query a list of sheets or links. The database stores only a hash of the URL token. Copy the URL when it is issued. Publishing another URL disables the previous one.
+
+### Public profiles, profile cards and Google sign-up
+
+Apply the migrations in order, including `supabase/migrations/20261212180000_profile_page_and_follows.sql`, before deploying public profiles. The app uses the existing Supabase publishable key. The card and follow tables require row-level security.
+
+Configure [Google in Supabase Auth](https://supabase.com/docs/guides/auth/social-login/auth-google) with the OAuth client ID and secret. Register the Supabase provider callback in Google and allow the app's `/auth/callback` URL in Supabase. Keep the provider secret in Supabase. The default login screen offers Google and GitHub. Set `VITE_GOOGLE_AUTH_ENABLED=false` at build time for installations without Google.
+
+The public URL uses `/profile/<handle>` when a handle is available and the profile UUID otherwise. The `20261213113000_public_profile_handles.sql` migration starts with available provider usernames. Owners can choose a handle in Edit profile. Previous handles, profile UUIDs and published card links redirect to the current URL. The page shows identity, aggregate practice stats and any published card. The activity heatmap and following profiles without a published card require the profile-page migration. The `20261213120000_public_profile_follow_lists.sql` migration adds public follower and following counts and lists containing profile IDs, usernames and display names.
+
+Owners edit profile details and cards from the public page. Visitors see the same practice totals, UTC activity heatmap and published card. The profile refreshes Studio totals while open. Published card stats from linked platforms refresh automatically with a five-minute provider cache. The card keeps the last available values when a provider is temporarily unavailable.
+
+Only aggregate progress is exposed by the public-profile RPC. Individual problem rows, notes and bookmarks remain private; the RPC does not return them. A private card save stores a separate snapshot. Publishing exposes that snapshot to anyone with the profile link, and making the card private hides it while preserving the basic profile and aggregate progress.
+
+The owner chooses which handles, photo and stats to include on the optional card. Fetch stats sends the selected public IDs to the server. CodeChef uses the third-party codechef-api.vercel.app endpoint. Other platforms use their own public endpoints. Results are cached for five minutes. Rate limits and unrated accounts can leave a link without stats. GitHub star totals are omitted above 1,000 public repositories. Linked handles are not proof of account ownership.
+
+For a smoke check, sign in without creating a card and open the canonical profile URL in a signed-out browser. Confirm that identity and aggregate progress appear but individual progress records do not. Then publish a card and verify it appears at the same URL. A second account should be able to follow and unfollow the profile before or after its owner publishes a card. Making the card private hides the card and keeps the public profile, aggregate progress and followers visible.

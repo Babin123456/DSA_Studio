@@ -48,6 +48,12 @@ export function traceArrayOperation(raw: string) {
     ? readIndex(first, name === "insert" ? array.length : remaining)
     : remaining;
   const value = operation.value ? integers(operation.index ? second : first, 1, 1)[0] : 0;
+  const otherIndex = name === "swap" ? readIndex(second, remaining) : undefined;
+  const inputParts = [array.join(", "), operation.id];
+  if (operation.index) inputParts.push(String(index));
+  if (operation.value) inputParts.push(String(value));
+  if (otherIndex !== undefined) inputParts.push(String(otherIndex));
+  const inputText = inputParts.join(" | ");
   const steps: TraceStep[] = [];
   let actions = 0;
   let result = "";
@@ -158,11 +164,10 @@ export function traceArrayOperation(raw: string) {
         [array[left], array[right]] = [array[right], array[left]];
         step("Exchange two slots", "Swap index " + left + " with " + right + ".", 6, [left, right]);
       };
-      if (name === "swap") {
-        const other = readIndex(second, remaining);
-        swap(index, other);
-        selected = [index, other];
-        result = "Exchanged indices " + index + " and " + other + ".";
+      if (otherIndex !== undefined) {
+        swap(index, otherIndex);
+        selected = [index, otherIndex];
+        result = "Exchanged indices " + index + " and " + otherIndex + ".";
       } else {
         for (let i = 0; i < Math.floor(array.length / 2); i++) swap(i, remaining - i);
         result = "Reversed " + array.length + " slots.";
@@ -172,5 +177,5 @@ export function traceArrayOperation(raw: string) {
   }
 
   snapshot("Result", result, 7, [], selected);
-  return { steps, values: array as number[] };
+  return { steps, values: array as number[], inputText };
 }

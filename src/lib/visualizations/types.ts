@@ -19,17 +19,64 @@ export interface SortingInput {
   target?: number;
 }
 
+/** Cumulative work performed up to and including the current step. */
+export interface SortingStepMetrics {
+  /** Element-to-element comparisons made so far. */
+  comparisons: number;
+  /** Array element assignments made so far; a swap counts as two. */
+  writes: number;
+}
+
 export interface SortingStep {
   array: number[];
   comparing: [number, number] | null;
   swapped: boolean;
   sortedIndices: number[];
+  mergeOutput?: number[];
+  merge?: MergeSortFrame;
+  metrics?: SortingStepMetrics;
   search?: { left: number; right: number; mid: number | null; target: number; found: boolean };
   pointers?: { left: number; right: number; target: number; sum: number | null; found: boolean };
   dynamic?: { current: number | null; best: number[]; take?: number; skip?: number };
   monotonic?: { current: number | null; stack: number[]; next: Array<number | null> };
   lesson?: { title: string; line: number; comparisons: number };
   message: string;
+}
+
+export interface MergeSortFrame {
+  phase: "start" | "split" | "single" | "merge" | "take" | "write" | "done";
+  range: readonly [number, number];
+  depth: number;
+  middle?: number;
+  leftRun?: readonly number[];
+  rightRun?: readonly number[];
+  leftCursor?: number;
+  rightCursor?: number;
+  taken?: { side: "left" | "right"; index: number };
+}
+
+export interface WeightedGraph {
+  source: string;
+  vertices: readonly string[];
+  edges: readonly (readonly [from: string, to: string, weight: number])[];
+}
+
+export interface DijkstraFrame {
+  graph: WeightedGraph;
+  phase: "start" | "settle" | "check" | "done";
+  distances: Readonly<Partial<Record<string, number | null>>>;
+  predecessors: Readonly<Partial<Record<string, string>>>;
+  settled: readonly string[];
+  selected?: string;
+  edge?: {
+    from: string;
+    to: string;
+    weight: number;
+    fromDistance: number;
+    previous: number | null;
+    candidate: number;
+    improved: boolean;
+  };
 }
 
 export type ParseResult<T> = { ok: true; input: T } | { ok: false; error: string };
@@ -99,11 +146,13 @@ export interface TraceCell {
 export interface TraceLane {
   label: string;
   cells: TraceCell[];
+  spatial?: "matrix-row" | "chain" | "heap" | "stack";
 }
 
 export interface TraceStep {
   title: string;
   message: string;
+  dijkstra?: DijkstraFrame;
   line: number;
   lanes: TraceLane[];
   facts?: { label: string; value: string | number }[];

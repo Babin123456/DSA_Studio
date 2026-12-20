@@ -1,3 +1,4 @@
+import type { Problem } from "../../data/problems.ts";
 import {
   DEFAULT_GRAPH_INPUT,
   formatGraphInput,
@@ -10,6 +11,7 @@ import {
   formatSortingInput,
   generateBubbleSortSteps,
   generateInsertionSortSteps,
+  generateMergeSortSteps,
   generateSelectionSortSteps,
   parseSortingInput,
 } from "./sorting.ts";
@@ -255,6 +257,67 @@ export const VISUALIZATIONS: VisualizationDefinition[] = [
     },
   },
   {
+    id: "merge-sort",
+    topicSlug: "sorting",
+    name: "Merge Sort",
+    algorithm: "Merge Sort",
+    kind: "sorting",
+    description: "Split the array into halves, sort each half, then merge the ordered ranges.",
+    inputHint: "Enter 2–20 whole numbers between -999 and 999, separated by commas.",
+    defaultValueText: formatSortingInput(DEFAULT_SORTING_INPUT),
+    defaultInput: DEFAULT_SORTING_INPUT,
+    parseInput: parseSortingInput,
+    generateSteps: generateMergeSortSteps,
+    theory: {
+      overview: "Merge Sort is a stable divide-and-conquer sorting algorithm. It recursively divides an array into smaller ranges, sorts those ranges, and merges them into a fully ordered result.",
+      principles: [
+        "Divide the current range into two smaller ranges until each range contains one element.",
+        "Merge two already sorted ranges by repeatedly selecting the smaller next value.",
+        "Choosing from the left range first when values are equal preserves stability."
+      ],
+      workingProcess: [
+        "Start with the full input array.",
+        "Split each range into left and right halves.",
+        "Continue splitting until each range contains one value.",
+        "Merge sorted ranges by comparing their next unmerged values.",
+        "Write each merged range back until the complete array is sorted."
+      ],
+      pseudocode: `function mergeSort(array):
+    if array.length <= 1:
+        return array
+    middle = floor(array.length / 2)
+    left = mergeSort(array[0..middle])
+    right = mergeSort(array[middle..end])
+    return merge(left, right)`,
+      exampleWalkthrough: {
+        title: "Array: [8, 3, 5, 1]",
+        description: "Follow the split and merge phases.",
+        steps: [
+          "Split [8, 3, 5, 1] into [8, 3] and [5, 1].",
+          "Split again until each range contains one value.",
+          "Merge [8] and [3] to form [3, 8].",
+          "Merge [5] and [1] to form [1, 5].",
+          "Merge [3, 8] and [1, 5] to produce [1, 3, 5, 8]."
+        ]
+      },
+      complexity: {
+        timeBest: "O(n log n)",
+        timeAverage: "O(n log n)",
+        timeWorst: "O(n log n)",
+        space: "O(n)",
+        notes: "There are logarithmically many split levels, and each level processes all values during merging."
+      },
+      resources: [
+        {
+          title: "Merge Sort",
+          url: "https://www.geeksforgeeks.org/dsa/merge-sort/",
+          source: "GeeksforGeeks",
+          description: "Explanation of Merge Sort's divide-and-conquer approach and complexity."
+        }
+      ]
+    }
+  },
+  {
     id: "selection-sort",
     topicSlug: "sorting",
     name: "Selection Sort",
@@ -433,5 +496,40 @@ export function isVisualizationSupported(topicSlug: string, algorithm: string): 
   const target = algorithm.toLowerCase();
   return VISUALIZATIONS.some(
     (v) => v.topicSlug === topicSlug && v.algorithm.toLowerCase() === target,
+  );
+}
+
+export const RELATED_PRACTICE_PROBLEM_IDS: Record<string, string[]> = {
+  "binary-search": ["binary-search", "search-insert-position", "sqrtx"],
+  "maximum-subarray": [
+    "maximum-subarray",
+    "maximum-product-subarray",
+    "maximum-sum-of-two-non-overlapping-subarrays",
+  ],
+  "fenwick-prefix-query": [
+    "range-sum-query-mutable",
+    "gfg-count-inversions-fenwick",
+    "count-of-smaller-numbers-after-self-seg",
+  ],
+};
+
+export function resolveRelatedPracticeProblems(
+  problemIds: readonly string[],
+  getProblemById: (id: string) => Problem | undefined,
+): Problem[] {
+  return problemIds
+    .map(getProblemById)
+    .filter((problem): problem is Problem => problem !== undefined)
+    .slice(0, 3);
+}
+
+export function getRelatedPracticeProblems(
+  visualizationId: string,
+  getProblemById: (id: string) => Problem | undefined,
+): Problem[] {
+  if (!Object.hasOwn(RELATED_PRACTICE_PROBLEM_IDS, visualizationId)) return [];
+  return resolveRelatedPracticeProblems(
+    RELATED_PRACTICE_PROBLEM_IDS[visualizationId],
+    getProblemById,
   );
 }

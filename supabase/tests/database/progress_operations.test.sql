@@ -6,7 +6,7 @@ with schema extensions;
 
 set local search_path = public, extensions;
 
-select plan(27);
+select plan(30);
 
 insert into auth.users (id, email)
 values
@@ -413,6 +413,31 @@ select lives_ok(
              '2024-01-01T00:00:00Z')$$,
     'Finite timestamps are accepted'
 );
+
+reset role;
+
+set local role authenticated;
+set local "request.jwt.claim.sub" = '00000000-0000-4000-8000-000000000064';
+
+select is(public.apply_user_progress_operation(
+    '00000000-0000-4000-8000-000000000064',
+    '30000000-0000-4000-8000-000000000001',
+    'patch', 'whiteboard-fixture',
+    '{"whiteboard":"[{\"tool\":\"pen\",\"color\":\"#1d4ed8\",\"size\":3,\"points\":[[100,200]]}]","notes":"Keep this note"}'::jsonb
+)->>'notes', 'Keep this note', 'A drawing and a note are applied together');
+
+select is(public.apply_user_progress_operation(
+    '00000000-0000-4000-8000-000000000064',
+    '30000000-0000-4000-8000-000000000002',
+    'patch', 'whiteboard-fixture', '{"whiteboard":""}'::jsonb
+)->>'whiteboard', '', 'A newer operation clears the drawing');
+
+select is(public.apply_user_progress_operation(
+    '00000000-0000-4000-8000-000000000064',
+    '30000000-0000-4000-8000-000000000001',
+    'patch', 'whiteboard-fixture',
+    '{"whiteboard":"[{\"tool\":\"pen\",\"color\":\"#1d4ed8\",\"size\":3,\"points\":[[100,200]]}]","notes":"Keep this note"}'::jsonb
+)->>'whiteboard', '', 'Retrying the older operation cannot restore the cleared drawing');
 
 reset role;
 

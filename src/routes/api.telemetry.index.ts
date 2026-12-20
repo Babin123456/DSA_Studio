@@ -74,6 +74,7 @@ export const Route = createFileRoute("/api/telemetry/")({
           datasets: TELEMETRY_DATASET_NAMES.map((name) => {
             const meta = TELEMETRY_DATASETS[name];
             const entry = manifest?.datasets.find((d) => d.dataset === name);
+            const generatedManifest = name === "manifest" ? manifest : null;
             return {
               dataset: name,
               source: meta.source,
@@ -81,9 +82,9 @@ export const Route = createFileRoute("/api/telemetry/")({
               alwaysPrivate: meta.alwaysPrivate,
               publicEnabled: publicSet.has(name),
               columns: meta.columns,
-              status: entry?.status ?? "missing",
-              rowCount: entry?.rowCount ?? null,
-              updatedAt: entry?.updatedAt ?? null,
+              status: generatedManifest ? "ok" : (entry?.status ?? "missing"),
+              rowCount: generatedManifest?.datasets.length ?? entry?.rowCount ?? null,
+              updatedAt: generatedManifest?.generatedAt ?? entry?.updatedAt ?? null,
               bytes: entry?.bytes ?? null,
               note: entry?.note ?? null,
               endpoint: `/api/telemetry/${name}`,

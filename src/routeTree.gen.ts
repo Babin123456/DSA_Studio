@@ -25,12 +25,18 @@ import { Route as AuthenticatedSheetsRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated.workspace'
 import { Route as ApiOgImageRouteImport } from './routes/api.og-image'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as ProfileSlugRouteImport } from './routes/profile.$slug'
+import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as TopicsSlugRouteImport } from './routes/topics.$slug'
+import { Route as USlugRouteImport } from './routes/u.$slug'
 import { Route as VisualizationsIndexRouteImport } from './routes/visualizations.index'
 import { Route as VisualizationsIdRouteImport } from './routes/visualizations.$id'
+import { Route as VisualizationsCompareRouteImport } from './routes/visualizations.compare'
+import { Route as VisualizationsCustomRouteImport } from './routes/visualizations.custom'
 import { Route as ApiTelemetryIndexRouteImport } from './routes/api.telemetry.index'
 import { Route as ApiTelemetryDatasetRouteImport } from './routes/api.telemetry.$dataset'
+import { Route as ApiTelemetryGithubWebhookRouteImport } from './routes/api.telemetry.github-webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -111,6 +117,16 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileSlugRoute = ProfileSlugRouteImport.update({
+  id: '/profile/$slug',
+  path: '/profile/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RCodeRoute = RCodeRouteImport.update({
+  id: '/r/$code',
+  path: '/r/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const STokenRoute = STokenRouteImport.update({
   id: '/s/$token',
   path: '/s/$token',
@@ -119,6 +135,11 @@ const STokenRoute = STokenRouteImport.update({
 const TopicsSlugRoute = TopicsSlugRouteImport.update({
   id: '/topics/$slug',
   path: '/topics/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const USlugRoute = USlugRouteImport.update({
+  id: '/u/$slug',
+  path: '/u/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VisualizationsIndexRoute = VisualizationsIndexRouteImport.update({
@@ -131,6 +152,16 @@ const VisualizationsIdRoute = VisualizationsIdRouteImport.update({
   path: '/visualizations/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VisualizationsCompareRoute = VisualizationsCompareRouteImport.update({
+  id: '/visualizations/compare',
+  path: '/visualizations/compare',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VisualizationsCustomRoute = VisualizationsCustomRouteImport.update({
+  id: '/visualizations/custom',
+  path: '/visualizations/custom',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTelemetryIndexRoute = ApiTelemetryIndexRouteImport.update({
   id: '/api/telemetry/',
   path: '/api/telemetry/',
@@ -141,6 +172,12 @@ const ApiTelemetryDatasetRoute = ApiTelemetryDatasetRouteImport.update({
   path: '/api/telemetry/$dataset',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTelemetryGithubWebhookRoute =
+  ApiTelemetryGithubWebhookRouteImport.update({
+    id: '/api/telemetry/github-webhook',
+    path: '/api/telemetry/github-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -158,11 +195,17 @@ export interface FileRoutesByFullPath {
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/api/og-image': typeof ApiOgImageRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/profile/$slug': typeof ProfileSlugRoute
+  '/r/$code': typeof RCodeRoute
   '/s/$token': typeof STokenRoute
   '/topics/$slug': typeof TopicsSlugRoute
+  '/u/$slug': typeof USlugRoute
   '/visualizations/$id': typeof VisualizationsIdRoute
+  '/visualizations/compare': typeof VisualizationsCompareRoute
+  '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations/': typeof VisualizationsIndexRoute
   '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
+  '/api/telemetry/github-webhook': typeof ApiTelemetryGithubWebhookRoute
   '/api/telemetry/': typeof ApiTelemetryIndexRoute
 }
 export interface FileRoutesByTo {
@@ -181,11 +224,17 @@ export interface FileRoutesByTo {
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/api/og-image': typeof ApiOgImageRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/profile/$slug': typeof ProfileSlugRoute
+  '/r/$code': typeof RCodeRoute
   '/s/$token': typeof STokenRoute
   '/topics/$slug': typeof TopicsSlugRoute
+  '/u/$slug': typeof USlugRoute
   '/visualizations/$id': typeof VisualizationsIdRoute
+  '/visualizations/compare': typeof VisualizationsCompareRoute
+  '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations': typeof VisualizationsIndexRoute
   '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
+  '/api/telemetry/github-webhook': typeof ApiTelemetryGithubWebhookRoute
   '/api/telemetry': typeof ApiTelemetryIndexRoute
 }
 export interface FileRoutesById {
@@ -206,11 +255,17 @@ export interface FileRoutesById {
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/api/og-image': typeof ApiOgImageRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/profile/$slug': typeof ProfileSlugRoute
+  '/r/$code': typeof RCodeRoute
   '/s/$token': typeof STokenRoute
   '/topics/$slug': typeof TopicsSlugRoute
+  '/u/$slug': typeof USlugRoute
   '/visualizations/$id': typeof VisualizationsIdRoute
+  '/visualizations/compare': typeof VisualizationsCompareRoute
+  '/visualizations/custom': typeof VisualizationsCustomRoute
   '/visualizations/': typeof VisualizationsIndexRoute
   '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
+  '/api/telemetry/github-webhook': typeof ApiTelemetryGithubWebhookRoute
   '/api/telemetry/': typeof ApiTelemetryIndexRoute
 }
 export interface FileRouteTypes {
@@ -231,11 +286,17 @@ export interface FileRouteTypes {
     | '/workspace'
     | '/api/og-image'
     | '/auth/callback'
+    | '/profile/$slug'
+    | '/r/$code'
     | '/s/$token'
     | '/topics/$slug'
+    | '/u/$slug'
     | '/visualizations/$id'
+    | '/visualizations/compare'
+    | '/visualizations/custom'
     | '/visualizations/'
     | '/api/telemetry/$dataset'
+    | '/api/telemetry/github-webhook'
     | '/api/telemetry/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -254,11 +315,17 @@ export interface FileRouteTypes {
     | '/workspace'
     | '/api/og-image'
     | '/auth/callback'
+    | '/profile/$slug'
+    | '/r/$code'
     | '/s/$token'
     | '/topics/$slug'
+    | '/u/$slug'
     | '/visualizations/$id'
+    | '/visualizations/compare'
+    | '/visualizations/custom'
     | '/visualizations'
     | '/api/telemetry/$dataset'
+    | '/api/telemetry/github-webhook'
     | '/api/telemetry'
   id:
     | '__root__'
@@ -278,11 +345,17 @@ export interface FileRouteTypes {
     | '/_authenticated/workspace'
     | '/api/og-image'
     | '/auth/callback'
+    | '/profile/$slug'
+    | '/r/$code'
     | '/s/$token'
     | '/topics/$slug'
+    | '/u/$slug'
     | '/visualizations/$id'
+    | '/visualizations/compare'
+    | '/visualizations/custom'
     | '/visualizations/'
     | '/api/telemetry/$dataset'
+    | '/api/telemetry/github-webhook'
     | '/api/telemetry/'
   fileRoutesById: FileRoutesById
 }
@@ -300,11 +373,17 @@ export interface RootRouteChildren {
   StudyRoute: typeof StudyRoute
   ApiOgImageRoute: typeof ApiOgImageRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  ProfileSlugRoute: typeof ProfileSlugRoute
+  RCodeRoute: typeof RCodeRoute
   STokenRoute: typeof STokenRoute
   TopicsSlugRoute: typeof TopicsSlugRoute
+  USlugRoute: typeof USlugRoute
   VisualizationsIdRoute: typeof VisualizationsIdRoute
+  VisualizationsCompareRoute: typeof VisualizationsCompareRoute
+  VisualizationsCustomRoute: typeof VisualizationsCustomRoute
   VisualizationsIndexRoute: typeof VisualizationsIndexRoute
   ApiTelemetryDatasetRoute: typeof ApiTelemetryDatasetRoute
+  ApiTelemetryGithubWebhookRoute: typeof ApiTelemetryGithubWebhookRoute
   ApiTelemetryIndexRoute: typeof ApiTelemetryIndexRoute
 }
 
@@ -422,6 +501,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile/$slug': {
+      id: '/profile/$slug'
+      path: '/profile/$slug'
+      fullPath: '/profile/$slug'
+      preLoaderRoute: typeof ProfileSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/r/$code': {
+      id: '/r/$code'
+      path: '/r/$code'
+      fullPath: '/r/$code'
+      preLoaderRoute: typeof RCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/s/$token': {
       id: '/s/$token'
       path: '/s/$token'
@@ -434,6 +527,13 @@ declare module '@tanstack/react-router' {
       path: '/topics/$slug'
       fullPath: '/topics/$slug'
       preLoaderRoute: typeof TopicsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/u/$slug': {
+      id: '/u/$slug'
+      path: '/u/$slug'
+      fullPath: '/u/$slug'
+      preLoaderRoute: typeof USlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/visualizations/': {
@@ -450,6 +550,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisualizationsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/visualizations/compare': {
+      id: '/visualizations/compare'
+      path: '/visualizations/compare'
+      fullPath: '/visualizations/compare'
+      preLoaderRoute: typeof VisualizationsCompareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/visualizations/custom': {
+      id: '/visualizations/custom'
+      path: '/visualizations/custom'
+      fullPath: '/visualizations/custom'
+      preLoaderRoute: typeof VisualizationsCustomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/telemetry/': {
       id: '/api/telemetry/'
       path: '/api/telemetry'
@@ -462,6 +576,13 @@ declare module '@tanstack/react-router' {
       path: '/api/telemetry/$dataset'
       fullPath: '/api/telemetry/$dataset'
       preLoaderRoute: typeof ApiTelemetryDatasetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telemetry/github-webhook': {
+      id: '/api/telemetry/github-webhook'
+      path: '/api/telemetry/github-webhook'
+      fullPath: '/api/telemetry/github-webhook'
+      preLoaderRoute: typeof ApiTelemetryGithubWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -497,11 +618,17 @@ const rootRouteChildren: RootRouteChildren = {
   StudyRoute: StudyRoute,
   ApiOgImageRoute: ApiOgImageRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  ProfileSlugRoute: ProfileSlugRoute,
+  RCodeRoute: RCodeRoute,
   STokenRoute: STokenRoute,
   TopicsSlugRoute: TopicsSlugRoute,
+  USlugRoute: USlugRoute,
   VisualizationsIdRoute: VisualizationsIdRoute,
+  VisualizationsCompareRoute: VisualizationsCompareRoute,
+  VisualizationsCustomRoute: VisualizationsCustomRoute,
   VisualizationsIndexRoute: VisualizationsIndexRoute,
   ApiTelemetryDatasetRoute: ApiTelemetryDatasetRoute,
+  ApiTelemetryGithubWebhookRoute: ApiTelemetryGithubWebhookRoute,
   ApiTelemetryIndexRoute: ApiTelemetryIndexRoute,
 }
 export const routeTree = rootRouteImport

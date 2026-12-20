@@ -1,3 +1,5 @@
+const CLAIM_WORD = /(?<![\p{L}\p{M}\p{N}\p{Pc}])claim(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
+
 module.exports = async function claimIssue({ github, context, core }) {
   const { action, issue, comment } = context.payload;
   const author = comment?.user;
@@ -7,7 +9,7 @@ module.exports = async function claimIssue({ github, context, core }) {
     issue.pull_request ||
     issue.state !== "open" ||
     author?.type !== "User" ||
-    !/^\/?claim$/i.test(comment.body?.trim() ?? "")
+    !CLAIM_WORD.test(comment.body ?? "")
   ) {
     return;
   }

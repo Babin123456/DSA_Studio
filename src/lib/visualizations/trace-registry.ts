@@ -11,6 +11,7 @@ import {
 } from "./trace-steps.ts";
 import {
   bits,
+  dijkstra,
   fenwick,
   graphDistances,
   heap,
@@ -427,5 +428,27 @@ export const TRACE_VISUALIZATIONS = [
     space: "O(V + E) including adjacency",
     reference: "Breadth-first_search",
     trace: graphDistances,
+  },
+  {
+    id: "dijkstra-shortest-path",
+    topicSlug: "graphs-node-based",
+    name: "Dijkstra's Shortest Path",
+    description:
+      "Find shortest distances in a weighted graph by repeatedly selecting the unvisited vertex with the smallest tentative distance.",
+    insight:
+      "Unlike BFS, Dijkstra selects the minimum tentative distance, not the next vertex in a FIFO queue. This works when all edge weights are non-negative.",
+    input: "A-B:10, A-C:2, C-B:1, B-D:2, C-D:20, X-Y:3 | A",
+    hint: "Weighted undirected edges in A-B:4 form, separated by commas | source vertex. Weights must be non-negative.",
+    code: [
+      "Set source distance to 0 and all other distances to infinity",
+      "Select the unvisited vertex with the smallest finite tentative distance; stop if none remains, otherwise settle it",
+      "For each unvisited neighbor, relax the edge using distance + weight",
+      "Repeat from the selection step",
+      "Return shortest distances; unreachable vertices remain at infinity",
+    ],
+    time: "O(V² + E)",
+    space: "O(V + E)",
+    reference: "Dijkstra%27s_algorithm",
+    trace: dijkstra,
   },
 ].map(defineLesson);

@@ -38,7 +38,14 @@ function setup({ comment = {}, issue = {}, action = "created", current = {} } = 
 }
 
 test("assigns the commenter without replacing the existing assignees", async () => {
-  for (const body of ["claim", " CLAIM ", "/claim"]) {
+  for (const body of [
+    "claim",
+    " CLAIM ",
+    "/claim",
+    "Can I claim this?",
+    "Hi!\nI'd like to CLAIM it.",
+    "I’d like to — claim — this issue.",
+  ]) {
     const { run, calls } = setup({ comment: { body } });
     await run();
     assert.deepEqual(calls, [
@@ -48,13 +55,18 @@ test("assigns the commenter without replacing the existing assignees", async () 
   }
 });
 
-test("ignores PR comments, bots, closed issues, edited comments, and non-commands", async () => {
+test("ignores PR comments, bots, closed issues, edited comments, and partial words", async () => {
   for (const payload of [
     { issue: { pull_request: {} } },
     { issue: { state: "closed" } },
     { action: "edited" },
     { comment: { user: { login: "a-bot", type: "Bot" } } },
-    { comment: { body: "Can I claim this?" } },
+    { comment: { body: "I'd like to work on this." } },
+    { comment: { body: "Can I reclaim this?" } },
+    { comment: { body: "Is anyone claiming this?" } },
+    { comment: { body: "réclaim" } },
+    { comment: { body: "re\u0301claim" } },
+    { comment: { body: "claimé" } },
   ]) {
     const { run, calls } = setup(payload);
     await run();

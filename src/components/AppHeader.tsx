@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { ThemeSelector } from "./ThemeSelector";
 import { SoundscapeControl } from "./SoundscapeControl";
+import { MiniGames } from "./arcade/MiniGames";
 import { GitHubStarsButton } from "./GitHubStarsButton";
 import { useGlobalSearch } from "@/lib/search-context";
 import { UserMenu } from "@/components/auth/UserMenu";
@@ -262,7 +263,7 @@ function WorkspaceSearch({ title }: { title: string }) {
           size="sm"
           onClick={() => setQuery("")}
           aria-label={`Clear ${title} filter: ${query}`}
-          className="order-last max-w-full justify-start"
+          className="order-last min-w-0 max-w-full justify-start max-sm:basis-full"
         >
           <span className="truncate">Filter: {query}</span>
           <X aria-hidden="true" className="size-4" />
@@ -275,21 +276,22 @@ function WorkspaceSearch({ title }: { title: string }) {
 export function AppHeader({ title }: { title: string }) {
   return (
     <>
-      <header className="sticky top-2 z-30 flex w-full flex-wrap items-center gap-1 rounded-xl border border-border/70 bg-card p-1.5 shadow-sm backdrop-blur-xl sm:gap-2 sm:p-2 sm:px-3 md:top-3">
+      <header className="sticky top-[var(--workspace-top-inset)] z-30 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 gap-y-1.5 rounded-xl border border-border/70 bg-card p-1.5 shadow-sm backdrop-blur-xl sm:flex sm:flex-wrap sm:gap-2 sm:p-2 sm:px-3">
         <SidebarTrigger className="size-8 shrink-0 sm:size-10 md:hidden" title="Toggle sidebar" />
         <h1 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight sm:text-base">
           {title}
         </h1>
-        <WorkspaceSearch title={title} />
-        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+        <div className="col-span-full row-start-2 flex min-w-0 flex-wrap items-center gap-1 max-sm:border-t max-sm:pt-1.5 sm:justify-end">
+          <WorkspaceSearch title={title} />
+          <MiniGames />
           <SoundscapeControl />
           <ThemeSelector />
           <div className="hidden xl:block">
             <GitHubStarsButton />
           </div>
-          <UserMenu />
+          <GoProLink />
         </div>
-        <GoProLink />
+        <UserMenu />
       </header>
     </>
   );

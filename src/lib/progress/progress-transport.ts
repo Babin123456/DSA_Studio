@@ -1,9 +1,4 @@
-import {
-  getUserProgress,
-  saveUserProgress,
-  saveUserWhiteboard,
-  resetUserProgress,
-} from "./progress.functions";
+import { getUserProgress, saveUserProgress, resetUserProgress } from "./progress.functions";
 
 import type { ProgressTransport } from "./cloud-repository";
 
@@ -17,19 +12,6 @@ export const supabaseProgressTransport: ProgressTransport = {
   },
 
   async save(operation) {
-    const { whiteboard, ...progressPatch } = operation.patch;
-    if (whiteboard !== undefined) {
-      const boardRecord = await saveUserWhiteboard({
-        data: {
-          expectedUserId: operation.expectedUserId,
-          problemId: operation.problemId,
-          whiteboard,
-        },
-      });
-
-      if (Object.keys(progressPatch).length === 0) return boardRecord;
-    }
-
     return saveUserProgress({
       data: {
         expectedUserId: operation.expectedUserId,
@@ -38,7 +20,7 @@ export const supabaseProgressTransport: ProgressTransport = {
 
         problemId: operation.problemId,
 
-        patch: progressPatch,
+        patch: operation.patch,
       },
     });
   },
