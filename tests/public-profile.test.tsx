@@ -46,7 +46,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function openProfile(owner: boolean) {
+function openProfile(owner: boolean, queryClient = new QueryClient()) {
   vi.mocked(useAuth).mockReturnValue({
     user: owner ? { id: profileId } : null,
     status: owner ? "authenticated" : "guest",
@@ -89,12 +89,24 @@ function openProfile(owner: boolean) {
     },
   ]);
   const View = Route.options.component!;
-  render(
-    <QueryClientProvider client={new QueryClient()}>
+  return render(
+    <QueryClientProvider client={queryClient}>
       <View />
     </QueryClientProvider>,
   );
 }
+
+it("reuses the profile on a quick revisit without making another profile request", async () => {
+  const queryClient = new QueryClient();
+  const firstView = openProfile(false, queryClient);
+  await screen.findByRole("heading", { name: "Ada", level: 1 });
+  firstView.unmount();
+  vi.mocked(getSupabaseBrowserClient).mockClear();
+
+  openProfile(false, queryClient);
+  expect(screen.getByRole("heading", { name: "Ada", level: 1 })).toBeTruthy();
+  expect(getSupabaseBrowserClient).not.toHaveBeenCalled();
+});
 
 it("shows activity and refreshed card stats to a visitor without owner controls", async () => {
   openProfile(false);
@@ -125,7 +137,9 @@ it("lets the owner open both editors and save profile details without leaving th
   openProfile(true);
   fireEvent.click(await screen.findByRole("button", { name: "Edit card", exact: true }));
   expect(
-    within(screen.getByRole("dialog", { name: "Edit profile card" })).getByText("Card settings"),
+    await within(screen.getByRole("dialog", { name: "Edit profile card" })).findByText(
+      "Card settings",
+    ),
   ).toBeTruthy();
   fireEvent.keyDown(document, { key: "Escape" });
   fireEvent.click(screen.getByRole("button", { name: "Edit profile", exact: true }));
