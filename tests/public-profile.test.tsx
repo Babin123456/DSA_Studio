@@ -46,6 +46,27 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("advertises square dimensions when a profile uses the Studio favicon", () => {
+  const head = Route.options.head!;
+  const loaderData = {
+    profileId,
+    urlSegment: "ada",
+    publicHandle: "ada",
+    title: "Ada | DSA Studio",
+    description: "Coding profile",
+    image: "https://studio.example/favicon.png",
+  };
+  const metadata = head({ loaderData } as Parameters<typeof head>[0]);
+
+  expect(metadata?.meta).toEqual(
+    expect.arrayContaining([
+      { property: "og:image", content: loaderData.image },
+      { property: "og:image:width", content: "512" },
+      { property: "og:image:height", content: "512" },
+    ]),
+  );
+});
+
 function openProfile(owner: boolean) {
   vi.mocked(useAuth).mockReturnValue({
     user: owner ? { id: profileId } : null,
