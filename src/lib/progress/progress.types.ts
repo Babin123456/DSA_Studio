@@ -11,6 +11,9 @@ export interface ProgressRow {
   whiteboard: string;
   completed_at: string | null;
   last_revised_at: string | null;
+  next_review_at?: string | null;
+  review_interval?: number;
+  ease_factor?: number;
 }
 
 export interface ProgressRecord {
@@ -21,7 +24,7 @@ export interface ProgressRecord {
 export type DatabaseProgressPatch = Partial<Omit<ProgressRow, "problem_id">>;
 
 export const PROGRESS_COLUMNS =
-  "problem_id,completed,bookmarked,needs_revision,notes,whiteboard,completed_at,last_revised_at";
+  "problem_id,completed,bookmarked,needs_revision,notes,whiteboard,completed_at,last_revised_at,next_review_at,review_interval,ease_factor";
 
 export function toProgressRecord(row: ProgressRow): ProgressRecord {
   return {
@@ -34,6 +37,9 @@ export function toProgressRecord(row: ProgressRow): ProgressRecord {
       whiteboard: row.whiteboard ?? "",
       completedAt: row.completed_at,
       lastRevisedAt: row.last_revised_at,
+      nextReviewAt: row.next_review_at,
+      interval: row.review_interval,
+      easeFactor: row.ease_factor,
     },
   };
 }
@@ -68,6 +74,10 @@ export function toDatabasePatch(patch: ProgressPatch): DatabaseProgressPatch {
   if (patch.lastRevisedAt !== undefined) {
     result.last_revised_at = patch.lastRevisedAt;
   }
+
+  if (patch.nextReviewAt !== undefined) result.next_review_at = patch.nextReviewAt;
+  if (patch.interval !== undefined) result.review_interval = patch.interval;
+  if (patch.easeFactor !== undefined) result.ease_factor = patch.easeFactor;
 
   return result;
 }

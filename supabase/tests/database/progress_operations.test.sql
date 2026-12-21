@@ -6,7 +6,7 @@ with schema extensions;
 
 set local search_path = public, extensions;
 
-select plan(30);
+select plan(33);
 
 insert into auth.users (id, email)
 values
@@ -438,6 +438,23 @@ select is(public.apply_user_progress_operation(
     'patch', 'whiteboard-fixture',
     '{"whiteboard":"[{\"tool\":\"pen\",\"color\":\"#1d4ed8\",\"size\":3,\"points\":[[100,200]]}]","notes":"Keep this note"}'::jsonb
 )->>'whiteboard', '', 'Retrying the older operation cannot restore the cleared drawing');
+
+select is(public.apply_user_progress_operation(
+    auth.uid(), '40000000-0000-4000-8000-000000000001',
+    'patch', 'review-fixture',
+    '{"needs_revision":true,"next_review_at":"2027-01-03","review_interval":3,"ease_factor":2.35}'::jsonb
+)->>'next_review_at', '2027-01-03', 'Reviews use a calendar date');
+
+select ok(public.apply_user_progress_operation(
+    auth.uid(), '40000000-0000-4000-8000-000000000002',
+    'patch', 'review-fixture', '{"bookmarked":true}'::jsonb
+) @> '{"review_interval":3,"ease_factor":2.35,"next_review_at":"2027-01-03"}'::jsonb,
+    'Unrelated patches preserve the schedule');
+
+select is(public.apply_user_progress_operation(
+    auth.uid(), '40000000-0000-4000-8000-000000000003',
+    'patch', 'review-fixture', '{"needs_revision":false,"next_review_at":null}'::jsonb
+)->>'next_review_at', null::text, 'Unflagging clears the review date');
 
 reset role;
 
