@@ -26,13 +26,19 @@ import { FarmPanel } from "./farm/FarmPanel";
 import "./arcade.css";
 
 const loadGame2048 = () => import("./game2048/Game2048");
+const loadHeapHarbor = () => import("./heap-harbor/HeapHarbor");
 
 function createLazyGame2048() {
   return lazy(loadGame2048);
 }
 
+function createLazyHeapHarbor() {
+  return lazy(loadHeapHarbor);
+}
+
 interface GameErrorBoundaryProps {
   children: ReactNode;
+  title: string;
   onRetry: () => void;
   onBack: () => void;
 }
@@ -61,7 +67,7 @@ class GameErrorBoundary extends Component<GameErrorBoundaryProps, GameErrorBound
             >
               <ArrowLeft />
             </button>
-            <strong>2048</strong>
+            <strong>{this.props.title}</strong>
           </div>
           <div className="arcade-stage">
             <div className="arcade-overlay" role="alert">
@@ -99,6 +105,8 @@ export function Arcade() {
   const [audio, setAudio] = useState(false);
   const [game2048Attempt, setGame2048Attempt] = useState(0);
   const [LazyGame2048, setLazyGame2048] = useState(createLazyGame2048);
+  const [heapHarborAttempt, setHeapHarborAttempt] = useState(0);
+  const [LazyHeapHarbor, setLazyHeapHarbor] = useState(createLazyHeapHarbor);
   const escapeHandlerRef = useRef<((repeat: boolean) => boolean) | null>(null);
   const registerEscape = useCallback((handler: ((repeat: boolean) => boolean) | null) => {
     escapeHandlerRef.current = handler;
@@ -106,6 +114,10 @@ export function Arcade() {
   const retryGame2048 = useCallback(() => {
     setLazyGame2048(createLazyGame2048());
     setGame2048Attempt((attempt) => attempt + 1);
+  }, []);
+  const retryHeapHarbor = useCallback(() => {
+    setLazyHeapHarbor(createLazyHeapHarbor());
+    setHeapHarborAttempt((attempt) => attempt + 1);
   }, []);
   return (
     <Dialog.Portal>
@@ -125,6 +137,7 @@ export function Arcade() {
         {game === "2048" ? (
           <GameErrorBoundary
             key={game2048Attempt}
+            title="2048"
             onRetry={retryGame2048}
             onBack={() => setGame(null)}
           >
@@ -140,6 +153,27 @@ export function Arcade() {
                 toggleAudio={() => setAudio((enabled) => !enabled)}
                 back={() => setGame(null)}
                 registerEscape={registerEscape}
+              />
+            </Suspense>
+          </GameErrorBoundary>
+        ) : game === "heap-harbor" ? (
+          <GameErrorBoundary
+            key={heapHarborAttempt}
+            title="Heap Harbor"
+            onRetry={retryHeapHarbor}
+            onBack={() => setGame(null)}
+          >
+            <Suspense
+              fallback={
+                <div className="arcade-overlay" role="status">
+                  Loading game…
+                </div>
+              }
+            >
+              <LazyHeapHarbor
+                audio={audio}
+                toggleAudio={() => setAudio((enabled) => !enabled)}
+                back={() => setGame(null)}
               />
             </Suspense>
           </GameErrorBoundary>

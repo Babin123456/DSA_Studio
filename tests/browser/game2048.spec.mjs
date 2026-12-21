@@ -56,7 +56,14 @@ test("open 2048 from Arcade without WebGL, play, trap focus, cancel Escape, and 
 
   // Explicit 5-card order without horizontal overflow.
   const cardTitles = await dialog.locator(".arcade-card strong").allTextContents();
-  expect(cardTitles).toEqual(["Pocket Earth", "Bubble Bloom", "Neon Rush", "Sky Stack", "2048"]);
+  expect(cardTitles).toEqual([
+    "Pocket Earth",
+    "Bubble Bloom",
+    "Neon Rush",
+    "Sky Stack",
+    "2048",
+    "Heap Harbor",
+  ]);
   const card2048 = dialog.getByRole("button", { name: /2048/ });
   await expect
     .poll(() => card2048.locator("img").evaluate((img) => img.complete && img.naturalWidth > 0))

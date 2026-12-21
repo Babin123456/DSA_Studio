@@ -51,7 +51,7 @@
 }
 .arcade-cards {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
 .arcade-card {
@@ -63,7 +63,7 @@
   overflow: hidden;
   border-radius: 18px;
   background: #17192d;
-  min-height: 350px;
+  min-height: 280px;
   border: 1px solid #ffffff26;
   transition:
     transform 0.28s,
