@@ -18,13 +18,23 @@ export function start(
   const scene = new T.Scene();
   let audio: AudioContext | undefined;
   let enabled = false;
+  let volume = 1;
+  let output: GainNode | undefined;
+  function syncVolume() {
+    if (output) output.gain.value = enabled ? volume : 0;
+  }
   function unlock() {
-    if (!enabled || !window.AudioContext) return;
-    audio ??= new AudioContext();
+    if (!enabled || !volume || !window.AudioContext) return;
+    if (!audio) {
+      audio = new AudioContext();
+      output = audio.createGain();
+      output.connect(audio.destination);
+      syncVolume();
+    }
     if (audio.state === "suspended") void audio.resume();
   }
   function tone(frequency: number, duration = 0.4, end = frequency) {
-    if (!audio || !enabled) return;
+    if (!audio || !output || !enabled || !volume) return;
     const now = audio.currentTime;
     const wave = audio.createOscillator(),
       gain = audio.createGain();
@@ -35,7 +45,7 @@ export function start(
       .setValueAtTime(0, now)
       .linearRampToValueAtTime(0.075, now + 0.009)
       .exponentialRampToValueAtTime(0.0001, now + duration);
-    wave.connect(gain).connect(audio.destination);
+    wave.connect(gain).connect(output);
     wave.start(now);
     wave.stop(now + duration);
   }
@@ -127,8 +137,14 @@ export function start(
         frame = requestAnimationFrame(animate);
       }
     },
+    setCalm: game.setCalm,
+    setVolume(value) {
+      volume = value;
+      syncVolume();
+    },
     sound(value) {
       enabled = value;
+      syncVolume();
     },
     dispose() {
       cancelAnimationFrame(frame);

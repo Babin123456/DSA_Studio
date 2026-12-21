@@ -11,6 +11,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   ArrowLeft,
+  Feather,
   Gamepad2,
   Heart,
   Pause,
@@ -194,6 +195,60 @@ export function Arcade() {
   );
 }
 
+const volumeKey = "dsa-studio:bloom-volume";
+
+function readVolume() {
+  try {
+    const stored = localStorage.getItem(volumeKey);
+    const value = Number(stored);
+    if (stored?.trim() && Number.isInteger(value) && value >= 0 && value <= 100) return value;
+  } catch {
+    // Storage can be unavailable in private browsing.
+  }
+  return 100;
+}
+
+function BloomControls({ player, audio }: { player: Player; audio: boolean }) {
+  const [motion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)"));
+  const [calm, setCalm] = useState(motion.matches);
+  const [volume, setVolume] = useState(readVolume);
+
+  useEffect(() => {
+    const sync = () => setCalm(motion.matches);
+    motion.addEventListener("change", sync);
+    return () => motion.removeEventListener("change", sync);
+  }, [motion]);
+  useEffect(() => player.setCalm?.(calm), [player, calm]);
+  useEffect(() => player.setVolume(volume / 100), [player, volume]);
+
+  return (
+    <div className="bloom-controls">
+      <button aria-pressed={calm} onClick={() => setCalm(!calm)}>
+        <Feather size={15} aria-hidden="true" /> Calm mode
+      </button>
+      <label>
+        Volume
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value={volume}
+          aria-valuetext={volume + "%" + (audio ? "" : " (game muted)")}
+          onChange={(event) => {
+            setVolume(event.target.valueAsNumber);
+            try {
+              localStorage.setItem(volumeKey, event.target.value);
+            } catch {
+              // Keep the in-memory setting for this round.
+            }
+          }}
+        />
+        <span aria-hidden="true">{volume}%</span>
+      </label>
+    </div>
+  );
+}
+
 interface GameProps {
   id: Game3DId;
   audio: boolean;
@@ -284,6 +339,9 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
           {paused ? <Play /> : <Pause />}
         </button>
       </div>
+      {id === "bloom" && status === "ready" && player.current && (
+        <BloomControls player={player.current} audio={audio} />
+      )}
       <div className="arcade-stage" data-farm={id === "farm"}>
         <canvas ref={canvas} tabIndex={0} aria-label={config.name + " — " + config.controls} />
         {ready && !paused && stats.farm && (
@@ -294,8 +352,17 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
           />
         )}
         {ready && !paused && !stats.farm && (
-          <div className="arcade-score">
+          <div
+            className="arcade-score"
+            aria-live={id === "bloom" ? "polite" : undefined}
+            aria-atomic="true"
+          >
             {config.unit} <b>{stats.score}</b>
+            {id === "bloom" && stats.score > 0 && (
+              <span key={stats.score} className="bloom-pop" aria-hidden="true">
+                +1
+              </span>
+            )}
             {stats.lives !== undefined && (
               <span aria-label={stats.lives + " lives"} className="flex gap-1 text-pink-300">
                 {[1, 2, 3].map((n) => (

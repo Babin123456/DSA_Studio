@@ -81,6 +81,8 @@ export function bloom({ scene, update, tone, reduced }: World): GameScene {
     };
   });
   let count = 0;
+  let motionTime = 0;
+  let skyTime = 0;
   const picker = new T.Raycaster();
   const point = new T.Vector2();
   function pop(bubble: (typeof bubbles)[number]) {
@@ -104,14 +106,21 @@ export function bloom({ scene, update, tone, reduced }: World): GameScene {
   }
   return {
     camera,
+    setCalm(value) {
+      reduced = value;
+      if (reduced) ripples.forEach((ring) => (ring.visible = false));
+    },
     resize(aspect) {
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
     },
-    tick(dt, time) {
+    tick(dt) {
+      // Integrate motion so toggling calm mode never jumps the bubbles forward.
+      motionTime += dt * (reduced ? 0.2 : 1);
+      if (!reduced) skyTime += dt;
       background.aspect.value = camera.aspect;
-      background.time.value = reduced ? 0 : time;
-      dust.rotation.z = reduced ? 0 : time * 0.012;
+      background.time.value = skyTime;
+      dust.rotation.z = skyTime * 0.012;
       fx.step(dt);
       for (const ripple of ripples) {
         if (!ripple.visible) continue;
@@ -123,8 +132,8 @@ export function bloom({ scene, update, tone, reduced }: World): GameScene {
         b.wait = Math.max(0, b.wait - dt);
         if (b.wait > 0) return;
         b.mesh.visible = true;
-        const t = reduced ? time * 0.3 : time;
-        b.v += dt * b.speed * (reduced ? 0.6 : 1);
+        const t = motionTime;
+        b.v += dt * b.speed * (reduced ? 0.3 : 1);
         if (b.v > 1.1) b.v = -0.1;
         const h = b.depth * 0.8284,
           w = h * camera.aspect;
