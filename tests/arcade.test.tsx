@@ -1,7 +1,8 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Scene } from "three";
+import { Mesh, RingGeometry, Scene } from "three";
 import { useBreakReminder } from "@/components/arcade/useBreakReminder";
+import { bloom } from "@/components/arcade/bloom";
 import { rush } from "@/components/arcade/rush";
 import { stack } from "@/components/arcade/stack";
 
@@ -81,4 +82,21 @@ it("lets the pilot collect a crystal and lose one shield per hit", () => {
   expect(context.update).toHaveBeenLastCalledWith({ score: 6, lives: 3, over: false });
   for (let i = 25; i <= 63; i++) game.tick(0.05, i * 0.05);
   expect(context.update).toHaveBeenLastCalledWith({ score: 6, lives: 2, over: false });
+});
+
+it("clears existing ripples and keeps popping in calm mode", () => {
+  const context = world();
+  const game = bloom(context);
+  const hasRipple = () =>
+    context.scene.children.some(
+      (mesh) => mesh instanceof Mesh && mesh.geometry instanceof RingGeometry && mesh.visible,
+    );
+  game.tick(0, 0);
+  game.key("Space");
+  expect(hasRipple()).toBe(true);
+  game.setCalm?.(true);
+  expect(hasRipple()).toBe(false);
+  game.key("Space");
+  expect(hasRipple()).toBe(false);
+  expect(context.update).toHaveBeenLastCalledWith({ score: 2 });
 });
