@@ -1,3 +1,4 @@
+import { ReviewRatings } from "./ReviewRatings";
 import { Link } from "@tanstack/react-router";
 import { Bookmark, Check, ExternalLink, Eye, RotateCcw } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -33,12 +34,14 @@ function VisualizationLink({ problem, visualizationId }: ProblemTableRow) {
 export function ProblemTable({
   rows,
   showNotes = false,
+  showRatings = false,
   showPattern = false,
   embedded = false,
 }: {
   rows: ProblemTableRow[];
   /** Show a short preview of each problem's notes under its title. */
   showNotes?: boolean;
+  showRatings?: boolean;
   showPattern?: boolean;
   /** Skip nested backdrop-blur when already inside a blurred accordion card. */
   embedded?: boolean;
@@ -144,6 +147,14 @@ export function ProblemTable({
                     {showPattern && pattern && (
                       <p className="mt-1 text-fluid-xs text-muted-foreground">{pattern}</p>
                     )}
+                    {showRatings && (
+                      <ReviewRatings
+                        title={problem.title}
+                        entry={entry}
+                        disabled={!ready}
+                        onRate={(rating) => progressActions.markReviewed(problem.id, rating)}
+                      />
+                    )}
                     {showNotes && hasNotes(entry?.notes) && (
                       <p className="mt-1 line-clamp-2 whitespace-pre-line text-fluid-xs text-muted-foreground">
                         {entry!.notes}
@@ -161,6 +172,7 @@ export function ProblemTable({
                       disabled={!ready}
                       onClick={() => progressActions.toggleNeedsRevision(problem.id)}
                       aria-label={`Mark ${problem.title} as needs revision`}
+                      title={rev ? "Stop scheduled reviews" : "Schedule first review for tomorrow"}
                       aria-pressed={rev}
                       className="inline-flex h-[clamp(1.5rem,2.4vh,2rem)] w-[clamp(1.5rem,2.4vh,2rem)] items-center justify-center rounded-md text-muted-foreground transition-all duration-150 hover:bg-hover hover:text-foreground hover:scale-115 active:scale-90 cursor-pointer"
                     >
@@ -282,11 +294,13 @@ export function ProblemTable({
                       </button>
                       <button
                         aria-label={`Mark ${problem.title} as needs revision`}
+                        title={
+                          rev ? "Stop scheduled reviews" : "Schedule first review for tomorrow"
+                        }
                         aria-pressed={rev}
                         disabled={!ready}
                         onClick={() => progressActions.toggleNeedsRevision(problem.id)}
                         className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground active:scale-95 transition-all cursor-pointer"
-                        title={rev ? "Remove from revision" : "Flag for revision"}
                       >
                         <RotateCcw
                           aria-hidden="true"
@@ -295,6 +309,14 @@ export function ProblemTable({
                       </button>
                     </div>
                   </div>
+                  {showRatings && (
+                    <ReviewRatings
+                      title={problem.title}
+                      entry={entry}
+                      disabled={!ready}
+                      onRate={(rating) => progressActions.markReviewed(problem.id, rating)}
+                    />
+                  )}
                   {showNotes && hasNotes(entry?.notes) && (
                     <p className="mt-2 line-clamp-2 whitespace-pre-line text-xs text-muted-foreground bg-surface-muted/50 rounded p-1.5 border border-border/40">
                       {entry!.notes}

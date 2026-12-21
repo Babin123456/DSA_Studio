@@ -1,4 +1,7 @@
-﻿import { useMemo, useRef, useState, type FormEvent } from "react";
+import { ReviewRatings } from "@/components/ReviewRatings";
+import { useReviewDay } from "@/hooks/use-review-day";
+import { isDue, type Rating } from "@/lib/revision-schedule";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -96,17 +99,29 @@ function StudyPage() {
 function StudyWorkspace({ owner, initialMode }: { owner: string; initialMode?: StudyMode }) {
   const { ready } = useProgressAccess();
   const progress = useProgress();
+  const today = useReviewDay();
   const { flagForRevision, markCompleted, markReviewed } = useProgressActions();
   const [options, setOptions] = useState({
     ...defaultOptions,
     mode: initialMode ?? defaultOptions.mode,
   });
-  const { session, save, storageError } = useStudySession(owner);
+  const { session: savedSession, save, storageError } = useStudySession(owner);
+  // Another tab may have already reviewed or unflagged a queued problem.
+  const session = useMemo(() => {
+    if (!savedSession || savedSession.mode === "sheet" || !ready) return savedSession;
+    const items = savedSession.items.filter(
+      (item) =>
+        item.status !== "queued" ||
+        item.kind !== "revision" ||
+        isDue(progress[item.problemId], today),
+    );
+    return items.length ? { ...savedSession, items } : null;
+  }, [savedSession, ready, progress, today]);
   const [notesOpen, setNotesOpen] = useState(false);
   const notesTrigger = useRef<HTMLButtonElement>(null);
   const preview = useMemo(
-    () => (ready && !session ? buildStudyPlan(options, progress) : []),
-    [ready, session, options, progress],
+    () => (ready && !session ? buildStudyPlan(options, progress, today) : []),
+    [ready, session, options, progress, today],
   );
   const current = session?.items.find((item) => item.status === "queued");
   const position = session && current ? session.items.indexOf(current) + 1 : 0;
@@ -118,13 +133,14 @@ function StudyWorkspace({ owner, initialMode }: { owner: string; initialMode?: S
     if (ready && preview.length > 0) save({ version: 1, mode: options.mode, items: preview });
   }
 
-  function advance(action: "done" | "skipped" | "flag") {
+  function advance(action: "done" | "skipped" | "flag", rating?: Rating) {
     if (!ready || !session || !current) return;
     if (action === "done") {
-      if (current.kind === "revision") markReviewed(current.problemId);
-      else markCompleted(current.problemId);
+      if (current.kind === "revision") {
+        if (!rating || !markReviewed(current.problemId, rating)) return;
+      } else markCompleted(current.problemId);
     }
-    if (action === "flag") flagForRevision(current.problemId);
+    if (action === "flag" && !flagForRevision(current.problemId)) return;
     const status = action === "done" ? "done" : "skipped";
     save({
       ...session,
@@ -229,7 +245,7 @@ function StudyWorkspace({ owner, initialMode }: { owner: string; initialMode?: S
               {preview.length > 0
                 ? `${preview.length} ${preview.length === 1 ? "problem" : "problems"} ready. Your session can be resumed in this tab.`
                 : options.mode === "revision"
-                  ? "No flagged problems match. Change the filters or flag problems for revision in Practice."
+                  ? "No reviews are due for these filters. Newly flagged problems are due tomorrow."
                   : "No problems match. Try another topic or difficulty."}
             </p>
             <Button type="submit" disabled={preview.length === 0}>
@@ -303,10 +319,18 @@ function StudyWorkspace({ owner, initialMode }: { owner: string; initialMode?: S
                 )}
               </div>
               <div className="flex flex-wrap gap-2 border-t border-border/70 pt-4">
-                <Button type="button" disabled={!ready} onClick={() => advance("done")}>
-                  <Check aria-hidden="true" />
-                  {current.kind === "revision" ? "Mark reviewed" : "Mark solved"}
-                </Button>
+                {current.kind === "revision" ? (
+                  <ReviewRatings
+                    title={problem.title}
+                    entry={progress[current.problemId]}
+                    disabled={!ready}
+                    onRate={(rating) => advance("done", rating)}
+                  />
+                ) : (
+                  <Button type="button" disabled={!ready} onClick={() => advance("done")}>
+                    <Check aria-hidden="true" /> Mark solved
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
@@ -380,7 +404,7 @@ function StudyWorkspace({ owner, initialMode }: { owner: string; initialMode?: S
               </span>
             </div>
             <ProgressBar
-              value={((solved + reviewed + skipped) / session.items.length) * 100}
+              value={((solved + reviewed + skipped) / Math.max(1, session.items.length)) * 100}
               label="Session progress"
             />
             <ol

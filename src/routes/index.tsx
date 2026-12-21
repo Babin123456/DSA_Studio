@@ -1,3 +1,5 @@
+import { useReviewDay } from "@/hooks/use-review-day";
+import { isDue } from "@/lib/revision-schedule";
 import { useMemo, useState } from "react";
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -58,6 +60,7 @@ export const Route = createFileRoute("/")({
 
 function Dashboard() {
   const progress = useProgress();
+  const today = useReviewDay();
   const { query, setQuery } = useGlobalSearch();
   const [showAllProblems, setShowAllProblems] = useState(false);
   const q = query.trim().toLowerCase();
@@ -79,7 +82,7 @@ function Dashboard() {
 
   // Count only problems that still exist in the catalog, so this matches
   // the Revision page (storage may hold IDs that were since removed).
-  const revisionCount = UNIQUE_PROBLEM_IDS.filter((id) => progress[id]?.needsRevision).length;
+  const revisionCount = UNIQUE_PROBLEM_IDS.filter((id) => isDue(progress[id], today)).length;
 
   // Next unsolved problem (Continue Practicing)
   const nextPlacement = ALL_PLACEMENTS.find((pl) => !progress[pl.problemId]?.completed);
@@ -308,7 +311,7 @@ function Dashboard() {
               icon={<BookOpenCheck className="h-[var(--icon-sm)] w-[var(--icon-sm)]" />}
             />
             <StatCard
-              label="Needs Revision"
+              label="Reviews due"
               value={revisionCount}
               icon={<RotateCcw className="h-[var(--icon-sm)] w-[var(--icon-sm)] text-warning" />}
             />
