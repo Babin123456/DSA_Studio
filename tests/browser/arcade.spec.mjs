@@ -52,6 +52,7 @@ test("the corner reminder opens the same picker and stays dismissed", async ({ p
 
 test("Bubble Bloom respects motion, volume and arcade mute across rounds", async ({ page }) => {
   test.slow();
+  await page.clock.install();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
     window.bloomContexts = [];
@@ -72,9 +73,20 @@ test("Bubble Bloom respects motion, volume and arcade mute across rounds", async
   const volume = dialog.getByRole("slider", { name: "Volume" });
   await expect(calm).toHaveAttribute("aria-pressed", "true");
   await expect(canvas).toBeFocused();
+  const cue = dialog.locator(".bloom-pop");
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
   await page.keyboard.press("Space");
   await expect(dialog.locator('[aria-live="polite"] b')).toHaveText("1");
   await expect(canvas).toHaveCSS("outline-style", "solid");
+  await page.clock.fastForward(300);
+  await expect(cue).toHaveCSS("opacity", "1");
+  await page.clock.fastForward(400);
+  await expect(cue).toHaveCount(0);
+  await page.clock.resume();
+  await dialog.getByRole("button", { name: "Pause game" }).click();
+  await dialog.getByRole("button", { name: "Resume", exact: true }).click();
+  await expect(dialog.locator(".arcade-score b")).toHaveText("1");
+  await expect(cue).toHaveCount(0);
   await calm.click();
   await expect(calm).toHaveAttribute("aria-pressed", "false");
   await volume.press("Home");

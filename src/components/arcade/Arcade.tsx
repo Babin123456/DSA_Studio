@@ -264,6 +264,14 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [stats, update] = useState<Stats>({ score: 0 });
   const config = games[id];
+  const [expiredPop, setExpiredPop] = useState(0);
+
+  // The score overlay unmounts on pause, but the last pop should still expire.
+  useEffect(() => {
+    if (id !== "bloom" || stats.score === 0) return;
+    const timer = window.setTimeout(() => setExpiredPop(stats.score), 650);
+    return () => window.clearTimeout(timer);
+  }, [id, stats.score]);
 
   useEffect(() => {
     let cancelled = false;
@@ -358,7 +366,7 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
             aria-atomic="true"
           >
             {config.unit} <b>{stats.score}</b>
-            {id === "bloom" && stats.score > 0 && (
+            {id === "bloom" && stats.score > expiredPop && (
               <span key={stats.score} className="bloom-pop" aria-hidden="true">
                 +1
               </span>

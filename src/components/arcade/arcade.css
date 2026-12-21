@@ -369,7 +369,11 @@
   border-radius: 16px;
   padding: 3px 9px;
   font-weight: 700;
-  animation: bloom-feedback 650ms forwards;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bloom-pop {
+    animation: bloom-feedback 650ms forwards;
+  }
 }
 @keyframes bloom-feedback {
   0%,
