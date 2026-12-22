@@ -41,12 +41,15 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
   let garden = readGarden() ?? newGarden(Date.now());
   let saved = true;
   let disposed = false;
-  void initGarden(garden, true).then((result) => {
-    if (disposed) return;
-    garden = result.garden;
-    saved = result.saved;
-    report(Date.now());
-  });
+  let pending = Promise.resolve();
+  pending = pending.then(() =>
+    initGarden(garden, true).then((result) => {
+      if (disposed) return;
+      garden = result.garden;
+      saved = result.saved;
+      report(Date.now());
+    }),
+  );
   function syncFromStorage(event: StorageEvent) {
     if (disposed || (event.key !== null && event.key !== saveKey)) return;
     if (!saved) return;
@@ -130,25 +133,28 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
       focus();
     } else {
       const targetIndex = index;
-      void updateGarden(
-        (current) =>
-          command === "dispatch" || command === "collect" || command === "build"
-            ? manage(current, targetIndex, command, now)
-            : tend(current, targetIndex, command, weather(current.epoch, now).growth),
-        garden,
-        saved,
-      ).then((result) => {
+      pending = pending.then(() => {
         if (disposed) return;
-        garden = result.garden;
-        saved = result.saved;
-        if (result.changed) {
-          if (command === "dispatch" || command === "build") {
-            zoomed = true;
-            focus();
+        return updateGarden(
+          (current) =>
+            command === "dispatch" || command === "collect" || command === "build"
+              ? manage(current, targetIndex, command, now)
+              : tend(current, targetIndex, command, weather(current.epoch, now).growth),
+          garden,
+          saved,
+        ).then((result) => {
+          if (disposed) return;
+          garden = result.garden;
+          saved = result.saved;
+          if (result.changed) {
+            if ((command === "dispatch" || command === "build") && index === targetIndex) {
+              zoomed = true;
+              focus();
+            }
+            tone(440, 0.55, 880);
           }
-          tone(440, 0.55, 880);
-        }
-        report(Date.now());
+          report(Date.now());
+        });
       });
       return;
     }

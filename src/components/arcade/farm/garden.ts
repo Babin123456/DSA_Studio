@@ -198,10 +198,11 @@ export async function updateGarden(
   useStorage: boolean,
 ): Promise<GardenUpdateResult> {
   const apply = (): GardenUpdateResult => {
-    const current = useStorage ? (readGarden() ?? fallback) : fallback;
+    const stored = useStorage ? readGarden() : null;
+    const current = stored ?? fallback;
     const next = mutate(current);
     if (next === current) {
-      return { garden: current, changed: false, saved: useStorage };
+      return { garden: current, changed: false, saved: stored !== null };
     }
     const versioned: Garden = { ...next, version: (current.version ?? 0) + 1 };
     const saved = useStorage ? saveGarden(versioned) : false;
