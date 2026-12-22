@@ -1,3 +1,5 @@
+import { useReviewDay } from "@/hooks/use-review-day";
+import { isDue } from "@/lib/revision-schedule";
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
@@ -56,6 +58,7 @@ export const Route = createFileRoute("/revision")({
 
 function RevisionPage() {
   const progress = useProgress();
+  const today = useReviewDay();
   const { ready } = useProgressAccess();
   const { query, setQuery } = useGlobalSearch();
   const filters = Route.useSearch({ select: validateRevisionSearch, structuralSharing: true });
@@ -76,7 +79,7 @@ function RevisionPage() {
   const groups = new Map<string, { name: string; rows: ProblemTableRow[] }>();
 
   for (const pl of ALL_PLACEMENTS) {
-    if (!progress[pl.problemId]?.needsRevision) continue;
+    if (!isDue(progress[pl.problemId], today)) continue;
     const pr = PROBLEM_MAP[pl.problemId];
     if (!pr) continue;
     seenRevision.add(pl.problemId);
@@ -145,12 +148,10 @@ function RevisionPage() {
     <AppShell title="Revision">
       <div className="mb-[clamp(0.75rem,2vh,1.5rem)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,2vh,1.25rem)] shadow-sm backdrop-blur-md card-glass-line hover-lift-glow">
         <div>
-          <h2 className="text-fluid-2xl font-bold tracking-tight text-foreground">
-            Needs Revision
-          </h2>
+          <h2 className="text-fluid-2xl font-bold tracking-tight text-foreground">Reviews due</h2>
           <p className="mt-1 text-fluid-sm text-muted-foreground">
-            Problems you've marked to revisit. Click the revision icon on any row to add or remove
-            it.
+            New reviews start tomorrow. Rate each problem after practice to schedule its next
+            review.
           </p>
         </div>
         <Button asChild size="sm" variant="outline">
@@ -200,7 +201,7 @@ function RevisionPage() {
           />
         ) : (
           <EmptyState
-            title="No revision problems"
+            title="No reviews due today"
             description="You're caught up with your revision list."
           />
         )
@@ -211,12 +212,12 @@ function RevisionPage() {
               <h3 id={`revision-topic-${slug}`} className="mb-2 text-fluid-sm font-semibold">
                 {group.name} ({group.rows.length})
               </h3>
-              <ProblemTable rows={group.rows} showNotes />
+              <ProblemTable rows={group.rows} showNotes showRatings />
             </section>
           ))}
         </div>
       ) : (
-        <ProblemTable rows={rows} showNotes />
+        <ProblemTable rows={rows} showNotes showRatings />
       )}
     </AppShell>
   );

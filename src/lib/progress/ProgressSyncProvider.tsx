@@ -244,6 +244,9 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
       if (e.notes !== undefined) patch.notes = e.notes;
       if (hasDrawing) patch.whiteboard = e.whiteboard;
       if (e.completedAt !== undefined) patch.completedAt = e.completedAt;
+      if (e.nextReviewAt !== undefined) patch.nextReviewAt = e.nextReviewAt;
+      if (e.interval !== undefined) patch.interval = e.interval;
+      if (e.easeFactor !== undefined) patch.easeFactor = e.easeFactor;
       if (e.lastRevisedAt !== undefined) patch.lastRevisedAt = e.lastRevisedAt;
       repo.patch(problemId, patch);
     }
