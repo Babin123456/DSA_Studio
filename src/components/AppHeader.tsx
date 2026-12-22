@@ -5,6 +5,7 @@ import {
   BarChart3,
   Folders,
   Tags,
+  CircleHelp,
   Bookmark,
   Boxes,
   BookOpenCheck,
@@ -54,6 +55,7 @@ const quickLinks = [
   { to: "/sheets", label: "My sheets", icon: Folders },
   { to: "/progress", label: "Progress", icon: BarChart3 },
   { to: "/pricing", label: "Pricing", icon: Tags },
+  { to: "/help", label: "Help & Contact", icon: CircleHelp },
 ] as const;
 
 const filterablePaths = new Set(["/", "/practice", "/revision", "/bookmarks", "/progress"]);
