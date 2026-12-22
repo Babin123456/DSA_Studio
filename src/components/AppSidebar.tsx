@@ -31,6 +31,7 @@ import {
   AppWindow,
   RotateCcw,
   StickyNote,
+  CircleHelp,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -58,6 +59,7 @@ const workspaceLinks = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/practice", label: "Topic Tracks", icon: BookOpenCheck },
   { to: "/sheets", label: "My Sheets", icon: Folders },
+  { to: "/help", label: "Help & Contact", icon: CircleHelp },
 ] as const;
 
 const studyToolLinks = [
