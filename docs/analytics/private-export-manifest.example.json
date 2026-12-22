@@ -1,0 +1,27 @@
+{
+  "$comment": "EXAMPLE ONLY. No real DSA Studio data, private endpoints, or secrets. A real exporter must produce a separately approved and immutable manifest.",
+  "contract_version": "1",
+  "batch_id": "synthetic-vercel-traffic-2026-12-01",
+  "dataset": "vercel_analytics_traffic",
+  "source": "vercel",
+  "project": "example-project",
+  "status": "ok",
+  "collection_time_utc": "2026-12-03T00:30:00Z",
+  "provider_window_start": "2026-12-01T00:00:00Z",
+  "provider_window_end": "2026-12-02T00:00:00Z",
+  "timezone": "UTC",
+  "grain": "day+dimension",
+  "is_complete_day": true,
+  "row_count": 0,
+  "checksum_sha256": null,
+  "allowlisted_columns": [
+    "window_start",
+    "window_end",
+    "dimension",
+    "value",
+    "pageviews",
+    "visitors",
+    "event_count"
+  ],
+  "notes": "Synthetic zero-row example only; null checksum means this manifest is not importable. A real worker must reject missing checksum."
+}
