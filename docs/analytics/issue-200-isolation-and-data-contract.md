@@ -42,10 +42,30 @@ Each transfer must have an immutable batch ID, source dataset, project, provider
 The worker should normalize additive daily counts to a composite key:
 
 ```text
-(source, project, UTC_day, metric, dimension, dimension_value)
+(dataset, project, UTC_day, metric, dimension, dimension_value)
 ```
 
-- Upsert by the complete key; record batch checksums and latest accepted source version. **Do not** let an older partial batch overwrite newer validated data.
+Key components are mandatory and non-null:
+
+| Component | Definition |
+| --- | --- |
+| `dataset` | Exact approved dataset identifier from the manifest (e.g. `github_traffic_views`), not the provider (`github`). Validate the provider against the dataset registry. |
+| `project` | Stable approved project/repository identifier, not a mutable display name. |
+| `UTC_day` | UTC calendar date of the fact; reject windows that cannot be mapped losslessly to a complete UTC day. |
+| `metric` | Canonical metric name within the dataset, mapped from an approved field (e.g. `count` or `uniques`). |
+| `dimension` | Approved slice type, or reserved `total` for an unsliced fact. |
+| `dimension_value` | Canonical slice value under that type, or reserved `__all__` for `total`; reject missing or ambiguous values. |
+
+For example, GitHub views and clones for the same repository and day use different dataset identifiers even when both metrics are named `count`.
+
+### Replay and source-version ordering
+
+- Require an immutable source version for every batch: the original source snapshot collection timestamp in UTC (`collection_time_utc`), plus a nonnegative source-issued `source_revision` (zero for the initial version at that timestamp). Compare the parsed timestamp and integer revision lexicographically. The exporter must preserve both on retries and replays; ingestion time, batch ID and checksum are not version-ordering fields.
+- Persist the accepted version and normalized value per complete fact key, together with batch provenance and checksum. Validate the entire batch before applying changes; commit fact changes and checkpoint atomically.
+- Only validated complete-day facts may enter the canonical daily table. A partial batch may contribute independently verified complete-day facts, but incomplete facts and failed/skipped batches must not overwrite canonical values.
+- For an existing key, a strictly newer valid version replaces the value; an older version is ignored regardless of whether its batch is complete or partial. An equal version with identical normalized fact content is a no-op; equal version with different content is a conflict to quarantine and investigate, never a last-write-wins update.
+- For a previously absent key, accept a valid complete-day fact even from an older backfill. Do not reject a whole historical batch based on a global high-water mark. Missing rows are not deletions or zeros; deletion requires a separately approved explicit mechanism.
+- Track duplicate, stale and conflicting rows separately. Test views versus clones on the same date, newer correction followed by older complete replay, older partial replay, equal-version conflict, identical retry and older backfill introducing an absent key.
 - Preserve original provider uniqueness grain. Summing daily visitor uniques means **visitor-days**, not weekly unique people. Do not sum route, device or country uniques into global unique visitors.
 - Store source timestamps separately from event timestamps and report max event day as `data_through`; a successful ingestion on Tuesday does not imply Tuesday's data are complete.
 - Record per-source bounds, known missing days, incomplete windows, duplicate/conflict counts, last successful collection and schema version. Missing/failed/skipped/partial must remain distinct from zero traffic.
