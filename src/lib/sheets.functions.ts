@@ -124,7 +124,11 @@ export const getSharedSheet = createServerFn({ method: "POST" })
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
     const { data, error } = await anonymous.rpc("read_shared_sheet", { p_token: token });
-    if (error) throw new Error("Unable to load the shared sheet.");
+    if (error) {
+      throw new Error("Unable to load the shared sheet. The service is temporarily unavailable.", {
+        cause: error,
+      });
+    }
     const snapshot = sheetContentSchema.safeParse(data);
     return snapshot.success ? snapshot.data : null;
   });
