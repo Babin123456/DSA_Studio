@@ -87,6 +87,13 @@ export function validateCouponOffer(
     return { ...baseResult, reason: "You have already redeemed this coupon." };
   }
 
+  if (
+    offer.discountType === "fixed_cents" &&
+    (!Number.isSafeInteger(offer.discountValue) || offer.discountValue < 0)
+  ) {
+    return { ...baseResult, reason: "Invalid fixed coupon discount amount." };
+  }
+
   const rawDiscount =
     offer.discountType === "percentage"
       ? Math.round((input.baseAmountCents * offer.discountValue) / 100)
