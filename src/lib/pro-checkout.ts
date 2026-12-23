@@ -41,7 +41,11 @@ export function createOrReuseCheckoutAttempt(
     throw new Error("Authentication required to start Pro checkout.");
   }
 
-  if (existingAttempt && existingAttempt.userId === userId && existingAttempt.status === "open") {
+  if (
+    existingAttempt &&
+    existingAttempt.userId === userId &&
+    (existingAttempt.status === "open" || existingAttempt.status === "pending_webhook")
+  ) {
     return { attempt: existingAttempt, reused: true };
   }
 
