@@ -67,6 +67,7 @@ export function persistFeedbackDismissal(): void {
   }
 }
 
+const MAX_RATE_LIMIT_KEYS = 5_000;
 const rateLimitStore = new Map<string, number[]>();
 
 export interface RateLimitResult {
@@ -75,18 +76,36 @@ export interface RateLimitResult {
   retryAfterMs: number;
 }
 
+function pruneExpiredRateLimits(windowStart: number): void {
+  for (const [key, timestamps] of rateLimitStore.entries()) {
+    const active = timestamps.filter((ts) => ts > windowStart);
+    if (active.length === 0) rateLimitStore.delete(key);
+    else rateLimitStore.set(key, active);
+  }
+}
+
 /**
- * Sliding-window rate limiter for server-side feedback submissions.
+ * Bounded sliding-window rate limiter for feedback submissions.
+ * Note: this in-memory map is single-process only; multi-worker deployments
+ * should enforce the same window in a shared expiring store (e.g. Postgres/KV).
  */
 export function checkFeedbackRateLimit(
   clientKey: string,
   nowMs: number = Date.now(),
 ): RateLimitResult {
   const windowStart = nowMs - FEEDBACK_RATE_LIMIT_WINDOW_MS;
+  if (rateLimitStore.size >= MAX_RATE_LIMIT_KEYS) {
+    pruneExpiredRateLimits(windowStart);
+    if (rateLimitStore.size >= MAX_RATE_LIMIT_KEYS) {
+      const oldestKey = rateLimitStore.keys().next().value;
+      if (oldestKey !== undefined) rateLimitStore.delete(oldestKey);
+    }
+  }
   const recent = (rateLimitStore.get(clientKey) ?? []).filter((ts) => ts > windowStart);
 
   if (recent.length >= FEEDBACK_RATE_LIMIT_MAX) {
     const oldest = recent[0] ?? nowMs;
+    rateLimitStore.set(clientKey, recent);
     return {
       allowed: false,
       remaining: 0,
