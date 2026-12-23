@@ -36,7 +36,9 @@ export interface InteractionRecord {
 export interface OfflineEvaluationMetrics {
   totalEvaluated: number;
   hitRateAtK: number;
+  recallAtK: number;
   topicCoverage: number;
+  eligibleOnly: boolean;
   leakageFree: boolean;
 }
 
@@ -152,8 +154,14 @@ export function evaluateRecommendationsTimeSplit(
 
   return {
     totalEvaluated: futureTargetIds.size,
-    hitRateAtK: futureTargetIds.size > 0 ? hits / Math.min(k, futureTargetIds.size) : 0,
+    hitRateAtK: futureTargetIds.size > 0 ? (hits > 0 ? 1 : 0) : 0,
+    recallAtK: futureTargetIds.size > 0 ? hits / Math.min(k, futureTargetIds.size) : 0,
     topicCoverage: coveredTopics.size,
-    leakageFree: recs.every((r) => !pastCompletedIds.has(r.problemId) || hydratedCandidates.find((c) => c.id === r.problemId)?.needsRevision),
+    eligibleOnly: recs.every(
+      (r) =>
+        !pastCompletedIds.has(r.problemId) ||
+        Boolean(hydratedCandidates.find((c) => c.id === r.problemId)?.needsRevision),
+    ),
+    leakageFree: past.every((r) => Date.parse(r.completedAt) <= splitMs),
   };
 }
