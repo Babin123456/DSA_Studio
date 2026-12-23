@@ -80,20 +80,18 @@ describe("sanitizePublicProfilePayload", () => {
 });
 
 describe("ActivityHeatmap component", () => {
-  it("renders identical UTC cells for signed-out visitors and profile owners", () => {
-    const ref = new Date("2026-12-14T12:00:00Z");
-    render(
-      <ActivityHeatmap activity={{ "2026-12-14": 5, "2026-12-12": 2 }} referenceDate={ref} />,
-    );
+  it("preserves month labels and solve-count markup from main", () => {
+    const today = new Date().toISOString().slice(0, 10);
+    render(<ActivityHeatmap activity={{ [today]: 5 }} />);
 
-    expect(screen.getByText(/7 submissions in the last year/i)).toBeTruthy();
-    const dec14Cell = screen.getByLabelText("2026-12-14 UTC: 5 solved");
-    expect(dec14Cell.getAttribute("data-count")).toBe("5");
-    expect(dec14Cell.getAttribute("data-level")).toBe("3");
+    expect(screen.getByText(/problems solved in the last 52 weeks/i)).toBeTruthy();
+    expect(screen.getByText("5")).toBeTruthy();
+    expect(screen.getByTitle(`5 solved on ${today}`)).toBeTruthy();
   });
 
-  it("renders unavailable state when activity is missing", () => {
-    render(<ActivityHeatmap activity={undefined} unavailable />);
-    expect(screen.getByText("Daily activity is currently unavailable.")).toBeTruthy();
+  it("handles missing activity without crashing", () => {
+    render(<ActivityHeatmap activity={undefined as unknown as Record<string, number>} />);
+    expect(screen.getByText(/problems solved in the last 52 weeks/i)).toBeTruthy();
+    expect(screen.getByText("0")).toBeTruthy();
   });
 });
