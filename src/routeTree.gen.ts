@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as BookmarksRouteImport } from './routes/bookmarks'
+import { Route as HelpRouteImport } from './routes/help'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NotesRouteImport } from './routes/notes'
 import { Route as PracticeRouteImport } from './routes/practice'
@@ -50,6 +51,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const BookmarksRoute = BookmarksRouteImport.update({
   id: '/bookmarks',
   path: '/bookmarks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -182,6 +188,7 @@ const ApiTelemetryGithubWebhookRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/bookmarks': typeof BookmarksRoute
+  '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/notes': typeof NotesRoute
   '/practice': typeof PracticeRoute
@@ -211,6 +218,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/bookmarks': typeof BookmarksRoute
+  '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/notes': typeof NotesRoute
   '/practice': typeof PracticeRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/bookmarks': typeof BookmarksRoute
+  '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/notes': typeof NotesRoute
   '/practice': typeof PracticeRoute
@@ -273,6 +282,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/bookmarks'
+    | '/help'
     | '/login'
     | '/notes'
     | '/practice'
@@ -302,6 +312,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/bookmarks'
+    | '/help'
     | '/login'
     | '/notes'
     | '/practice'
@@ -332,6 +343,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/bookmarks'
+    | '/help'
     | '/login'
     | '/notes'
     | '/practice'
@@ -363,6 +375,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   BookmarksRoute: typeof BookmarksRoute
+  HelpRoute: typeof HelpRoute
   LoginRoute: typeof LoginRoute
   NotesRoute: typeof NotesRoute
   PracticeRoute: typeof PracticeRoute
@@ -408,6 +421,13 @@ declare module '@tanstack/react-router' {
       path: '/bookmarks'
       fullPath: '/bookmarks'
       preLoaderRoute: typeof BookmarksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -608,6 +628,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   BookmarksRoute: BookmarksRoute,
+  HelpRoute: HelpRoute,
   LoginRoute: LoginRoute,
   NotesRoute: NotesRoute,
   PracticeRoute: PracticeRoute,

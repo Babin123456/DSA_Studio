@@ -12,6 +12,7 @@ export function isOfflineStudyPath(pathname: string): boolean {
       "/notes",
       "/bookmarks",
       "/progress",
+      "/help",
       "/visualizations",
     ].includes(path) || /^\/(?:topics|visualizations)\/[^/]+$/.test(path)
   );
