@@ -45,4 +45,25 @@ describe("Google sign-in rollout (Issue #111)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Continue with GitHub/i }));
     expect(mockSignInWithOAuth).toHaveBeenCalledWith("github", "/pricing");
   });
+
+  it("hides Google and keeps GitHub available when VITE_GOOGLE_AUTH_ENABLED is false", async () => {
+    vi.stubEnv("VITE_GOOGLE_AUTH_ENABLED", "false");
+    vi.resetModules();
+    try {
+      const { OAuthSignInButtons: DisabledGoogleButtons } = await import(
+        "@/components/auth/OAuthSignInButtons"
+      );
+      render(<DisabledGoogleButtons />);
+
+      expect(screen.queryByRole("button", { name: /Continue with Google/i })).toBeNull();
+      const githubBtn = screen.getByRole("button", { name: /Continue with GitHub/i });
+      expect(githubBtn).toBeTruthy();
+
+      fireEvent.click(githubBtn);
+      expect(mockSignInWithOAuth).toHaveBeenCalledWith("github", "/");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
 });
