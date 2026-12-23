@@ -58,6 +58,11 @@ npx supabase@3.5.0 stop
 
 ## Database Architecture
 
+The `user_progress` table keeps each user's completion, revision, bookmark,
+notes, and problem-specific whiteboard data together. Whiteboards are saved
+through the existing idempotent progress operation, which applies drawing and
+progress changes together and preserves fields outside the patch.
+
 ```mermaid
 erDiagram
     AUTH_USERS ||--o| PROFILES : has
@@ -297,6 +302,8 @@ Publishing replaces the previous link and copies the saved title, description, a
 ### Public profiles, profile cards and Google sign-up
 
 Apply the migrations in order, including `supabase/migrations/20261212180000_profile_page_and_follows.sql`, before deploying public profiles. The app uses the existing Supabase publishable key. The card and follow tables require row-level security.
+
+If the production profile shows totals but daily activity is unavailable, check the `read_profile_page` RPC. A `PGRST202` response can indicate that the profile schema was omitted from the hosted deployment. For DSA Studio production, run **Deploy public profile schema** from `main` in GitHub Actions. It uses the repository's `SUPABASE_DB_URL` and applies only the three existing profile-page, handle, and follow-list migrations. Then open a public profile with recent solves while signed out and check that the Activity heatmap appears.
 
 Configure [Google in Supabase Auth](https://supabase.com/docs/guides/auth/social-login/auth-google) with the OAuth client ID and secret. Register the Supabase provider callback in Google and allow the app's `/auth/callback` URL in Supabase. Keep the provider secret in Supabase. The default login screen offers Google and GitHub. Set `VITE_GOOGLE_AUTH_ENABLED=false` at build time for installations without Google.
 

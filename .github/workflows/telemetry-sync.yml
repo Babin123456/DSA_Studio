@@ -1,0 +1,99 @@
+name: Sync Telemetry CSVs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/telemetry-sync.yml"
+      - "scripts/deploy-telemetry-migrations.sh"
+      - "supabase/migrations/*_telemetry*.sql"
+      - "supabase/migrations/*_add_vercel_speed_insights.sql"
+      - "supabase/migrations/*_create_referral_analytics.sql"
+  schedule:
+    # Twice per hour (UTC), away from the top-of-hour queue.
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      apply_migrations:
+        description: Apply pending Supabase telemetry migrations before syncing
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: telemetry-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync GitHub and Vercel to Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check Supabase sync credentials
+        id: credentials
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [[ -n "$SUPABASE_URL" && -n "$SUPABASE_SERVICE_ROLE_KEY" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+            echo "::error::Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to sync telemetry."
+            exit 1
+          else
+            echo "::notice::Scheduled sync skipped until SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are configured."
+          fi
+
+      - name: Checkout repository
+        if: steps.credentials.outputs.ready == 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        if: steps.credentials.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install Supabase CLI
+        if: steps.credentials.outputs.ready == 'true' && (github.event_name == 'push' || inputs.apply_migrations)
+        run: npm install -g supabase@3.5.0
+
+      - name: Apply pending Supabase telemetry migrations
+        if: steps.credentials.outputs.ready == 'true' && (github.event_name == 'push' || inputs.apply_migrations)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash scripts/deploy-telemetry-migrations.sh
+
+      - name: Install dependencies
+        if: steps.credentials.outputs.ready == 'true'
+        run: npm ci
+
+      - name: Sync GitHub and Vercel analytics and publish CSVs
+        if: steps.credentials.outputs.ready == 'true'
+        env:
+          # Vercel REST API (store as GitHub Actions secret — never in VITE_*)
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          # GitHub REST API (built-in scoped token)
+          GITHUB_TOKEN: ${{ github.token }}
+          TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+          # Supabase Postgres, Storage, and read-only app table counts
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # Optional Vercel Blob storage alternative
+          TELEMETRY_STORAGE_PROVIDER: ${{ vars.TELEMETRY_STORAGE_PROVIDER || 'supabase' }}
+          TELEMETRY_SUPABASE_BUCKET: ${{ vars.TELEMETRY_SUPABASE_BUCKET || 'telemetry-csvs' }}
+          TELEMETRY_STORAGE_PREFIX: ${{ vars.TELEMETRY_STORAGE_PREFIX || 'latest' }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+        run: node --experimental-strip-types scripts/sync-telemetry.mjs

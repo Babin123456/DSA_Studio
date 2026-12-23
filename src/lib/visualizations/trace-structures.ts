@@ -1,3 +1,4 @@
+import type { DijkstraFrame, TraceStep } from "./types.ts";
 import { parseGraphInput } from "./graph.ts";
 import { fields, frame, integers, invalid, lane, range, word } from "./trace-steps.ts";
 
@@ -593,6 +594,33 @@ export function dijkstra(raw: string) {
   const vertices = [...adjacency.keys()].sort();
   const distances = new Map(vertices.map((node) => [node, Infinity]));
   const visited = new Set<string>();
+  const predecessors = new Map<string, string>();
+  const graph = { source, vertices, edges };
+
+  function snapshot(
+    step: TraceStep,
+    phase: DijkstraFrame["phase"],
+    selected?: string,
+    edge?: DijkstraFrame["edge"],
+  ): TraceStep {
+    return {
+      ...step,
+      dijkstra: {
+        graph,
+        phase,
+        distances: Object.fromEntries(
+          vertices.map((vertex) => {
+            const distance = distances.get(vertex)!;
+            return [vertex, Number.isFinite(distance) ? distance : null];
+          }),
+        ),
+        predecessors: Object.fromEntries(predecessors),
+        settled: [...visited],
+        selected,
+        edge,
+      },
+    };
+  }
 
   distances.set(source, 0);
 
@@ -626,15 +654,18 @@ export function dijkstra(raw: string) {
   };
 
   const steps = [
-    frame(
-      "Initialize tentative distances",
-      "Set the source to zero. Every other vertex starts at infinity.",
-      1,
-      show(),
-      {
-        Source: source,
-        "Selected vertex": "None",
-      },
+    snapshot(
+      frame(
+        "Initialize tentative distances",
+        "Set the source to zero. Every other vertex starts at infinity.",
+        1,
+        show(),
+        {
+          Source: source,
+          "Selected vertex": "None",
+        },
+      ),
+      "start",
     ),
   ];
 
@@ -659,17 +690,21 @@ export function dijkstra(raw: string) {
     visited.add(selected);
 
     steps.push(
-      frame(
-        "Select and settle " + selected,
-        "Choose the unvisited vertex with the smallest finite tentative distance (" +
-          minimum +
-          ") and settle it before relaxing its edges.",
-        2,
-        show(selected),
-        {
-          "Selected vertex": selected,
-          Distance: minimum,
-        },
+      snapshot(
+        frame(
+          "Select and settle " + selected,
+          "Choose the unvisited vertex with the smallest finite tentative distance (" +
+            minimum +
+            ") and settle it before relaxing its edges.",
+          2,
+          show(selected),
+          {
+            "Selected vertex": selected,
+            Distance: minimum,
+          },
+        ),
+        "settle",
+        selected,
       ),
     );
 
@@ -683,23 +718,37 @@ export function dijkstra(raw: string) {
 
       if (updated) {
         distances.set(neighbor, candidate);
+        predecessors.set(neighbor, selected);
       }
 
       steps.push(
-        frame(
-          updated ? "Relax edge " + selected + "—" + neighbor : "Keep distance to " + neighbor,
-          updated
-            ? `The route through ${selected} costs ${minimum} + ${weight} = ${candidate}, improving ${previous === Infinity ? "∞" : previous}.`
-            : `The route through ${selected} costs ${candidate}, which does not improve ${previous}.`,
-          3,
-          show(selected, `${selected}-${neighbor}`),
+        snapshot(
+          frame(
+            updated ? "Relax edge " + selected + "—" + neighbor : "Keep distance to " + neighbor,
+            updated
+              ? `The route through ${selected} costs ${minimum} + ${weight} = ${candidate}, improving ${previous === Infinity ? "∞" : previous}.`
+              : `The route through ${selected} costs ${candidate}, which does not improve ${previous}.`,
+            3,
+            show(selected, `${selected}-${neighbor}`),
+            {
+              "Selected vertex": selected,
+              "Current edge": `${selected}-${neighbor}`,
+              "Edge weight": weight,
+              Candidate: candidate,
+              "Previous distance": previous === Infinity ? "∞" : previous,
+              Updated: updated ? "Yes" : "No",
+            },
+          ),
+          "check",
+          selected,
           {
-            "Selected vertex": selected,
-            "Current edge": `${selected}-${neighbor}`,
-            "Edge weight": weight,
-            Candidate: candidate,
-            "Previous distance": previous === Infinity ? "∞" : previous,
-            Updated: updated ? "Yes" : "No",
+            from: selected,
+            to: neighbor,
+            weight,
+            fromDistance: minimum,
+            previous: Number.isFinite(previous) ? previous : null,
+            candidate,
+            improved: updated,
           },
         ),
       );
@@ -707,17 +756,20 @@ export function dijkstra(raw: string) {
   }
 
   steps.push(
-    frame(
-      "Final shortest distances",
-      "All reachable vertices are settled. Unreachable vertices remain at infinity.",
-      5,
-      show(),
-      Object.fromEntries(
-        vertices.map((node) => [
-          "Distance to " + node,
-          distances.get(node) === Infinity ? "∞" : distances.get(node)!,
-        ]),
+    snapshot(
+      frame(
+        "Final shortest distances",
+        "All reachable vertices are settled. Unreachable vertices remain at infinity.",
+        5,
+        show(),
+        Object.fromEntries(
+          vertices.map((node) => [
+            "Distance to " + node,
+            distances.get(node) === Infinity ? "∞" : distances.get(node)!,
+          ]),
+        ),
       ),
+      "done",
     ),
   );
 

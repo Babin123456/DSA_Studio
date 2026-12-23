@@ -5,6 +5,7 @@ import {
   BarChart3,
   Folders,
   Tags,
+  CircleHelp,
   Bookmark,
   Boxes,
   BookOpenCheck,
@@ -34,6 +35,7 @@ import {
 } from "@/components/ui/dialog";
 import { ThemeSelector } from "./ThemeSelector";
 import { SoundscapeControl } from "./SoundscapeControl";
+import { MiniGames } from "./arcade/MiniGames";
 import { GitHubStarsButton } from "./GitHubStarsButton";
 import { useGlobalSearch } from "@/lib/search-context";
 import { UserMenu } from "@/components/auth/UserMenu";
@@ -53,6 +55,7 @@ const quickLinks = [
   { to: "/sheets", label: "My sheets", icon: Folders },
   { to: "/progress", label: "Progress", icon: BarChart3 },
   { to: "/pricing", label: "Pricing", icon: Tags },
+  { to: "/help", label: "Help & Contact", icon: CircleHelp },
 ] as const;
 
 const filterablePaths = new Set(["/", "/practice", "/revision", "/bookmarks", "/progress"]);
@@ -282,6 +285,7 @@ export function AppHeader({ title }: { title: string }) {
         </h1>
         <div className="col-span-full row-start-2 flex min-w-0 flex-wrap items-center gap-1 max-sm:border-t max-sm:pt-1.5 sm:justify-end">
           <WorkspaceSearch title={title} />
+          <MiniGames />
           <SoundscapeControl />
           <ThemeSelector />
           <div className="hidden xl:block">

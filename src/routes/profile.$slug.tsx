@@ -1,8 +1,8 @@
-import { useRef, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useRef, useState, type MouseEvent } from "react";
 import { createFileRoute, Link, Navigate, redirect, useRouter } from "@tanstack/react-router";
+import { createIsomorphicFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, UserPlus, UserCheck } from "lucide-react";
-import { getCardPreview } from "@/lib/card-preview.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { CARD_STATS_REFRESH_MS, cardSchema, isProfilePathSegment } from "@/lib/studio-card";
@@ -10,9 +10,9 @@ import { fetchPublishedCardStats } from "@/lib/studio-card.functions";
 import { profileUrlSegment, resolvePublicProfileRoute } from "@/lib/public-profile";
 import { ProfileCard, ShareCard } from "@/components/profile/ProfileCard";
 import { ProfileConnections } from "@/components/profile/ProfileConnections";
-import { CardStudio, type SavedCard } from "@/components/profile/CardStudio";
-import { ProfileDetailsEditor } from "@/components/profile/ProfileDetailsEditor";
+import type { SavedCard } from "@/components/profile/CardStudio";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -23,11 +23,26 @@ import {
 import { ProfileHeading, ProfileLearning } from "@/components/profile/ProfileOverview";
 import { UNIQUE_PROBLEM_IDS } from "@/data/problems";
 
+const loadCardPreview = createIsomorphicFn()
+  .server(async (slug: string) => {
+    const { getCardPreview } = await import("@/lib/card-preview.server");
+    return getCardPreview(slug);
+  })
+  .client(() => null);
+const CardStudio = lazy(() =>
+  import("@/components/profile/CardStudio").then(({ CardStudio }) => ({ default: CardStudio })),
+);
+const ProfileDetailsEditor = lazy(() =>
+  import("@/components/profile/ProfileDetailsEditor").then(({ ProfileDetailsEditor }) => ({
+    default: ProfileDetailsEditor,
+  })),
+);
+
 export const Route = createFileRoute("/profile/$slug")({
   validateSearch: (search): { edit?: boolean } => (search.edit === true ? { edit: true } : {}),
   loaderDeps: ({ search }) => ({ edit: search.edit }),
   loader: async ({ params, deps }) => {
-    const preview = await getCardPreview({ data: params.slug });
+    const preview = await loadCardPreview(params.slug);
     if (preview && preview.urlSegment !== params.slug) {
       throw redirect({
         to: "/profile/$slug",
@@ -47,6 +62,9 @@ export const Route = createFileRoute("/profile/$slug")({
             { property: "og:title", content: loaderData.title },
             { property: "og:description", content: loaderData.description },
             { property: "og:image", content: loaderData.image },
+            { property: "og:image:width", content: "512" },
+            { property: "og:image:height", content: "512" },
+            { property: "og:image:alt", content: "DSA Studio logo" },
             { property: "og:type", content: "profile" },
             { name: "twitter:card", content: "summary" },
             { name: "twitter:title", content: loaderData.title },
@@ -59,6 +77,12 @@ export const Route = createFileRoute("/profile/$slug")({
   component: PublicCard,
 });
 function PublicCard() {
+  const { slug } = Route.useParams();
+  const { user } = useAuth();
+  return <PublicCardContent key={`${slug}:${user?.id ?? "guest"}`} />;
+}
+
+function PublicCardContent() {
   const { slug } = Route.useParams();
   const { edit } = Route.useSearch();
   const preview = Route.useLoaderData();
@@ -75,7 +99,8 @@ function PublicCard() {
     queryKey: profileKey,
     enabled: typeof window !== "undefined" && status !== "loading",
     retry: false,
-    gcTime: 0,
+    gcTime: 2 * 60_000,
+    staleTime: 30_000,
     refetchInterval: 60_000,
     queryFn: async () => {
       if (!isProfilePathSegment(slug)) return null;
@@ -107,13 +132,18 @@ function PublicCard() {
         current_streak: number;
         longest_streak: number;
       };
-      return {
+      const data = {
         ...row,
         urlSegment: preview?.urlSegment ?? profileUrlSegment(row.profile_id, row.username, route),
         publicHandle: preview?.publicHandle ?? route?.public_handle,
         legacy,
         snapshot: cardSchema.safeParse(row.snapshot).data ?? null,
       };
+      if (data.urlSegment !== slug) {
+        const canonicalKey = ["public-profile", data.urlSegment, user?.id];
+        if (!queryClient.getQueryData(canonicalKey)) queryClient.setQueryData(canonicalKey, data);
+      }
+      return data;
     },
   });
   const follow = useMutation({
@@ -132,7 +162,7 @@ function PublicCard() {
     },
     onSuccess: async (_, row) => {
       await Promise.all([
-        profile.refetch(),
+        queryClient.invalidateQueries({ queryKey: profileKey }),
         queryClient.invalidateQueries({ queryKey: ["profile-connections", row.profile_id] }),
         queryClient.invalidateQueries({ queryKey: ["profile-connections", user?.id] }),
       ]);
@@ -154,6 +184,19 @@ function PublicCard() {
         : CARD_STATS_REFRESH_MS,
     retry: false,
     queryFn: () => fetchPublishedCardStats({ data: profileId! }),
+  });
+  const referral = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await getSupabaseBrowserClient().rpc("get_or_create_referral_code");
+      if (error || typeof data !== "string") throw new Error("Could not create a referral link.");
+      const url = new URL(`/r/${data}`, window.location.origin).href;
+      try {
+        await navigator.clipboard.writeText(url);
+        return { url, copied: true };
+      } catch {
+        return { url, copied: false };
+      }
+    },
   });
   if (profile.isPending) return <p role="status">Loading profile…</p>;
   if (profile.isError && !profile.data)
@@ -236,9 +279,19 @@ function PublicCard() {
         createdAt={row.created_at}
         action={
           owner ? (
-            <Button size="sm" variant="outline" onClick={(event) => openEditor(event, "profile")}>
-              <Pencil /> Edit profile
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={(event) => openEditor(event, "profile")}>
+                <Pencil /> Edit profile
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={referral.isPending}
+                onClick={() => referral.mutate()}
+              >
+                Copy referral link
+              </Button>
+            </div>
           ) : !canFollow ? null : user ? (
             <Button
               size="sm"
@@ -258,6 +311,25 @@ function PublicCard() {
           )
         }
       >
+        {owner && referral.isError && (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            Could not create a referral link. Try again.
+          </p>
+        )}
+        {owner &&
+          referral.data &&
+          (referral.data.copied ? (
+            <p role="status" className="mt-2 text-sm">
+              Referral link copied.
+            </p>
+          ) : (
+            <Input
+              readOnly
+              value={referral.data.url}
+              aria-label="Referral link"
+              onFocus={(event) => event.target.select()}
+            />
+          ))}
         <ProfileConnections
           key={row.profile_id}
           profileId={row.profile_id}
@@ -336,31 +408,36 @@ function PublicCard() {
                   : "Manage your display name and profile link."}
               </DialogDescription>
             </DialogHeader>
-            {editing === "profile" && (
-              <ProfileDetailsEditor
-                owner={row.profile_id}
-                onCancel={() => closeEditor()}
-                onSaving={setSaving}
-                onSaved={(handle) => {
-                  closeEditor(handle);
-                  if (!handle) {
-                    void profile.refetch();
-                    void router.invalidate();
-                  }
-                }}
-              />
-            )}
-            {editing === "card" && (
-              <CardStudio
-                owner={row.profile_id}
-                name={name}
-                stats={progressStats}
-                liveLinks={links}
-                onSaving={setSaving}
-                onSaved={saveCard}
-                onCancel={() => closeEditor()}
-              />
-            )}
+            <Suspense fallback={<p role="status">Loading editor…</p>}>
+              {editing === "profile" && (
+                <ProfileDetailsEditor
+                  owner={row.profile_id}
+                  onCancel={() => closeEditor()}
+                  onSaving={setSaving}
+                  onSaved={(handle) => {
+                    if (handle) {
+                      void queryClient.invalidateQueries({ queryKey: ["public-profile", handle] });
+                    }
+                    closeEditor(handle);
+                    if (!handle) {
+                      void profile.refetch();
+                      void router.invalidate();
+                    }
+                  }}
+                />
+              )}
+              {editing === "card" && (
+                <CardStudio
+                  owner={row.profile_id}
+                  name={name}
+                  stats={progressStats}
+                  liveLinks={links}
+                  onSaving={setSaving}
+                  onSaved={saveCard}
+                  onCancel={() => closeEditor()}
+                />
+              )}
+            </Suspense>
           </DialogContent>
         </Dialog>
       )}

@@ -109,6 +109,7 @@ export function emptyScene(): CustomScene {
 
 export function clampPosition(axis: PositionAxis, value: number) {
   const [min, max] = coordinates[axis];
+  if (!Number.isFinite(value)) return min;
   return Math.min(max, Math.max(min, Math.round(value)));
 }
 

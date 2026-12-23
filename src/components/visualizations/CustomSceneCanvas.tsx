@@ -8,6 +8,9 @@ import {
   type CustomScene,
   type SceneObject,
 } from "@/lib/visualizations/custom-scene";
+import { drawCinematicBackdrop } from "./cinematic-stage";
+import { playSceneFrames } from "./scene-frames";
+import { unprojectOnPlane } from "./spatial-geometry";
 import { drawCustomScene, sceneProjection, type HitRegion } from "./custom-scene-renderer";
 
 function fit(width: number, height: number) {
@@ -34,6 +37,8 @@ export function CustomSceneCanvas({
   scene,
   selection,
   spatial,
+  cinematic,
+  moveSpatial,
   camera,
   setCamera,
   select,
@@ -43,6 +48,8 @@ export function CustomSceneCanvas({
   scene: CustomScene;
   selection: string | null;
   spatial: boolean;
+  cinematic: boolean;
+  moveSpatial: boolean;
   camera: SceneCamera;
   setCamera: (camera: SceneCamera) => void;
   select: (id: string | null) => void;
@@ -66,8 +73,8 @@ export function CustomSceneCanvas({
       palette.set(variable, value);
       return value;
     }
-    function render() {
-      if (!canvas || !ctx) return;
+    function render(now: number, reducedMotion: boolean) {
+      if (!canvas || !ctx) return false;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
       const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
@@ -76,6 +83,10 @@ export function CustomSceneCanvas({
       const { scale, left, top } = fit(width, height);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, width, height);
+      if (spatial && cinematic) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawCinematicBackdrop(ctx, width / dpr, height / dpr, color, now / 1000, !reducedMotion);
+      }
       ctx.setTransform(scale, 0, 0, scale, left, top);
       regions.current = drawCustomScene(
         ctx,
@@ -85,12 +96,11 @@ export function CustomSceneCanvas({
         sceneProjection(spatial, camera),
         color,
       );
+      return false;
     }
-    const observer = new ResizeObserver(render);
-    observer.observe(canvas);
-    render();
-    return () => observer.disconnect();
-  }, [scene, selection, spatial, camera, mode, preset]);
+    const frames = playSceneFrames(canvas, spatial && cinematic, render);
+    return () => frames.destroy();
+  }, [scene, selection, spatial, cinematic, camera, mode, preset]);
 
   function start(event: PointerEvent<HTMLCanvasElement>) {
     if (!event.isPrimary || event.button !== 0) return;
@@ -111,7 +121,7 @@ export function CustomSceneCanvas({
       );
     const object = scene.objects.find(({ id }) => id === hit?.id);
     select(object?.id ?? null);
-    if (spatial) {
+    if (spatial && !moveSpatial) {
       gesture.current = { kind: "orbit", x: event.clientX, y: event.clientY, camera };
     } else if (object) {
       gesture.current = {
@@ -136,12 +146,31 @@ export function CustomSceneCanvas({
     if (!active.changed && Math.hypot(dx, dy) < 3) return;
     const { scale } = fit(event.currentTarget.clientWidth, event.currentTarget.clientHeight);
     const factor = scale * (camera.zoom / 100);
-    move(
-      active.object,
-      active.object.x + dx / factor,
-      active.object.y - dy / factor,
-      !active.changed,
-    );
+    if (spatial) {
+      const center = sceneProjection(
+        true,
+        camera,
+      )([active.object.x, active.object.y, active.object.z]);
+      const next = unprojectOnPlane(
+        camera,
+        SCENE_WIDTH,
+        SCENE_HEIGHT,
+        {
+          x: center.x + dx / scale,
+          y: center.y + dy / scale,
+        },
+        active.object.z,
+      );
+      if (!next) return;
+      move(active.object, next.x, next.y, !active.changed);
+    } else {
+      move(
+        active.object,
+        active.object.x + dx / factor,
+        active.object.y - dy / factor,
+        !active.changed,
+      );
+    }
     active.changed = true;
   }
 
@@ -151,7 +180,7 @@ export function CustomSceneCanvas({
       tabIndex={0}
       aria-label={spatial ? "3D scene canvas" : "2D scene canvas"}
       aria-describedby={instructions}
-      className="block h-[clamp(17rem,51vh,36rem)] w-full touch-none cursor-crosshair focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-3px]"
+      className="lesson-spatial-canvas block h-[clamp(17rem,51vh,36rem)] w-full touch-none cursor-crosshair focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-3px]"
       onPointerDown={start}
       onPointerMove={drag}
       onPointerUp={() => {
@@ -167,7 +196,7 @@ export function CustomSceneCanvas({
         const offset = keyboardDirections[event.key];
         if (!offset) return;
         const [dx, dy] = offset;
-        if (spatial) setCamera(orbitCamera(camera, dx * 12, dy * 8));
+        if (spatial && !moveSpatial) setCamera(orbitCamera(camera, dx * 12, dy * 8));
         else {
           const object = scene.objects.find(({ id }) => id === selection);
           if (!object) return;

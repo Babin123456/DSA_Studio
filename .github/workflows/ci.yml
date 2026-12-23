@@ -117,6 +117,8 @@ jobs:
         run: npm audit --audit-level=high
       - name: Verify response policies and issue claims
         run: npm run test:security
+      - name: Verify telemetry collection and database requests
+        run: npm run test:telemetry
 
   db-tests:
     name: Database Tests

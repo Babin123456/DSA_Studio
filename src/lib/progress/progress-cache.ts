@@ -1,3 +1,4 @@
+import { scheduleFields } from "../revision-schedule";
 import { z } from "zod";
 
 import type { ProgressMap } from "../progress-store";
@@ -5,10 +6,12 @@ import type { ProgressMap } from "../progress-store";
 const CACHE_PREFIX = "dsa-studio:progress-cache:v1:";
 
 const entrySchema = z.strictObject({
+  ...scheduleFields,
   completed: z.boolean(),
   bookmarked: z.boolean(),
   needsRevision: z.boolean(),
   notes: z.string(),
+  whiteboard: z.string().max(250_000).default(""),
   completedAt: z.iso.datetime({ offset: true }).nullable(),
   lastRevisedAt: z.iso.datetime({ offset: true }).nullable(),
 });

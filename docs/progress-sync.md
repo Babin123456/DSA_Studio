@@ -6,6 +6,14 @@ Related issue: #64
 
 The progress synchronization system provides authenticated cloud
 persistence while maintaining backward compatibility with guest progress.
+Problem-specific whiteboards are stored with each progress record and follow
+the same guest, account-cache, and offline-queue lifecycle.
+
+## Studying offline
+
+Open the production app while connected so the browser can save the app shell and study tools. After that, the dashboard, library, topic tracks, notes, bookmarks, revision, study sessions, progress, and visualizations can reopen while offline. Profile, cloud sheets, sign-in, and external problem sites require a connection.
+
+The service worker caches a generic app shell and build assets. Account progress and queued edits stay in the browser's existing account-specific storage. The local Supabase session selects that storage, and the server verifies the account again when changes sync. Keep the browser's site data to retain offline access and pending changes.
 
 ## Architecture
 

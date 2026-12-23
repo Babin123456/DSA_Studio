@@ -30,6 +30,14 @@ const {
   RELATED_PRACTICE_PROBLEM_IDS,
   resolveRelatedPracticeProblems,
 } = await import("../src/lib/visualizations/registry.ts");
+const {
+  LESSON_RESUME_STORAGE_KEY,
+  clearResumableLesson,
+  getDefaultStepCount,
+  parseResumableLesson,
+  readResumableLesson,
+  saveResumableLesson,
+} = await import("../src/lib/visualizations/lesson-resume.ts");
 
 let passed = 0;
 let failed = 0;
@@ -229,6 +237,12 @@ test("Sorting input parser validates numeric ranges and counts", () => {
   assert.equal(parseSortingInput("5").ok, false);
   assert.equal(parseSortingInput("a,b").ok, false);
   assert.equal(parseSortingInput("1.5, 2").ok, false);
+  assert.equal(parseSortingInput("3.0, 2").ok, false);
+  assert.equal(parseSortingInput("1e2, 2").ok, false);
+  assert.equal(parseSortingInput("0x10, 2").ok, false);
+  assert.equal(parseSortingInput("0b101, 2").ok, false);
+  assert.equal(parseSortingInput("0o10, 2").ok, false);
+  assert.equal(parseSortingInput("+5, 2").ok, false);
   assert.equal(parseSortingInput("1000, 2").ok, false);
   assert.equal(parseSortingInput(Array.from({ length: 21 }, () => "1").join(",")).ok, false);
 });
@@ -542,6 +556,57 @@ test("Merge sort shows split and merge phases and handles duplicates and negativ
     generateMergeSortSteps({ values: [1, 2] }).at(-1).sortedIndices,
     [0, 1],
   );
+});
+
+test("Lesson resume storage saves, validates, and clears independently of problem progress", () => {
+  const store = new Map([["dsa-sheet-progress-v1", '{"two-sum":{"completed":true}}']]);
+  const storage = {
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, value),
+    removeItem: (key) => store.delete(key),
+  };
+
+  const binary = getVisualization("binary-search");
+  assert.ok(binary);
+  const totalSteps = getDefaultStepCount(binary);
+  assert.ok(totalSteps >= 2);
+
+  assert.equal(saveResumableLesson("binary-search", 2, storage), true);
+  const resumed = readResumableLesson(storage);
+  assert.equal(resumed?.definition.id, "binary-search");
+  assert.equal(resumed?.step, 2);
+  assert.equal(resumed?.totalSteps, totalSteps);
+
+  // Last step remains resumable (Option A)
+  assert.equal(saveResumableLesson("binary-search", totalSteps, storage), true);
+  assert.equal(readResumableLesson(storage)?.step, totalSteps);
+
+  // Deleted lessons and invalid steps are rejected and cleaned up safely
+  assert.equal(parseResumableLesson('{"id":"deleted-lesson","step":2}'), null);
+  store.set(LESSON_RESUME_STORAGE_KEY, '{"id":"deleted-lesson","step":2}');
+  assert.equal(readResumableLesson(storage), null);
+  assert.equal(store.has(LESSON_RESUME_STORAGE_KEY), false);
+
+  for (const bad of [
+    "not-json",
+    "[]",
+    '{"id":"","step":2}',
+    '{"id":"binary-search","step":0}',
+    '{"id":"binary-search","step":-1}',
+    '{"id":"binary-search","step":1.5}',
+    '{"id":"binary-search","step":"2"}',
+    `{"id":"binary-search","step":${totalSteps + 1}}`,
+  ]) {
+    store.set(LESSON_RESUME_STORAGE_KEY, bad);
+    assert.equal(readResumableLesson(storage), null, `expected null for ${bad}`);
+    assert.equal(store.has(LESSON_RESUME_STORAGE_KEY), false);
+  }
+
+  // Clear leaves problem progress intact
+  saveResumableLesson("binary-search", 2, storage);
+  clearResumableLesson(storage);
+  assert.equal(readResumableLesson(storage), null);
+  assert.equal(store.get("dsa-sheet-progress-v1"), '{"two-sum":{"completed":true}}');
 });
 
 console.log(`\n📊 Results: ${passed} passed, ${failed} failed\n`);

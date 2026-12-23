@@ -77,6 +77,28 @@ it("flips from either face and keeps the platform shortcut independent", () => {
   fireEvent.click(screen.getByRole("button", { name: "Flip card to profiles" }));
   expect(front.hasAttribute("inert")).toBe(false);
 });
+it("preserves focus on the equivalent active flip button instead of dropping to document.body when flipping", () => {
+  render(<ProfileCard card={{ ...card, palette: "Studio" }} />);
+  const frontFlip = screen.getByRole("button", { name: "Flip card to progress" });
+  const backFlip = screen.getByRole("button", { name: "Flip card to profiles" });
+
+  frontFlip.focus();
+  expect(document.activeElement).toBe(frontFlip);
+
+  fireEvent.click(frontFlip);
+  expect(screen.getByLabelText("Coding profiles").hasAttribute("inert")).toBe(true);
+  expect(screen.getByLabelText("Studio progress").hasAttribute("inert")).toBe(false);
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement?.closest("[inert]")).toBeNull();
+  expect(document.activeElement).toBe(backFlip);
+
+  fireEvent.click(backFlip);
+  expect(screen.getByLabelText("Coding profiles").hasAttribute("inert")).toBe(false);
+  expect(screen.getByLabelText("Studio progress").hasAttribute("inert")).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement?.closest("[inert]")).toBeNull();
+  expect(document.activeElement).toBe(frontFlip);
+});
 it("keeps every platform row the same compact height with extra stats", () => {
   const links: Card["links"] = [
     { site: "GitHub", handle: "ada", stars: 42, value: 5, followers: 8 },
