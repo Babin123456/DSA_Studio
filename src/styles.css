@@ -730,6 +730,8 @@ body {
 /* Clean Slate neutral white, black, and gray palette (Issue #155) */
 :root[data-theme="clean-slate"] {
   --background: #ffffff;
+  --canvas: #fafafa;
+  --surface: #ffffff;
   --foreground: #09090b;
   --card: #ffffff;
   --card-foreground: #09090b;
@@ -746,10 +748,20 @@ body {
   --border: #e4e4e7;
   --input: #e4e4e7;
   --ring: #18181b;
+  --sidebar: #fafafa;
+  --sidebar-foreground: #09090b;
+  --sidebar-primary: #18181b;
+  --sidebar-primary-foreground: #fafafa;
+  --sidebar-accent: #f4f4f5;
+  --sidebar-accent-foreground: #18181b;
+  --sidebar-border: #e4e4e7;
+  --sidebar-ring: #18181b;
 }
 
 :root.dark[data-theme="clean-slate"] {
   --background: #09090b;
+  --canvas: #09090b;
+  --surface: #111113;
   --foreground: #fafafa;
   --card: #111113;
   --card-foreground: #fafafa;
@@ -766,4 +778,12 @@ body {
   --border: #27272a;
   --input: #27272a;
   --ring: #e4e4e7;
+  --sidebar: #111113;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #fafafa;
+  --sidebar-primary-foreground: #09090b;
+  --sidebar-accent: #18181b;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: #27272a;
+  --sidebar-ring: #e4e4e7;
 }
