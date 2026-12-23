@@ -188,10 +188,22 @@ export interface GardenUpdateResult {
 
 /**
  * Serialize Pocket Earth read-modify-write updates across tabs using Web Locks
- * when available, and bump `version` on each committed change. Without Web
- * Locks, checks the stored version before writing and retries if stale. Falls
- * back to in-memory updates when browser storage is unavailable.
+ * when available, and bump `version` on each committed change.
+ *
+ * NOTE: `localStorage` has no atomic compare-and-swap primitive. When Web Locks
+ * (`navigator.locks.request`) is unavailable, this fallback performs best-effort
+ * version checking and retries on conflict, but two tabs can still race between
+ * the final version read and `setItem`. Callers can use `hasWebLocks()` to
+ * surface the degraded cross-tab guarantee.
  */
+export function hasWebLocks(): boolean {
+  return (
+    typeof navigator !== "undefined" &&
+    typeof navigator.locks !== "undefined" &&
+    typeof navigator.locks.request === "function"
+  );
+}
+
 export async function updateGarden(
   mutate: (current: Garden) => Garden,
   fallback: Garden,
@@ -208,9 +220,8 @@ export async function updateGarden(
     const saved = useStorage ? saveGarden(versioned) : false;
     return { garden: versioned, changed: true, saved };
   };
-  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
-  if (useStorage && locks && typeof locks.request === "function") {
-    return locks.request(saveKey, apply);
+  if (useStorage && hasWebLocks()) {
+    return navigator.locks.request(saveKey, apply);
   }
   if (!useStorage) return apply();
   const maxRetries = 4;
@@ -220,7 +231,7 @@ export async function updateGarden(
     const current = before ?? fallback;
     const next = mutate(current);
     if (next === current) {
-      return { garden: current, changed: false, saved: true };
+      return { garden: current, changed: false, saved: before !== null };
     }
     const latest = readGarden();
     if ((latest?.version ?? 0) !== expectedVersion) continue;

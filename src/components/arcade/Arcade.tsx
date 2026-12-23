@@ -170,7 +170,7 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
         >
           {audio ? <Volume2 /> : <VolumeX />}
         </button>
-        {id !== "farm" && (
+        {id !== "farm" && status !== "webgl-unavailable" && (
           <button className="arcade-icon" aria-label="Restart" title="Restart" onClick={restart}>
             <RotateCcw />
           </button>
@@ -218,11 +218,11 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
                 <strong>Couldn’t load the game</strong>
                 <span>
                   Check your connection and try again.
-                  {id === "farm"
-                    ? stats.farm?.saved === false
+                  {id === "farm" && stats.farm?.saved === true
+                    ? " Your Pocket Earth save is safe."
+                    : id === "farm" && stats.farm?.saved === false
                       ? " Browser storage is unavailable, so recent progress wasn’t saved."
-                      : " Your Pocket Earth save is safe."
-                    : ""}
+                      : ""}
                 </span>
                 <div className="flex flex-wrap justify-center gap-2">
                   <button onClick={restart}>Try again</button>
@@ -234,11 +234,11 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
                 <strong>WebGL 2 isn’t available</strong>
                 <span>
                   Your browser or device can’t run 3D games right now.
-                  {id === "farm"
-                    ? stats.farm?.saved === false
+                  {id === "farm" && stats.farm?.saved === true
+                    ? " Your Pocket Earth save is safe on this device."
+                    : id === "farm" && stats.farm?.saved === false
                       ? " Browser storage is unavailable, so progress cannot be saved on this device."
-                      : " Your Pocket Earth save is safe on this device."
-                    : ""}
+                      : ""}
                 </span>
                 <div className="flex flex-wrap justify-center gap-2">
                   <button onClick={back}>All games</button>
@@ -250,11 +250,11 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
                 <strong>Graphics context was lost</strong>
                 <span>
                   Your browser reset the 3D display.
-                  {id === "farm"
-                    ? stats.farm?.saved === false
+                  {id === "farm" && stats.farm?.saved === true
+                    ? " Your crops, coins, city upgrades, and ferry timers are saved."
+                    : id === "farm" && stats.farm?.saved === false
                       ? " Browser storage is unavailable, so recent changes may not have been saved."
-                      : " Your crops, coins, city upgrades, and ferry timers are saved."
-                    : ""}
+                      : ""}
                 </span>
                 <div className="flex flex-wrap justify-center gap-2">
                   <button onClick={restart}>Restore display</button>
