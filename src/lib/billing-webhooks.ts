@@ -96,7 +96,9 @@ export function hasActiveProEntitlement(
   nowIso: string = new Date().toISOString(),
 ): boolean {
   if (!record) return false;
-  if (record.state === "active") return true;
+  if (record.state === "active") {
+    return record.paidThroughAt ? Date.parse(record.paidThroughAt) > Date.parse(nowIso) : true;
+  }
   if (record.state === "canceled" && record.paidThroughAt) {
     return Date.parse(record.paidThroughAt) > Date.parse(nowIso);
   }
