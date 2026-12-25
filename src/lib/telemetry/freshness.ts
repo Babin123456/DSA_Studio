@@ -20,7 +20,16 @@ export function parseSourceDate(value: unknown): number | null {
 }
 
 export function getNewestSourceDate(rows: Record<string, unknown>[]): string | null {
-  const dateFields = ["window_end", "updated_at", "created_at", "date", "day", "week"];
+  const dateFields = [
+    "window_end",
+    "updated_at",
+    "created_at",
+    "source_at",
+    "published_at",
+    "date",
+    "day",
+    "week",
+  ];
 
   let newest: number | null = null;
 
@@ -170,9 +179,9 @@ export async function publishDatasetSnapshot({
       dataset: item.dataset,
       source: item.source,
       status,
-      rowCount: successful ? item.rows.length : (previous?.rowCount ?? item.rows.length),
+      rowCount: successful ? item.rows.length : (previous?.rowCount ?? 0),
       fileName: schema.fileName,
-      bytes: successful ? currentBytes : (previous?.bytes ?? currentBytes),
+      bytes: successful ? currentBytes : (previous?.bytes ?? 0),
       updatedAt: lastSuccessfulAt,
       lastSuccessfulAt,
       newestSourceDate,
