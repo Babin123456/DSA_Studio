@@ -208,12 +208,16 @@ export async function updateGarden(
   mutate: (current: Garden) => Garden,
   fallback: Garden,
   useStorage: boolean,
+  preferFallback = false,
 ): Promise<GardenUpdateResult> {
   const apply = (): GardenUpdateResult => {
-    const stored = useStorage ? readGarden() : null;
-    const current = stored ?? fallback;
+    const stored = useStorage && !preferFallback ? readGarden() : null;
+    const current = preferFallback ? fallback : (stored ?? fallback);
     const next = mutate(current);
     if (next === current) {
+      if (preferFallback && useStorage) {
+        return { garden: current, changed: false, saved: saveGarden(current) };
+      }
       return { garden: current, changed: false, saved: stored !== null };
     }
     const versioned: Garden = { ...next, version: (current.version ?? 0) + 1 };
@@ -223,7 +227,7 @@ export async function updateGarden(
   if (useStorage && hasWebLocks()) {
     return navigator.locks.request(saveKey, apply);
   }
-  if (!useStorage) return apply();
+  if (!useStorage || preferFallback) return apply();
   const maxRetries = 4;
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     const before = readGarden();

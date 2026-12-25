@@ -182,5 +182,32 @@ await test("fallback without Web Locks detects stale version and retries", async
   assert.equal(saved.cities[1].level, 0);
 });
 
+await test("recovers persistence after a transient write failure", async () => {
+  const now = 1_000_000;
+  const start = newGarden(now);
+  start.plots[1] = { crop: "carrots", planted: -240 };
+  data[saveKey] = JSON.stringify(start);
+  const growth = weather(start.epoch, now).growth;
+
+  // First write fails transiently; farm keeps wheat collection in memory.
+  failWrites = true;
+  const p1 = updateGarden((g) => tend(g, 0, "wheat", growth), start, true, false);
+  grantAll();
+  const r1 = await p1;
+  assert.equal(r1.changed, true);
+  assert.equal(r1.saved, false);
+  assert.equal(r1.garden.coins, 6);
+
+  // Storage recovers; next action uses preferFallback=true and persists both collections.
+  failWrites = false;
+  const p2 = updateGarden((g) => tend(g, 1, "carrots", growth), r1.garden, true, !r1.saved);
+  grantAll();
+  const r2 = await p2;
+  assert.equal(r2.changed, true);
+  assert.equal(r2.saved, true);
+  assert.equal(r2.garden.coins, 6 + 24);
+  assert.equal(readGarden().coins, 6 + 24);
+});
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 if (failed) process.exit(1);

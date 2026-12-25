@@ -39,11 +39,12 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
   mist.renderOrder = 100;
   scene.add(mist);
   let garden = readGarden() ?? newGarden(Date.now());
-  let saved = true;
+  const storageEnabled = true;
+  let saved = false;
   let disposed = false;
   let pending = Promise.resolve();
   pending = pending.then(() =>
-    initGarden(garden, true).then((result) => {
+    initGarden(garden, storageEnabled).then((result) => {
       if (disposed) return;
       garden = result.garden;
       saved = result.saved;
@@ -52,7 +53,7 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
   );
   function syncFromStorage(event: StorageEvent) {
     if (disposed || (event.key !== null && event.key !== saveKey)) return;
-    if (!saved) return;
+    if (!storageEnabled || !saved) return;
     const latest = readGarden();
     if (latest) {
       garden = latest;
@@ -141,7 +142,8 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
               ? manage(current, targetIndex, command, now)
               : tend(current, targetIndex, command, weather(current.epoch, now).growth),
           garden,
-          saved,
+          storageEnabled,
+          !saved,
         ).then((result) => {
           if (disposed) return;
           garden = result.garden;
@@ -178,7 +180,7 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
     tick(dt, time) {
       const now = Date.now();
       if ((refresh -= dt) <= 0) {
-        if (saved) garden = readGarden() ?? garden;
+        if (storageEnabled && saved) garden = readGarden() ?? garden;
         refresh = 0.4;
         report(now);
       }
