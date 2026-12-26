@@ -209,5 +209,36 @@ await test("recovers persistence after a transient write failure", async () => {
   assert.equal(readGarden().coins, 6 + 24);
 });
 
+await test("recovery does not overwrite a newer version written by another tab", async () => {
+  const now = 1_000_000;
+  const start = newGarden(now);
+  start.coins = 12;
+  start.plots[1] = { crop: "carrots", planted: -240 };
+  data[saveKey] = JSON.stringify({ ...start, version: 1 });
+  const growth = weather(start.epoch, now).growth;
+
+  // Tab 1 fails a write locally (version 2 only in memory).
+  failWrites = true;
+  const p1 = updateGarden((g) => tend(g, 0, "wheat", growth), start, true, false);
+  grantAll();
+  const r1 = await p1;
+  assert.equal(r1.saved, false);
+
+  // Meanwhile Tab 2 commits a newer save (version 3) with a wind park purchase.
+  failWrites = false;
+  const tab2Garden = { ...manage({ ...start, version: 1 }, 0, "build", now), version: 3 };
+  data[saveKey] = JSON.stringify(tab2Garden);
+
+  // Tab 1 recovers; it must rebase onto Tab 2's newer version instead of clobbering it.
+  const p2 = updateGarden((g) => tend(g, 1, "carrots", growth), r1.garden, true, !r1.saved);
+  grantAll();
+  const r2 = await p2;
+  assert.equal(r2.saved, true);
+  const saved = readGarden();
+  assert.equal(saved.cities[0].level, 1);
+  assert.equal(saved.coins, 24);
+  assert.equal(saved.version, 4);
+});
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 if (failed) process.exit(1);

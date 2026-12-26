@@ -211,11 +211,13 @@ export async function updateGarden(
   preferFallback = false,
 ): Promise<GardenUpdateResult> {
   const apply = (): GardenUpdateResult => {
-    const stored = useStorage && !preferFallback ? readGarden() : null;
-    const current = preferFallback ? fallback : (stored ?? fallback);
+    const stored = useStorage ? readGarden() : null;
+    const storedIsNewer = stored !== null && (stored.version ?? 0) > (fallback.version ?? 0);
+    const current =
+      preferFallback && !storedIsNewer ? fallback : (stored ?? fallback);
     const next = mutate(current);
     if (next === current) {
-      if (preferFallback && useStorage) {
+      if (preferFallback && useStorage && !storedIsNewer) {
         return { garden: current, changed: false, saved: saveGarden(current) };
       }
       return { garden: current, changed: false, saved: stored !== null };

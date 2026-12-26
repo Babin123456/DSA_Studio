@@ -13,6 +13,7 @@ const noopPlayer: Player = {
   action() {},
   pause() {},
   sound() {},
+  setVolume() {},
   dispose() {},
 };
 
