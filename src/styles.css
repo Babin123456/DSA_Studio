@@ -592,6 +592,29 @@ html[data-theme-artwork="true"]:is(
   }
 }
 
+.workspace-sidebar-width {
+  --sidebar-share: 25%;
+  width: min(40vw, var(--preferred-sidebar-width, clamp(220px, var(--sidebar-share), 420px)));
+}
+
+@media (width >= 64rem) {
+  .workspace-sidebar-width {
+    --sidebar-share: 22%;
+  }
+}
+
+@media (width >= 80rem) {
+  .workspace-sidebar-width {
+    --sidebar-share: 20%;
+  }
+}
+
+@media (width >= 96rem) {
+  .workspace-sidebar-width {
+    --sidebar-share: 18%;
+  }
+}
+
 .animate-fade-in-up {
   animation: fadeInUp 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
 }

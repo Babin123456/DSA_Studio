@@ -21,9 +21,11 @@ test("the footer offers a quiet entry into the community program", async ({ page
   );
   await expect(page.getByRole("button", { name: "Continue with GitHub" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Contributor application" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Support" })).toHaveAttribute("href", "/help");
+  await expect(page.getByRole("button", { name: "Continue with GitHub" })).toBeInViewport();
 
   await page.getByRole("link", { name: "Leaderboard", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Already contributed?" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue with GitHub" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Leaderboard role" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Community leaderboard" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Leaderboard role" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with GitHub" })).toHaveCount(0);
 });

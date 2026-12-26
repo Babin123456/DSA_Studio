@@ -89,13 +89,13 @@ export function PersistentWorkspaceLayout({ children }: { children: ReactNode })
         {/* Full-width proportional responsive workspace */}
         <div className="relative z-10 flex min-h-dvh w-full px-2.5 sm:px-4 md:px-5 lg:px-6 pt-[var(--workspace-top-inset)] pb-2 md:pb-3 gap-2.5 sm:gap-3 md:gap-4 lg:gap-5 items-stretch">
           <AppSidebar />
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="@container flex min-w-0 flex-1 flex-col">
             <AppHeader title={headerTitle} />
             <main
               key={pathname}
               id="workspace-main"
               tabIndex={-1}
-              className="flex flex-1 flex-col w-full pt-[clamp(0.5rem,1.5vh,1rem)] animate-fade-in-up"
+              className="flex flex-1 flex-col w-full pt-2.5"
             >
               {children}
             </main>
@@ -131,13 +131,9 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       {/* Full-width proportional responsive workspace */}
       <div className="relative z-10 flex min-h-dvh w-full px-2.5 sm:px-4 md:px-5 lg:px-6 pt-[var(--workspace-top-inset)] pb-2 md:pb-3 gap-2.5 sm:gap-3 md:gap-4 lg:gap-5 items-stretch">
         <AppSidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="@container flex min-w-0 flex-1 flex-col">
           <AppHeader title={title} />
-          <main
-            id="workspace-main"
-            tabIndex={-1}
-            className="flex flex-1 flex-col w-full pt-[clamp(0.5rem,1.5vh,1rem)] animate-fade-in-up"
-          >
+          <main id="workspace-main" tabIndex={-1} className="flex flex-1 flex-col w-full pt-2.5">
             {children}
           </main>
           <AppFooter />

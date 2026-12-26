@@ -4,6 +4,14 @@ test("the workspace keeps a small top inset before and after hydration", async (
   page,
   viewport,
 }) => {
+  const desktop = viewport.width >= 768;
+  if (desktop) {
+    await page.setViewportSize({ width: 768, height: viewport.height });
+  }
+  await page.addInitScript(() => {
+    localStorage.setItem("dsa-studio-sidebar-width", "450");
+    localStorage.setItem("dsa-studio-theme-preset", "greenhouse-studio");
+  });
   let releaseScripts;
   const scriptsReady = new Promise((resolve) => {
     releaseScripts = resolve;
@@ -18,27 +26,40 @@ test("the workspace keeps a small top inset before and after hydration", async (
   const assertTopInset = async () => {
     await expect(banner).toBeVisible();
     expect((await banner.boundingBox())?.y).toBe(6);
-    if (viewport && viewport.width >= 768) {
+    if (desktop) {
       await expect(sidebar).toBeVisible();
-      expect((await sidebar.boundingBox())?.y).toBe(6);
+      const sidebarBox = await sidebar.boundingBox();
+      expect(sidebarBox?.y).toBe(6);
+      const expectedWidth = Math.min(450, page.viewportSize().width * 0.4);
+      expect(sidebarBox?.width).toBeCloseTo(expectedWidth, 0);
     }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
   };
 
+  let initialHeader;
   try {
     await page.goto("/", { waitUntil: "commit" });
     await expect(banner).toHaveCSS("position", "sticky");
     await assertTopInset();
+    initialHeader = await banner.boundingBox();
   } finally {
     releaseScripts();
   }
 
-  await expect(
-    page.getByRole("button", { name: /Switch to (day|night) mode/ }).locator("svg"),
-  ).toBeVisible();
+  await page.waitForLoadState("domcontentloaded");
+  await expect(page.getByRole("button", { name: "Open theme library" })).toHaveText("Cedar Vale");
   await assertTopInset();
+  expect(await banner.boundingBox()).toEqual(initialHeader);
   await page.evaluate(() => window.scrollTo(0, 200));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await assertTopInset();
+  if (desktop) {
+    await page.setViewportSize({ width: 1366, height: viewport.height });
+    await expect.poll(async () => Math.round((await sidebar.boundingBox())?.width)).toBe(450);
+    await assertTopInset();
+  }
 });
 
 test("workspace navigation lives in the sidebar and Go Pro stays in the header", async ({

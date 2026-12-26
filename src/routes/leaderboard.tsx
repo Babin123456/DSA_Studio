@@ -2,19 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BadgeCheck, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { CommunityGithubAccess } from "@/components/CommunityGithubAccess";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useOnline } from "@/hooks/use-online";
-import { useCommunityMembership } from "@/hooks/useCommunityMembership";
 import {
   communityFilter,
-  communityGithubLinkResult,
   communityRoleLabels,
   leaderboardPageSize,
   leaderboardRequest,
   type CommunityFilter,
-  type CommunityGithubLinkResult,
 } from "@/lib/community";
 import { getCommunityLeaderboard } from "@/lib/community.functions";
 import { cn } from "@/lib/utils";
@@ -31,23 +27,20 @@ export const Route = createFileRoute("/leaderboard")({
   ): {
     filter: CommunityFilter;
     page: number;
-    githubLink?: CommunityGithubLinkResult;
   } => ({
     filter: communityFilter.catch("all").parse(search.filter),
     page: leaderboardRequest.shape.page.catch(1).parse(search.page),
-    githubLink: communityGithubLinkResult.parse(search.githubLink),
   }),
   head: () => ({
-    meta: [{ title: "Community leaderboard | DSA Studio" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Community leaderboard | DSA Studio" }],
   }),
   component: LeaderboardPage,
 });
 
 function LeaderboardPage() {
-  const { filter, page, githubLink } = Route.useSearch();
-  const { isAuthenticated, isLoading, user } = useAuth();
+  const { filter, page } = Route.useSearch();
+  const { user } = useAuth();
   const online = useOnline();
-  const membership = useCommunityMembership();
   const board = useQuery({
     queryKey: ["community-leaderboard", user?.id, filter, page],
     queryFn: ({ signal }) =>
@@ -55,13 +48,12 @@ function LeaderboardPage() {
         data: { filter, page },
         signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
       }),
-    enabled: online && isAuthenticated && Boolean(membership.data?.referralCode),
+    enabled: online,
     retry: false,
     refetchInterval: 60_000,
   });
 
   const pages = Math.max(1, Math.ceil((board.data?.total ?? 0) / leaderboardPageSize));
-  const next = "/leaderboard?" + new URLSearchParams({ filter, page: String(page) });
 
   return (
     <AppShell title="Community leaderboard">
@@ -86,49 +78,22 @@ function LeaderboardPage() {
           </div>
         </div>
 
+        <nav aria-label="Leaderboard role" className="flex flex-wrap gap-2">
+          {filters.map(({ value, label }) => (
+            <Button key={value} asChild variant={filter === value ? "default" : "outline"}>
+              <Link
+                to="/leaderboard"
+                search={{ filter: value, page: 1 }}
+                aria-current={filter === value ? "page" : undefined}
+              >
+                {label}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+
         {!online ? (
           <p role="status">You're offline. Reconnect to open the leaderboard.</p>
-        ) : isLoading ? (
-          <p role="status">Checking your Studio session…</p>
-        ) : !isAuthenticated ? (
-          <div className="rounded-xl border border-border bg-card p-5">
-            <div className="max-w-sm space-y-3">
-              <h3 className="font-semibold">Already contributed?</h3>
-              <p className="text-sm text-muted-foreground">
-                Sign in with the GitHub account that earned your points to claim your contributor
-                badge and see the rankings.
-              </p>
-              <CommunityGithubAccess next={next} linkResult={githubLink} />
-            </div>
-          </div>
-        ) : membership.data === null || (membership.isError && !membership.data) ? (
-          <div className="space-y-3 rounded-xl border border-border bg-card p-5">
-            <p role="alert">
-              {membership.data === null
-                ? "The community leaderboard is temporarily unavailable."
-                : "We couldn't check your community membership."}
-            </p>
-            <Button
-              variant="outline"
-              onClick={() => void membership.refetch()}
-              disabled={membership.isFetching}
-            >
-              {membership.isFetching ? "Checking…" : "Try again"}
-            </Button>
-          </div>
-        ) : !membership.data ? (
-          <p role="status">Checking your GitHub contributions…</p>
-        ) : !membership.data.referralCode || board.data?.eligible === false ? (
-          <div className="rounded-xl border border-border bg-card p-5">
-            <div className="max-w-sm space-y-3">
-              <p className="text-sm">
-                Join as an ambassador or contributor to see member rankings.
-              </p>
-              {!membership.data.verifiedGithubLogin && (
-                <CommunityGithubAccess next={next} linkResult={githubLink} />
-              )}
-            </div>
-          </div>
         ) : board.isError && !board.data ? (
           <div className="space-y-3 rounded-xl border border-border bg-card p-5">
             <p role="alert">The leaderboard couldn’t load.</p>
@@ -169,20 +134,6 @@ function LeaderboardPage() {
                 </div>
               </dl>
             )}
-            <nav aria-label="Leaderboard role" className="flex flex-wrap gap-2">
-              {filters.map(({ value, label }) => (
-                <Button key={value} asChild variant={filter === value ? "default" : "outline"}>
-                  <Link
-                    to="/leaderboard"
-                    search={{ filter: value, page: 1 }}
-                    aria-current={filter === value ? "page" : undefined}
-                  >
-                    {label}
-                  </Link>
-                </Button>
-              ))}
-            </nav>
-
             {!board.data ? (
               <p role="status">Loading rankings…</p>
             ) : (

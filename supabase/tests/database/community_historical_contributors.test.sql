@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(14);
+select plan(17);
 
 insert into auth.users (id, email) values
   ('90000000-0000-4000-8000-000000000011', 'historical-ambassador@example.test'),
@@ -23,6 +23,15 @@ select is(public.replace_community_github_scores(
 reset role;
 select is((select count(*) from public.community_members), 0::bigint,
   'backfilling scores does not provision Studio memberships');
+
+set local role anon;
+select is(public.get_community_leaderboard('contributor')->'entries'->0->>'githubLogin',
+  'previous-handle', 'guests can read ranked public GitHub handles');
+select is(public.get_community_leaderboard('contributor')->>'viewer', null::text,
+  'there is no personalized score for a guest');
+select ok(not has_table_privilege('anon', 'public.community_applications', 'SELECT'),
+  'public rankings do not grant access to application data');
+reset role;
 
 set local role authenticated;
 set local "request.jwt.claim.sub" = '90000000-0000-4000-8000-000000000011';

@@ -7,6 +7,8 @@ on:
       - ".github/workflows/community-leaderboard.yml"
       - "supabase/migrations/20261226090000_create_community_program.sql"
       - "supabase/migrations/20261226100000_recognize_community_contributors.sql"
+      - "supabase/migrations/20261226130000_public_community_leaderboard.sql"
+      - "scripts/sync-community-leaderboard.mjs"
   schedule:
     - cron: "23,53 * * * *"
   workflow_dispatch:

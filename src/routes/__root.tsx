@@ -16,7 +16,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting"; // neutral 
 import { SearchProvider } from "@/lib/search-context";
 import { ThemeProvider } from "@/lib/theme";
 import { SoundscapeProvider } from "@/lib/soundscape";
-import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
+import { SidebarProvider, sidebarWidthScript, useSidebar } from "@/components/ui/sidebar";
 import { PersistentWorkspaceLayout } from "@/components/AppShell";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
@@ -150,6 +150,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         },
       ],
       scripts: [
+        { children: sidebarWidthScript },
         {
           children: `try{var m=localStorage.getItem('dsa-sheet-theme');if(!m){m=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(m==='dark'){document.documentElement.classList.add('dark');}var p=localStorage.getItem('dsa-studio-theme-preset')||'clean-slate';document.documentElement.setAttribute('data-theme',p);var a=localStorage.getItem('dsa-studio-theme-artwork');var isArt=(a===null||a==='true')&&(p!=='clean-slate');document.documentElement.setAttribute('data-theme-artwork',isArt?'true':'false');}catch(e){}`,
         },
@@ -164,7 +165,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
@@ -202,25 +203,28 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider initialUser={user}>
         <ProgressSyncProvider>
-          <ThemeProvider>
-            <SoundscapeProvider>
-              <SearchProvider>
-                <SidebarProvider>
-                  <MobileSidebarCloser />
+          {(syncStatus) => (
+            <ThemeProvider>
+              <SoundscapeProvider>
+                <SearchProvider>
+                  <SidebarProvider>
+                    <MobileSidebarCloser />
 
-                  <PersistentWorkspaceLayout>
-                    <OfflineWorkspaceStatus />
-                    <Outlet />
-                  </PersistentWorkspaceLayout>
+                    <PersistentWorkspaceLayout>
+                      {syncStatus}
+                      <OfflineWorkspaceStatus />
+                      <Outlet />
+                    </PersistentWorkspaceLayout>
 
-                  <Toaster />
-                  <Analytics />
+                    <Toaster />
+                    <Analytics />
 
-                  <SpeedInsights />
-                </SidebarProvider>
-              </SearchProvider>
-            </SoundscapeProvider>
-          </ThemeProvider>
+                    <SpeedInsights />
+                  </SidebarProvider>
+                </SearchProvider>
+              </SoundscapeProvider>
+            </ThemeProvider>
+          )}
         </ProgressSyncProvider>
       </AuthProvider>
     </QueryClientProvider>

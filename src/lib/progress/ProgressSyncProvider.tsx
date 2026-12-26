@@ -37,7 +37,7 @@ interface Binding {
 }
 
 interface ProgressSyncProviderProps {
-  children: ReactNode;
+  children: (syncStatus: ReactNode) => ReactNode;
 }
 
 function subscribeEmpty(): () => void {
@@ -90,7 +90,7 @@ function SyncStatus({ repository, state }: SyncStatusProps) {
   return (
     <section
       aria-label="Progress synchronization"
-      className="border-b bg-background px-4 py-2 text-sm"
+      className="mb-3 rounded-lg border border-border/70 bg-card px-3 py-2 text-sm"
     >
       {message && <p role="status">{message}</p>}
 
@@ -287,9 +287,7 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
         repository,
       }}
     >
-      {!isGuest && <SyncStatus key={owner} repository={repository} state={state} />}
-
-      {children}
+      {children(isGuest ? null : <SyncStatus key={owner} repository={repository} state={state} />)}
     </ProgressAccessContext.Provider>
   );
 }

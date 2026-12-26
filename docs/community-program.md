@@ -1,6 +1,6 @@
 # DSA Studio community program
 
-Share `/apply` to invite people to either track. GitHub sign-in verifies the username entered in the application. A successful submission activates the role badge immediately. Members can join both tracks with the same account and referral link. `/leaderboard` requires program membership and shows GitHub usernames, badges, and scores. Application names and answers are private to the program database.
+Share `/apply` to invite people to either track. GitHub sign-in verifies the account used to apply. A successful submission activates the role badge immediately. Members can join both tracks with the same account and referral link. Anyone can view public GitHub usernames, badges, and aggregate scores at `/leaderboard`. Application names, answers, account IDs, and referral codes stay private.
 
 | Activity                                              | Points | Credit              |
 | ----------------------------------------------------- | -----: | ------------------- |

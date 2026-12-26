@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, BadgeCheck, CodeXml, Copy, Megaphone, Trophy } from "lucide-react";
+import { ArrowRight, BadgeCheck, CodeXml, Copy, LifeBuoy, Megaphone, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { CommunityGithubAccess } from "@/components/CommunityGithubAccess";
 import { Button } from "@/components/ui/button";
@@ -119,21 +119,24 @@ function Application() {
   return (
     <section
       aria-labelledby="community-title"
-      className="mx-auto my-4 grid w-full max-w-5xl overflow-hidden rounded-3xl border border-border/80 bg-card text-card-foreground shadow-xl lg:my-8 lg:grid-cols-[1fr_1.12fr]"
+      className="mx-auto my-1 grid w-full max-w-5xl overflow-hidden rounded-2xl border border-border/80 bg-card text-card-foreground shadow-xl md:my-3 md:grid-cols-[1fr_1.12fr]"
     >
-      <div className="border-b border-border/70 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent px-6 py-8 sm:p-9 lg:border-r lg:border-b-0 lg:p-10">
+      <div className="border-b border-border/70 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent p-4 md:border-r md:border-b-0 md:p-6 xl:[@media(min-height:800px)]:p-8">
         <h2
           id="community-title"
-          className="max-w-md text-3xl leading-[1.08] font-semibold tracking-tight sm:text-4xl xl:text-5xl"
+          className="max-w-md text-2xl leading-tight font-semibold tracking-tight md:text-3xl xl:[@media(min-height:800px)]:text-4xl"
         >
           Join the DSA Studio community
         </h2>
-        <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground sm:text-base">
+        <p className="mt-2 max-w-sm text-sm leading-snug text-muted-foreground">
           Help more people get better at DSA. Start a practice group or make Studio better for the
           next learner.
         </p>
 
-        <nav aria-label="Application role" className="mt-7 border-t border-border/70 sm:mt-9">
+        <nav
+          aria-label="Application role"
+          className="mt-3 grid grid-cols-2 gap-1.5 md:mt-5 md:block md:border-t md:border-border/70"
+        >
           {communityRoles.map((value) => {
             const { icon: Icon, description } = roleDetails[value];
             const joined = membership.data?.roles.some((entry) => entry.role === value);
@@ -145,11 +148,14 @@ function Application() {
                 aria-current={role === value ? "page" : undefined}
                 onClick={() => setValidation("")}
                 className={cn(
-                  "group grid grid-cols-[1.25rem_1fr_auto] items-start gap-3 border-b border-border/70 px-2 py-4 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  "group flex min-w-0 items-center gap-1.5 rounded-md border border-border/70 px-2 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:grid md:grid-cols-[1.25rem_1fr_auto] md:items-start md:gap-3 md:rounded-none md:border-0 md:border-b md:py-3",
                   role === value ? "bg-primary/10" : "hover:bg-primary/5",
                 )}
               >
-                <Icon aria-hidden="true" className="mt-0.5 size-5 text-primary" />
+                <Icon
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-primary md:mt-0.5 md:size-5"
+                />
                 <span>
                   <span className="block font-semibold">
                     {communityRoleLabels[value]}
@@ -157,14 +163,14 @@ function Application() {
                       <span className="ml-2 text-xs font-medium text-primary">Joined</span>
                     )}
                   </span>
-                  <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
+                  <span className="mt-1 hidden text-sm leading-snug text-muted-foreground md:block">
                     {description}
                   </span>
                 </span>
                 <ArrowRight
                   aria-hidden="true"
                   className={cn(
-                    "mt-1 size-4 text-primary",
+                    "mt-1 hidden size-4 text-primary md:block",
                     role !== value && "opacity-50 group-hover:opacity-100",
                   )}
                 />
@@ -173,20 +179,28 @@ function Application() {
           })}
         </nav>
 
-        <Link
-          to="/leaderboard"
-          search={{ filter: "all", page: 1 }}
-          className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-        >
-          <Trophy aria-hidden="true" className="size-4" /> Leaderboard
-        </Link>
+        <p className="mt-2 text-xs text-muted-foreground md:hidden">
+          {roleDetails[role].description}
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2 md:mt-4">
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/leaderboard" search={{ filter: "all", page: 1 }}>
+              <Trophy aria-hidden="true" /> Leaderboard
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/help">
+              <LifeBuoy aria-hidden="true" /> Support
+            </Link>
+          </Button>
+        </div>
       </div>
 
-      <div className="min-w-0 space-y-5 px-6 py-8 sm:p-9 lg:p-10">
+      <div className="min-w-0 space-y-3 p-4 md:p-6 xl:[@media(min-height:800px)]:p-8">
         <div>
-          <h3 className="text-2xl font-semibold tracking-tight">{label} application</h3>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            You can join both tracks. Each has its own application.
+          <h3 className="text-xl font-semibold tracking-tight md:text-2xl">{label} application</h3>
+          <p className="mt-1 text-sm leading-snug text-muted-foreground">
+            You can apply to both tracks.
           </p>
         </div>
 
@@ -249,7 +263,7 @@ function Application() {
             <CommunityGithubAccess next={next} linkResult={githubLink} />
           </div>
         ) : (
-          <form onSubmit={submit} className="space-y-4">
+          <form onSubmit={submit} className="space-y-3">
             <div className="space-y-2">
               <Label htmlFor="applicant-name">Name</Label>
               <Input
@@ -273,7 +287,7 @@ function Application() {
               <Label htmlFor="applicant-impact">{roleDetails[role].prompt}</Label>
               <Textarea
                 id="applicant-impact"
-                className="min-h-28"
+                className="min-h-16 md:min-h-24"
                 aria-describedby="impact-length"
                 placeholder="Tell us what you'd like to do."
                 value={answers[role]}

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { authMiddleware } from "@/lib/auth/auth.middleware";
 import {
   communityApplication,
@@ -60,10 +61,11 @@ export const submitCommunityApplication = createServerFn({ method: "POST" })
   });
 
 export const getCommunityLeaderboard = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
   .validator(leaderboardRequest)
-  .handler(async ({ context, data }) => {
-    const result = await context.supabase
+  .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { getSupabaseServerClient } = await import("@/lib/supabase/server");
+    const result = await getSupabaseServerClient()
       .rpc("get_community_leaderboard", {
         p_role: data.filter,
         p_offset: (data.page - 1) * leaderboardPageSize,
