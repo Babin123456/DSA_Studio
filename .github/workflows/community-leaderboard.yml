@@ -1,0 +1,46 @@
+name: Sync community leaderboard
+
+on:
+  schedule:
+    - cron: "23,53 * * * *"
+  workflow_dispatch:
+    inputs:
+      apply_migration:
+        description: Apply the community program schema before syncing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: community-leaderboard
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'KanishJebaMathewM/DSA_Studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply community program migration
+        if: inputs.apply_migration
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          npm install -g supabase@3.5.0
+          bash scripts/deploy-telemetry-migrations.sh community
+      - name: Refresh GitHub scores in Supabase
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node --experimental-strip-types scripts/sync-community-leaderboard.mjs

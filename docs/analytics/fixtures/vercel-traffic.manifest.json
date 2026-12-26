@@ -1,0 +1,27 @@
+{
+  "contract_version": "1",
+  "batch_id": "synthetic-vercel-traffic-2026-12-01-to-02",
+  "dataset": "vercel_analytics_traffic",
+  "source": "vercel",
+  "project": "synthetic-dsa-studio",
+  "status": "ok",
+  "collection_time_utc": "2026-12-03T01:00:00Z",
+  "source_revision": 0,
+  "provider_window_start": "2026-12-01T00:00:00Z",
+  "provider_window_end": "2026-12-03T00:00:00Z",
+  "timezone": "UTC",
+  "grain": "day+dimension",
+  "is_complete_day": true,
+  "row_count": 3,
+  "checksum_sha256": "eb99e4af4770abc23caf1e94eed6033bd1fcd5ffcacb931a257d749e49676088",
+  "allowlisted_columns": [
+    "window_start",
+    "window_end",
+    "dimension",
+    "value",
+    "pageviews",
+    "visitors",
+    "event_count"
+  ],
+  "notes": "Synthetic data for contributor development. Windows end at the next UTC midnight."
+}

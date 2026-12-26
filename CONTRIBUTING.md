@@ -102,6 +102,8 @@ npm ci
 | `npm run build`    | Create a production build                              |
 | `npm run dev`      | Start the development server                           |
 
+For analytics work in a fork, use the [offline fixture bundle and import command](docs/analytics/fixtures/README.md).
+
 ### 4. Run the Project Locally
 
 Start the development server:

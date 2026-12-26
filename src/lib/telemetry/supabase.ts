@@ -94,7 +94,7 @@ async function syncSnapshots(
 
 export async function callTelemetryRpc(
   name: "upsert_vercel_telemetry_snapshots" | "upsert_github_telemetry" | "record_referral_visit" |
-    "record_referred_signup" | "record_github_webhook_event",
+    "record_referred_signup" | "record_github_webhook_event" | "replace_community_github_scores",
   args: Record<string, unknown>,
   env: Record<string, string | undefined> = process.env,
   fetchImpl: typeof fetch = fetch,

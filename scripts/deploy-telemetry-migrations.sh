@@ -13,11 +13,17 @@ cp supabase/config.jsonc "$workdir/supabase/"
 # Fetch the applied history into the temporary project so the CLI can match it.
 supabase migration fetch --yes --remote="$SUPABASE_DB_URL" --workdir "$workdir"
 
+scope=${1:-telemetry}
+case "$scope" in
+  telemetry|community) ;;
+  *) echo "::error::Unknown migration scope." && exit 1 ;;
+esac
+
 for migration in supabase/migrations/*.sql; do
   name=${migration##*/}
   version=${name%%_*}
-  case "$name" in
-    *_telemetry*.sql|*_add_vercel_speed_insights.sql|*_create_referral_analytics.sql)
+  case "$scope/$name" in
+    telemetry/*_telemetry*.sql|telemetry/*_add_vercel_speed_insights.sql|telemetry/*_create_referral_analytics.sql|community/20261226090000_create_community_program.sql)
       if ! compgen -G "$workdir/supabase/migrations/${version}_*.sql" > /dev/null; then
         cp "$migration" "$workdir/supabase/migrations/"
       fi
