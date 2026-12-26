@@ -278,12 +278,12 @@ function WorkspaceSearch({ title }: { title: string }) {
 export function AppHeader({ title }: { title: string }) {
   return (
     <>
-      <header className="sticky top-[var(--workspace-top-inset)] z-30 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 gap-y-1.5 rounded-xl border border-border/70 bg-card p-1.5 shadow-sm backdrop-blur-xl sm:flex sm:flex-wrap sm:gap-2 sm:p-2 sm:px-3">
+      <header className="sticky top-[var(--workspace-top-inset)] z-30 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 gap-y-1.5 rounded-xl border border-border/70 bg-card p-1.5 shadow-sm backdrop-blur-xl sm:gap-2 sm:p-2 sm:px-3 @min-[40rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
         <SidebarTrigger className="size-8 shrink-0 sm:size-10 md:hidden" title="Toggle sidebar" />
-        <h1 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight sm:text-base">
+        <h1 className="col-start-2 row-start-1 min-w-0 truncate text-sm font-semibold tracking-tight sm:text-base">
           {title}
         </h1>
-        <div className="col-span-full row-start-2 flex min-w-0 flex-wrap items-center gap-1 max-sm:border-t max-sm:pt-1.5 sm:justify-end">
+        <div className="col-span-full row-start-2 flex min-w-0 flex-wrap items-center gap-1 border-t pt-1.5 @min-[40rem]:col-span-1 @min-[40rem]:col-start-3 @min-[40rem]:row-start-1 @min-[40rem]:justify-end @min-[40rem]:border-t-0 @min-[40rem]:pt-0">
           <WorkspaceSearch title={title} />
           <MiniGames />
           <SoundscapeControl />
@@ -293,7 +293,9 @@ export function AppHeader({ title }: { title: string }) {
           </div>
           <GoProLink />
         </div>
-        <UserMenu />
+        <div className="col-start-3 row-start-1 @min-[40rem]:col-start-4">
+          <UserMenu />
+        </div>
       </header>
     </>
   );

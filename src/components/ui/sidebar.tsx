@@ -29,6 +29,13 @@ const SIDEBAR_WIDTH_MIN = 200;
 const SIDEBAR_WIDTH_MAX = 450;
 const SIDEBAR_WIDTH_DEFAULT = 256;
 
+export const sidebarWidthScript = `try {
+  var width = parseInt(localStorage.getItem('${SIDEBAR_WIDTH_STORAGE_KEY}'), 10);
+  if (width >= ${SIDEBAR_WIDTH_MIN} && width <= ${SIDEBAR_WIDTH_MAX}) {
+    document.documentElement.style.setProperty('--preferred-sidebar-width', width + 'px');
+  }
+} catch (e) {}`;
+
 function clampSidebarWidth(value: number): number {
   return Math.min(Math.max(value, SIDEBAR_WIDTH_MIN), SIDEBAR_WIDTH_MAX);
 }
@@ -251,21 +258,21 @@ const Sidebar = React.forwardRef<
         ref={ref}
         className={cn(
           "group peer hidden text-sidebar-foreground md:flex shrink-0 relative transition-[width] duration-200 ease-linear",
-          state === "collapsed"
-            ? "w-[var(--sidebar-width-icon)]"
-            : width > 0
-              ? ""
-              : "w-[26%] md:w-[25%] lg:w-[22%] xl:w-[20%] 2xl:w-[18%] min-w-[220px] max-w-[420px]",
+          state === "collapsed" ? "w-[var(--sidebar-width-icon)]" : "workspace-sidebar-width",
           className,
         )}
-        style={state !== "collapsed" && width > 0 ? { width: `${width}px` } : undefined}
+        style={
+          width > 0
+            ? ({ "--preferred-sidebar-width": `${width}px` } as React.CSSProperties)
+            : undefined
+        }
         data-state={state}
         data-collapsible={state === "collapsed" ? collapsible : ""}
         data-variant={variant}
         data-side={side}
       >
         <div
-          className="sticky top-[var(--workspace-top-inset)] z-10 flex h-[calc(100dvh-var(--workspace-top-inset)-0.5rem)] md:h-[calc(100dvh-var(--workspace-top-inset)-0.75rem)] w-full flex-col transition-all duration-200 ease-linear"
+          className="sticky top-[var(--workspace-top-inset)] z-10 flex h-[calc(100dvh-var(--workspace-top-inset)-0.5rem)] md:h-[calc(100dvh-var(--workspace-top-inset)-0.75rem)] w-full flex-col"
           {...props}
         >
           <div
@@ -330,6 +337,7 @@ const SidebarRail = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">
         clickTimeoutRef.current = null;
       }
       setWidth(0);
+      document.documentElement.style.removeProperty("--preferred-sidebar-width");
       try {
         localStorage.removeItem(SIDEBAR_WIDTH_STORAGE_KEY);
       } catch {
@@ -377,7 +385,7 @@ const SidebarRail = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">
           ? "right"
           : "left";
       const startWidth =
-        width > 0 ? width : currentElement?.getBoundingClientRect().width || SIDEBAR_WIDTH_DEFAULT;
+        currentElement?.getBoundingClientRect().width || width || SIDEBAR_WIDTH_DEFAULT;
       let didMove = false;
       let currentWidth = startWidth;
       setIsResizing(true);
@@ -462,7 +470,7 @@ const SidebarRail = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">
               ? step
               : -step;
         const baseWidth =
-          width > 0 ? width : currentElement?.getBoundingClientRect().width || SIDEBAR_WIDTH_DEFAULT;
+          currentElement?.getBoundingClientRect().width || width || SIDEBAR_WIDTH_DEFAULT;
         const nextWidth = Math.round(clampSidebarWidth(baseWidth + delta));
         setWidth(nextWidth);
         try {
