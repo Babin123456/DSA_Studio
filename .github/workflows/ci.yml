@@ -156,3 +156,43 @@ jobs:
         run: supabase test db
         # Runs all files in supabase/tests/database/.
         # Non-zero exit on any failing test — no skip flags.
+
+
+  # Read-only aggregate: missing, skipped or failed application jobs must not
+  # be mistaken for a merge-ready PR.
+  ci-readiness:
+    name: Application CI Readiness
+    if: always()
+    needs: [build-and-test, docker-smoke, security-and-automation, db-tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Summarize all application checks and fail closed
+        env:
+          BUILD_RESULT: ${{ needs.build-and-test.result }}
+          DOCKER_RESULT: ${{ needs.docker-smoke.result }}
+          DATABASE_RESULT: ${{ needs.db-tests.result }}
+          SECURITY_RESULT: ${{ needs.security-and-automation.result }}
+        run: |
+          {
+            echo "## Application CI readiness"
+            echo
+            echo "| Application job | Result |"
+            echo "| --- | --- |"
+            echo "| Build & Test | $BUILD_RESULT |"
+            echo "| Docker Smoke Test | $DOCKER_RESULT |"
+            echo "| Database Tests | $DATABASE_RESULT |"
+            echo "| Security & Automation | $SECURITY_RESULT |"
+            echo
+            echo "All four jobs must finish with success on the current PR commit."
+            echo "Fork approval pending and external Vercel previews are separate."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for result in "$BUILD_RESULT" "$DOCKER_RESULT" "$DATABASE_RESULT" "$SECURITY_RESULT"; do
+            if [ "$result" != "success" ]; then
+              echo "::error::Application CI is not ready: at least one required job is $result."
+              exit 1
+            fi
+          done
+          echo "All four application jobs succeeded."

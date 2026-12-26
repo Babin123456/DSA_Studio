@@ -183,6 +183,14 @@ Before submitting your PR, make sure:
 - [ ] I have included screenshots for UI changes, where applicable.
 - [ ] I have linked the relevant issue.
 
+### Contributor PR CI and fork approvals
+
+The `CI` workflow runs **Build & Test**, **Docker Smoke Test**, **Database Tests**, and **Security & Automation** for contributor pull requests. **Application CI Readiness** summarizes those results and fails if any of the four does not succeed.
+
+For fork PRs, GitHub can require a maintainer to approve Actions runs. **A new commit can require a new approval and a new successful run**; green checks on an older commit are not enough. Maintainers must inspect the exact head SHA and any workflow, dependency, Docker or script changes before authorizing untrusted code. Never expose production secrets or write-scoped credentials to contributor runs.
+
+See the [maintainer CI and fork-approval runbook](docs/contributor-pr-ci.md) for pending, missing, skipped and failing checks, safe retries, and the merge-readiness checklist.
+
 ### 9. Code Review and Merge
 
 Wait for the maintainers to review your Pull Request. Make any additional changes requested during the review process and ensure that all required checks pass before your contribution is merged.
