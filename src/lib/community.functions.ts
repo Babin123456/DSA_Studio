@@ -11,22 +11,30 @@ import {
 export const resolveCommunityMembership = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase.rpc("claim_community_contributor");
-    if (error) throw new Error("Unable to load your program membership.");
-    return communityMembership.parse(data);
+    const { data, error } = await context.supabase
+      .rpc("claim_community_contributor")
+      .abortSignal(AbortSignal.timeout(10_000));
+    if (error?.code === "PGRST202" || error?.code === "42883") {
+      return { status: "unavailable" as const };
+    }
+    const membership = communityMembership.safeParse(data);
+    if (error || !membership.success) return { status: "failed" as const };
+    return { status: "ready" as const, membership: membership.data };
   });
 
 export const submitCommunityApplication = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(communityApplication)
   .handler(async ({ context, data }) => {
-    const result = await context.supabase.rpc("apply_to_community", {
-      p_role: data.role,
-      p_name: data.name,
-      p_github_login: data.github,
-      p_impact: data.impact,
-      p_referral: data.referral ?? null,
-    });
+    const result = await context.supabase
+      .rpc("apply_to_community", {
+        p_role: data.role,
+        p_name: data.name,
+        p_github_login: data.github,
+        p_impact: data.impact,
+        p_referral: data.referral ?? null,
+      })
+      .abortSignal(AbortSignal.timeout(10_000));
     if (result.error) {
       if (result.error.code === "42501") {
         return {
@@ -40,6 +48,12 @@ export const submitCommunityApplication = createServerFn({ method: "POST" })
           message: "This GitHub account already has a program membership.",
         };
       }
+      if (result.error.code === "PGRST202" || result.error.code === "42883") {
+        return {
+          ok: false as const,
+          message: "Applications are temporarily unavailable. Your draft is still here.",
+        };
+      }
       return { ok: false as const, message: "Your application could not be saved. Try again." };
     }
     return { ok: true as const, membership: communityMembership.parse(result.data) };
@@ -49,10 +63,12 @@ export const getCommunityLeaderboard = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(leaderboardRequest)
   .handler(async ({ context, data }) => {
-    const result = await context.supabase.rpc("get_community_leaderboard", {
-      p_role: data.filter,
-      p_offset: (data.page - 1) * leaderboardPageSize,
-    });
+    const result = await context.supabase
+      .rpc("get_community_leaderboard", {
+        p_role: data.filter,
+        p_offset: (data.page - 1) * leaderboardPageSize,
+      })
+      .abortSignal(AbortSignal.timeout(10_000));
     if (result.error) throw new Error("Unable to load the community leaderboard.");
     return communityLeaderboard.parse(result.data);
   });

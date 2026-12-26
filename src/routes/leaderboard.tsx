@@ -2,16 +2,19 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BadgeCheck, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { OAuthSignInButtons } from "@/components/auth/OAuthSignInButtons";
+import { CommunityGithubAccess } from "@/components/CommunityGithubAccess";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { useOnline } from "@/hooks/use-online";
 import { useCommunityMembership } from "@/hooks/useCommunityMembership";
 import {
   communityFilter,
+  communityGithubLinkResult,
   communityRoleLabels,
   leaderboardPageSize,
   leaderboardRequest,
   type CommunityFilter,
+  type CommunityGithubLinkResult,
 } from "@/lib/community";
 import { getCommunityLeaderboard } from "@/lib/community.functions";
 import { cn } from "@/lib/utils";
@@ -23,9 +26,16 @@ const filters = [
 ] as const;
 
 export const Route = createFileRoute("/leaderboard")({
-  validateSearch: (search: Record<string, unknown>): { filter: CommunityFilter; page: number } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): {
+    filter: CommunityFilter;
+    page: number;
+    githubLink?: CommunityGithubLinkResult;
+  } => ({
     filter: communityFilter.catch("all").parse(search.filter),
     page: leaderboardRequest.shape.page.catch(1).parse(search.page),
+    githubLink: communityGithubLinkResult.parse(search.githubLink),
   }),
   head: () => ({
     meta: [{ title: "Community leaderboard | DSA Studio" }, { name: "robots", content: "noindex" }],
@@ -34,13 +44,19 @@ export const Route = createFileRoute("/leaderboard")({
 });
 
 function LeaderboardPage() {
-  const { filter, page } = Route.useSearch();
-  const { isAuthenticated, user } = useAuth();
+  const { filter, page, githubLink } = Route.useSearch();
+  const { isAuthenticated, isLoading, user } = useAuth();
+  const online = useOnline();
   const membership = useCommunityMembership();
   const board = useQuery({
     queryKey: ["community-leaderboard", user?.id, filter, page],
-    queryFn: () => getCommunityLeaderboard({ data: { filter, page } }),
-    enabled: isAuthenticated && Boolean(membership.data?.referralCode),
+    queryFn: ({ signal }) =>
+      getCommunityLeaderboard({
+        data: { filter, page },
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+      }),
+    enabled: online && isAuthenticated && Boolean(membership.data?.referralCode),
+    retry: false,
     refetchInterval: 60_000,
   });
 
@@ -70,7 +86,11 @@ function LeaderboardPage() {
           </div>
         </div>
 
-        {!isAuthenticated ? (
+        {!online ? (
+          <p role="status">You're offline. Reconnect to open the leaderboard.</p>
+        ) : isLoading ? (
+          <p role="status">Checking your Studio session…</p>
+        ) : !isAuthenticated ? (
           <div className="rounded-xl border border-border bg-card p-5">
             <div className="max-w-sm space-y-3">
               <h3 className="font-semibold">Already contributed?</h3>
@@ -78,14 +98,22 @@ function LeaderboardPage() {
                 Sign in with the GitHub account that earned your points to claim your contributor
                 badge and see the rankings.
               </p>
-              <OAuthSignInButtons next={next} githubOnly />
+              <CommunityGithubAccess next={next} linkResult={githubLink} />
             </div>
           </div>
-        ) : membership.isError && !membership.data ? (
+        ) : membership.data === null || (membership.isError && !membership.data) ? (
           <div className="space-y-3 rounded-xl border border-border bg-card p-5">
-            <p role="alert">We couldn’t check your program membership.</p>
-            <Button variant="outline" onClick={() => void membership.refetch()}>
-              Try again
+            <p role="alert">
+              {membership.data === null
+                ? "The community leaderboard is temporarily unavailable."
+                : "We couldn't check your community membership."}
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => void membership.refetch()}
+              disabled={membership.isFetching}
+            >
+              {membership.isFetching ? "Checking…" : "Try again"}
             </Button>
           </div>
         ) : !membership.data ? (
@@ -97,7 +125,7 @@ function LeaderboardPage() {
                 Join as an ambassador or contributor to see member rankings.
               </p>
               {!membership.data.verifiedGithubLogin && (
-                <OAuthSignInButtons next={next} githubOnly />
+                <CommunityGithubAccess next={next} linkResult={githubLink} />
               )}
             </div>
           </div>

@@ -14,8 +14,8 @@ Use `/apply` for ambassador enrollment or to apply as a contributor before earni
 
 ## Maintainer setup
 
-1. Use the same GitHub OAuth provider and Supabase project as the existing Studio sign-in.
-2. After the branch is merged, run **Sync community leaderboard** on `main` with **Apply pending community program migrations before syncing** checked. This applies both program migrations and backfills historical scores. The workflow uses the existing `SUPABASE_DB_URL`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` Actions secrets.
+1. Use the same GitHub OAuth provider and Supabase project as the existing Studio sign-in. Enable [manual identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking#manual-linking-beta) in the hosted project's Auth settings so members who signed in with Google can connect GitHub to their current account.
+2. When the workflow or community schema changes on `main`, **Sync community leaderboard** applies any pending program migrations and refreshes historical scores. To retry manually, run it on `main` with **Apply pending community program migrations before syncing** checked. The workflow uses the existing `SUPABASE_DB_URL`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` Actions secrets.
 3. Sign in at `/leaderboard` using a GitHub account with an eligible contribution. Check its existing points, contributor badge, and referral link. Use a verified account without scored activity to check the new-application flow.
 
 The workflow is scheduled twice an hour on GitHub. It publishes a new snapshot only after it can read the entire GitHub result. A failed run leaves the previous snapshot and its timestamp available. Monitor that timestamp and the workflow in Actions. Referrals update in the database at enrollment and appear when the leaderboard refreshes.

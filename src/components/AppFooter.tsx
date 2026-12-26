@@ -1,4 +1,5 @@
 import { Bug, GitPullRequest, Scale } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { StudioLogo } from "@/components/StudioLogo";
 
 const REPO_URL = "https://github.com/KanishJebaMathewM/DSA_Studio";
@@ -57,6 +58,13 @@ export function AppFooter() {
             <GitPullRequest className="h-[var(--icon-xs)] w-[var(--icon-xs)] shrink-0" />
             <span>Contribute</span>
           </a>
+          <Link
+            to="/apply"
+            search={{ role: "ambassador" }}
+            className="inline-flex shrink-0 items-center whitespace-nowrap transition-colors hover:text-foreground"
+          >
+            Join the community
+          </Link>
           <a
             href={LICENSE_URL}
             target="_blank"
