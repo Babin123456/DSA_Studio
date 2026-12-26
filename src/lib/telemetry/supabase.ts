@@ -26,7 +26,9 @@ export async function syncVercelSnapshots(
   const selectedProject = env.VERCEL_PROJECT_ID?.trim();
   if (!selectedProject) return 0;
 
-  const project = datasets.find((item) => item.dataset === "vercel_projects" && item.status === "ok");
+  const project = datasets.find(
+    (item) => item.dataset === "vercel_projects" && item.status === "ok",
+  );
   const projects = project?.rows;
   const projectId = projects?.[0]?.id;
   if (
@@ -38,7 +40,14 @@ export async function syncVercelSnapshots(
     throw new Error("Could not resolve the Vercel project for the database sync.");
   }
 
-  return syncSnapshots("vercel", { p_project_id: projectId }, datasets, collectedAt, env, fetchImpl);
+  return syncSnapshots(
+    "vercel",
+    { p_project_id: projectId },
+    datasets,
+    collectedAt,
+    env,
+    fetchImpl,
+  );
 }
 
 export async function syncGithubSnapshots(
@@ -49,7 +58,14 @@ export async function syncGithubSnapshots(
 ): Promise<number> {
   const repository = githubRepository(env);
   if (!repository) return 0;
-  return syncSnapshots("github", { p_repository: repository }, datasets, collectedAt, env, fetchImpl);
+  return syncSnapshots(
+    "github",
+    { p_repository: repository },
+    datasets,
+    collectedAt,
+    env,
+    fetchImpl,
+  );
 }
 
 async function syncSnapshots(
@@ -72,13 +88,15 @@ async function syncSnapshots(
     .filter((item) => TELEMETRY_DATASETS[item.dataset].source === source && item.status === "ok")
     .map((item) => ({
       dataset: item.dataset,
-      rows: item.rows.map((row) => Object.fromEntries(
-        TELEMETRY_DATASETS[item.dataset].columns.map((column) => {
-          const value = row[column];
-          if (typeof value === "string") return [column, redactSecrets(value, secrets)];
-          return [column, typeof value === "number" || typeof value === "boolean" ? value : null];
-        }),
-      )),
+      rows: item.rows.map((row) =>
+        Object.fromEntries(
+          TELEMETRY_DATASETS[item.dataset].columns.map((column) => {
+            const value = row[column];
+            if (typeof value === "string") return [column, redactSecrets(value, secrets)];
+            return [column, typeof value === "number" || typeof value === "boolean" ? value : null];
+          }),
+        ),
+      ),
     }));
 
   if (snapshots.length === 0) return 0;
@@ -88,20 +106,27 @@ async function syncSnapshots(
     env,
     fetchImpl,
   );
-  if (!Number.isInteger(updated)) throw new Error("Unexpected response from the Supabase telemetry database.");
+  if (!Number.isInteger(updated))
+    throw new Error("Unexpected response from the Supabase telemetry database.");
   return updated as number;
 }
 
 export async function callTelemetryRpc(
-  name: "upsert_vercel_telemetry_snapshots" | "upsert_github_telemetry" | "record_referral_visit" |
-    "record_referred_signup" | "record_github_webhook_event" | "replace_community_github_scores",
+  name:
+    | "upsert_vercel_telemetry_snapshots"
+    | "upsert_github_telemetry"
+    | "record_referral_visit"
+    | "record_referred_signup"
+    | "record_github_webhook_event"
+    | "replace_community_github_scores",
   args: Record<string, unknown>,
   env: Record<string, string | undefined> = process.env,
   fetchImpl: typeof fetch = fetch,
   timeout = 30_000,
 ): Promise<unknown> {
   const config = getTelemetrySupabaseConfig(env);
-  if (!config) throw new Error("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for the database sync.");
+  if (!config)
+    throw new Error("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for the database sync.");
   const response = await fetchImpl(`${config.url}/rest/v1/rpc/${name}`, {
     method: "POST",
     redirect: "error",
@@ -110,11 +135,20 @@ export async function callTelemetryRpc(
     signal: AbortSignal.timeout(timeout),
   });
   if (!response.ok) {
-    const body = response.status === 404 ? await response.json().catch(() => null) : null;
+    const body =
+      response.status === 404 || name === "replace_community_github_scores"
+        ? await response.json().catch(() => null)
+        : null;
     if (body?.code === "PGRST202") {
-      throw new Error(`Supabase RPC ${name} is unavailable. Apply the pending Supabase migrations.`);
+      throw new Error(
+        `Supabase RPC ${name} is unavailable. Apply the pending Supabase migrations.`,
+      );
     }
-    throw new Error(`Supabase telemetry database write failed (HTTP ${response.status}).`);
+    const code =
+      typeof body?.code === "string" && /^[A-Z0-9]{5,12}$/.test(body.code)
+        ? `, code ${body.code}`
+        : "";
+    throw new Error(`Supabase telemetry database write failed (HTTP ${response.status}${code}).`);
   }
   return response.json();
 }

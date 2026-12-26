@@ -202,25 +202,28 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider initialUser={user}>
         <ProgressSyncProvider>
-          <ThemeProvider>
-            <SoundscapeProvider>
-              <SearchProvider>
-                <SidebarProvider>
-                  <MobileSidebarCloser />
+          {(syncStatus) => (
+            <ThemeProvider>
+              <SoundscapeProvider>
+                <SearchProvider>
+                  <SidebarProvider>
+                    <MobileSidebarCloser />
 
-                  <PersistentWorkspaceLayout>
-                    <OfflineWorkspaceStatus />
-                    <Outlet />
-                  </PersistentWorkspaceLayout>
+                    <PersistentWorkspaceLayout>
+                      {syncStatus}
+                      <OfflineWorkspaceStatus />
+                      <Outlet />
+                    </PersistentWorkspaceLayout>
 
-                  <Toaster />
-                  <Analytics />
+                    <Toaster />
+                    <Analytics />
 
-                  <SpeedInsights />
-                </SidebarProvider>
-              </SearchProvider>
-            </SoundscapeProvider>
-          </ThemeProvider>
+                    <SpeedInsights />
+                  </SidebarProvider>
+                </SearchProvider>
+              </SoundscapeProvider>
+            </ThemeProvider>
+          )}
         </ProgressSyncProvider>
       </AuthProvider>
     </QueryClientProvider>

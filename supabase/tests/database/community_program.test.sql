@@ -12,8 +12,8 @@ insert into auth.identities (provider_id, user_id, identity_data, provider) valu
 
 select ok(not has_table_privilege('authenticated', 'public.community_applications', 'SELECT'),
   'application answers cannot be fetched through the authenticated API');
-select ok(not has_function_privilege('anon', 'public.get_community_leaderboard(text,integer)', 'EXECUTE'),
-  'guest cannot call the leaderboard');
+select ok(has_function_privilege('anon', 'public.get_community_leaderboard(text,integer)', 'EXECUTE'),
+  'guests can call the public leaderboard');
 select ok(not has_function_privilege('authenticated', 'public.replace_community_github_scores(jsonb,timestamptz)', 'EXECUTE'),
   'a member cannot publish a GitHub score snapshot');
 
@@ -21,8 +21,8 @@ set local role authenticated;
 set local "request.jwt.claim.sub" = '90000000-0000-4000-8000-000000000001';
 select is(public.get_community_membership()->>'verifiedGithubLogin', 'community-one',
   'membership resolves the linked provider identity');
-select is((public.get_community_leaderboard('all')->>'eligible')::boolean, false,
-  'signed-in user must join to see scores');
+select is((public.get_community_leaderboard('all')->>'eligible')::boolean, true,
+  'signed-in nonmembers can see scores');
 select throws_ok(
   $$select public.apply_to_community('ambassador','One','community-two','I will run a weekly practice group for beginners.')$$,
   '42501', 'Use your verified GitHub username', 'an applicant cannot impersonate a GitHub account');

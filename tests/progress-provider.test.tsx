@@ -120,7 +120,12 @@ function Tree({ id }: { id: string | null }) {
   return (
     <AuthContext.Provider value={auth(id)}>
       <ProgressSyncProvider>
-        <Probe />
+        {(syncStatus) => (
+          <main>
+            {syncStatus}
+            <Probe />
+          </main>
+        )}
       </ProgressSyncProvider>
     </AuthContext.Provider>
   );
@@ -419,7 +424,12 @@ describe("authenticated progress integration", () => {
     const view = render(
       <AuthContext.Provider value={auth(USER_A)}>
         <ProgressSyncProvider>
-          <DraftGate />
+          {(syncStatus) => (
+            <main>
+              {syncStatus}
+              <DraftGate />
+            </main>
+          )}
         </ProgressSyncProvider>
       </AuthContext.Provider>,
     );

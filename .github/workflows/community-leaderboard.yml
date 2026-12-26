@@ -1,6 +1,14 @@
 name: Sync community leaderboard
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/community-leaderboard.yml"
+      - "supabase/migrations/20261226090000_create_community_program.sql"
+      - "supabase/migrations/20261226100000_recognize_community_contributors.sql"
+      - "supabase/migrations/20261226130000_public_community_leaderboard.sql"
+      - "scripts/sync-community-leaderboard.mjs"
   schedule:
     - cron: "23,53 * * * *"
   workflow_dispatch:
@@ -32,7 +40,7 @@ jobs:
         with:
           node-version: 22
       - name: Apply community program migrations
-        if: inputs.apply_migration
+        if: github.event_name == 'push' || inputs.apply_migration
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
