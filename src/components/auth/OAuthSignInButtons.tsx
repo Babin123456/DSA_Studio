@@ -9,7 +9,13 @@ const labels = { google: "Google", github: "GitHub" } as const;
 const providers: OAuthProvider[] =
   import.meta.env.VITE_GOOGLE_AUTH_ENABLED !== "false" ? ["google", "github"] : ["github"];
 
-export function OAuthSignInButtons({ next = "/" }: { next?: string }) {
+export function OAuthSignInButtons({
+  next = "/",
+  githubOnly = false,
+}: {
+  next?: string;
+  githubOnly?: boolean;
+}) {
   const { signInWithOAuth, status } = useAuth();
 
   const [loading, setLoading] = useState<OAuthProvider | null>(null);
@@ -29,7 +35,7 @@ export function OAuthSignInButtons({ next = "/" }: { next?: string }) {
 
   return (
     <div className="w-full space-y-3">
-      {providers.map((provider) => (
+      {(githubOnly ? (["github"] as const) : providers).map((provider) => (
         <Button
           key={provider}
           type="button"
@@ -62,7 +68,9 @@ export function OAuthSignInButtons({ next = "/" }: { next?: string }) {
 
       {status === "unavailable" && (
         <p className="text-sm text-muted-foreground">
-          Authentication is currently unavailable. You can continue as a guest.
+          {githubOnly
+            ? "GitHub sign-in is currently unavailable."
+            : "Authentication is currently unavailable. You can continue as a guest."}
         </p>
       )}
     </div>
