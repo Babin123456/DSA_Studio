@@ -1,11 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-test("community application and leaderboard are available only from their routes", async ({
-  page,
-}) => {
+test("the footer offers a quiet entry into the community program", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Leaderboard", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /apply as an ambassador/i })).toHaveCount(0);
+  const applicationLink = page.getByRole("link", { name: "Join the community", exact: true });
+  await expect(applicationLink).toHaveCount(1);
+  await expect(
+    page.getByRole("contentinfo").getByRole("link", { name: "Join the community" }),
+  ).toBeVisible();
+  await applicationLink.click();
+  await expect(page.getByRole("heading", { name: "Ambassador application" })).toBeVisible();
 
   const referral = "1e58357a-3901-4a83-979d-4eabd8938194";
   await page.goto(`/apply?ref=${referral}`);
@@ -16,6 +20,7 @@ test("community application and leaderboard are available only from their routes
       url.searchParams.get("role") === "contributor" && url.searchParams.get("ref") === referral,
   );
   await expect(page.getByRole("button", { name: "Continue with GitHub" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Contributor application" })).toBeVisible();
 
   await page.getByRole("link", { name: "Leaderboard", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Already contributed?" })).toBeVisible();

@@ -3,8 +3,13 @@ import { z } from "zod";
 export const communityRoles = ["ambassador", "contributor"] as const;
 export const communityRole = z.enum(communityRoles);
 export const communityFilter = z.enum(["all", ...communityRoles]);
+export const communityGithubLinkResult = z
+  .enum(["cancelled", "failed"])
+  .optional()
+  .catch(undefined);
 export type CommunityRole = z.infer<typeof communityRole>;
 export type CommunityFilter = z.infer<typeof communityFilter>;
+export type CommunityGithubLinkResult = z.infer<typeof communityGithubLinkResult>;
 export const referralCode = z.uuid();
 export const leaderboardPageSize = 25;
 export const communityRoleLabels = {
@@ -22,6 +27,7 @@ export const communityApplication = z.object({
   impact: z.string().trim().min(30).max(1800),
   referral: referralCode.optional(),
 });
+export type CommunityApplication = z.infer<typeof communityApplication>;
 
 export const communityMembership = z.object({
   verifiedGithubLogin: z.string().nullable(),
