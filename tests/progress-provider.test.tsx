@@ -341,13 +341,11 @@ describe("authenticated progress integration", () => {
     render(<Tree id={USER_A} />);
 
     await waitFor(() => {
-      const syncSection = screen.getByRole("region", {
-        name: "Progress synchronization",
-      });
-
-      expect(within(syncSection).getByRole("status").textContent).toContain(
-        "Unable to synchronize",
-      );
+      expect(
+        screen.queryByRole("region", {
+          name: "Progress synchronization",
+        }),
+      ).toBeNull();
     });
 
     expect(screen.getByTestId("note").textContent).toBe("empty");
@@ -367,16 +365,16 @@ describe("authenticated progress integration", () => {
     ).toBeTruthy();
 
     expect(
-      screen.getByRole("button", {
+      screen.queryByRole("button", {
         name: "Retry sync",
       }),
-    ).toBeTruthy();
+    ).toBeNull();
 
     expect(
-      screen.getByRole("button", {
+      screen.queryByRole("button", {
         name: "Sign out",
       }),
-    ).toBeTruthy();
+    ).toBeNull();
   });
 
   it("keeps learning content available when progress loading fails", async () => {
@@ -385,13 +383,11 @@ describe("authenticated progress integration", () => {
     render(<Tree id={USER_A} />);
 
     await waitFor(() => {
-      const syncSection = screen.getByRole("region", {
-        name: "Progress synchronization",
-      });
-
-      expect(within(syncSection).getByRole("status").textContent).toContain(
-        "Unable to synchronize",
-      );
+      expect(
+        screen.queryByRole("region", {
+          name: "Progress synchronization",
+        }),
+      ).toBeNull();
     });
 
     expect(

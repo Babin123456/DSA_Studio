@@ -60,6 +60,17 @@ function SyncStatus({ repository, state }: SyncStatusProps) {
 
   const busy = state?.status === "syncing";
 
+  const transientInitialSyncFailure =
+    !state?.ready &&
+    state?.pending === 0 &&
+    Boolean(state?.error) &&
+    !state?.storageWarning &&
+    !signOutError;
+
+  if (transientInitialSyncFailure) {
+    return null;
+  }
+
   async function signOut() {
     setSignOutError(null);
 
