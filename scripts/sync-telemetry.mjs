@@ -1,4 +1,3 @@
-
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -82,10 +81,7 @@ async function loadCatalog() {
 async function loadPreviousManifest(storageConfig) {
   if (!storageConfig) return null;
 
-  const stored = await readTelemetryObject(
-    resolveManifestJsonKey(storageConfig),
-    storageConfig,
-  );
+  const stored = await readTelemetryObject(resolveManifestJsonKey(storageConfig), storageConfig);
 
   if (!stored) return null;
 
@@ -129,6 +125,7 @@ async function writeJobSummary({
   storageReady,
   secrets,
   hadError,
+  failureMessage,
 }) {
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
 
@@ -179,6 +176,10 @@ async function writeJobSummary({
     );
   }
 
+  if (failureMessage) {
+    lines.push(`**Fatal error:** ${markdownCell(redactSecrets(failureMessage, secrets))}`, "");
+  }
+
   lines.push(
     "### Dataset freshness",
     "",
@@ -212,9 +213,7 @@ async function writeJobSummary({
       detailParts.push(redactSecrets(entry.note, secrets));
     }
 
-    detailParts.push(
-      dryRun ? "Freshness not evaluated during dry run" : freshness.label,
-    );
+    detailParts.push(dryRun ? "Freshness not evaluated during dry run" : freshness.label);
 
     if (entry.status !== "ok" && entry.lastSuccessfulAt) {
       detailParts.push("Previous successful snapshot retained");
@@ -342,7 +341,36 @@ async function main() {
 
   // A missing manifest is normal on the first run.
   // A storage read error or invalid manifest must stop the run.
-  const previousManifest = await loadPreviousManifest(dryRun ? null : storageConfig);
+  let previousManifest;
+
+  try {
+    previousManifest = await loadPreviousManifest(dryRun ? null : storageConfig);
+  } catch (err) {
+    const failureMessage = redactSecrets(err instanceof Error ? err.message : String(err), secrets);
+
+    try {
+      await writeJobSummary({
+        manifestDatasets: [],
+        requiredDatasets,
+        generatedAt,
+        dryRun,
+        storageReady,
+        secrets,
+        hadError: true,
+        failureMessage,
+      });
+    } catch (summaryError) {
+      console.error(
+        "[telemetry] Could not write failure summary:",
+        redactSecrets(
+          summaryError instanceof Error ? summaryError.message : String(summaryError),
+          secrets,
+        ),
+      );
+    }
+
+    throw err;
+  }
 
   const catalog = await loadCatalog();
 

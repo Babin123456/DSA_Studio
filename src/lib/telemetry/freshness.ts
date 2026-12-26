@@ -161,6 +161,7 @@ export async function publishDatasetSnapshot({
   }
 
   const successful = !dryRun && item.status === "ok" && published;
+  const preview = dryRun && item.status === "ok";
 
   const previousSuccessfulAt =
     previous?.lastSuccessfulAt ?? (previous?.status === "ok" ? previous.updatedAt : null) ?? null;
@@ -179,9 +180,9 @@ export async function publishDatasetSnapshot({
       dataset: item.dataset,
       source: item.source,
       status,
-      rowCount: successful ? item.rows.length : (previous?.rowCount ?? 0),
+      rowCount: successful || preview ? item.rows.length : (previous?.rowCount ?? 0),
       fileName: schema.fileName,
-      bytes: successful ? currentBytes : (previous?.bytes ?? 0),
+      bytes: successful || preview ? currentBytes : (previous?.bytes ?? 0),
       updatedAt: lastSuccessfulAt,
       lastSuccessfulAt,
       newestSourceDate,

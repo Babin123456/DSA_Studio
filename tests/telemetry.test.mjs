@@ -1,4 +1,3 @@
-
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHmac } from "node:crypto";
@@ -939,6 +938,97 @@ test("successful zero-row publishing updates the successful snapshot timestamp",
   assert.equal(result.entry.status, "ok");
   assert.equal(result.entry.rowCount, 0);
   assert.equal(result.entry.lastSuccessfulAt, "2026-12-23T12:00:00.000Z");
+});
+
+test("successful dry-run preview reports current row count and CSV bytes without a previous snapshot", async () => {
+  const rows = [
+    { id: "project-1", name: "Alpha" },
+    { id: "project-2", name: "Beta" },
+  ];
+
+  const schema = {
+    fileName: "vercel_projects.csv",
+    columns: ["id", "name"],
+  };
+
+  const expectedCsv = serializeCsv(schema.columns, rows);
+  let writeCount = 0;
+
+  const result = await publishDatasetSnapshot({
+    item: {
+      dataset: "vercel_projects",
+      source: "vercel",
+      status: "ok",
+      rows,
+    },
+    schema,
+    storageConfig: null,
+    dryRun: true,
+    generatedAt: "2026-12-26T12:00:00.000Z",
+    writeObject: async () => {
+      writeCount++;
+    },
+  });
+
+  assert.equal(writeCount, 0);
+  assert.equal(result.published, false);
+  assert.equal(result.entry.status, "ok");
+  assert.equal(result.entry.rowCount, rows.length);
+  assert.equal(result.entry.bytes, new TextEncoder().encode(expectedCsv).byteLength);
+  assert.equal(result.entry.lastSuccessfulAt, null);
+  assert.equal(result.entry.updatedAt, null);
+  assert.equal(result.entry.newestSourceDate, null);
+});
+
+test("successful dry-run preview reports current metrics but preserves previous snapshot metadata", async () => {
+  const rows = [
+    { id: "project-1", name: "Updated Alpha" },
+    { id: "project-2", name: "Beta" },
+    { id: "project-3", name: "Gamma" },
+  ];
+
+  const schema = {
+    fileName: "vercel_projects.csv",
+    columns: ["id", "name"],
+  };
+
+  const expectedCsv = serializeCsv(schema.columns, rows);
+  const previous = {
+    status: "ok",
+    rowCount: 25,
+    bytes: 500,
+    updatedAt: "2026-12-22T10:00:00.000Z",
+    lastSuccessfulAt: "2026-12-22T10:00:00.000Z",
+    newestSourceDate: "2026-12-22T09:00:00.000Z",
+  };
+
+  let writeCount = 0;
+
+  const result = await publishDatasetSnapshot({
+    item: {
+      dataset: "vercel_projects",
+      source: "vercel",
+      status: "ok",
+      rows,
+    },
+    previous,
+    schema,
+    storageConfig: null,
+    dryRun: true,
+    generatedAt: "2026-12-26T12:00:00.000Z",
+    writeObject: async () => {
+      writeCount++;
+    },
+  });
+
+  assert.equal(writeCount, 0);
+  assert.equal(result.published, false);
+  assert.equal(result.entry.status, "ok");
+  assert.equal(result.entry.rowCount, rows.length);
+  assert.equal(result.entry.bytes, new TextEncoder().encode(expectedCsv).byteLength);
+  assert.equal(result.entry.lastSuccessfulAt, previous.lastSuccessfulAt);
+  assert.equal(result.entry.updatedAt, previous.lastSuccessfulAt);
+  assert.equal(result.entry.newestSourceDate, previous.newestSourceDate);
 });
 
 test("failed publishing preserves the previous successful snapshot", async () => {
