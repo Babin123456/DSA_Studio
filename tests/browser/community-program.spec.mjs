@@ -12,13 +12,13 @@ test("community application and leaderboard are available only from their routes
   await expect(page.getByRole("heading", { name: "Join the DSA Studio community" })).toBeVisible();
   await page.getByRole("link", { name: /^Contributor/ }).click();
   await expect(page).toHaveURL(
-    (url) => url.searchParams.get("role") === "contributor" && url.searchParams.get("ref") === referral,
+    (url) =>
+      url.searchParams.get("role") === "contributor" && url.searchParams.get("ref") === referral,
   );
   await expect(page.getByRole("button", { name: "Continue with GitHub" })).toBeVisible();
 
   await page.getByRole("link", { name: "Leaderboard", exact: true }).click();
-  await expect(
-    page.getByText(/join as an ambassador or contributor to see member rankings/i),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Already contributed?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with GitHub" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Leaderboard role" })).toHaveCount(0);
 });

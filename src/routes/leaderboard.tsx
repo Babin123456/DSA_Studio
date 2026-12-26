@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BadgeCheck, ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { OAuthSignInButtons } from "@/components/auth/OAuthSignInButtons";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { useCommunityMembership } from "@/hooks/useCommunityMembership";
 import {
   communityFilter,
   communityRoleLabels,
@@ -34,14 +36,16 @@ export const Route = createFileRoute("/leaderboard")({
 function LeaderboardPage() {
   const { filter, page } = Route.useSearch();
   const { isAuthenticated, user } = useAuth();
+  const membership = useCommunityMembership();
   const board = useQuery({
     queryKey: ["community-leaderboard", user?.id, filter, page],
     queryFn: () => getCommunityLeaderboard({ data: { filter, page } }),
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && Boolean(membership.data?.referralCode),
     refetchInterval: 60_000,
   });
 
   const pages = Math.max(1, Math.ceil((board.data?.total ?? 0) / leaderboardPageSize));
+  const next = "/leaderboard?" + new URLSearchParams({ filter, page: String(page) });
 
   return (
     <AppShell title="Community leaderboard">
@@ -66,11 +70,37 @@ function LeaderboardPage() {
           </div>
         </div>
 
-        {!isAuthenticated || board.data?.eligible === false ? (
-          <p className="rounded-xl border border-border bg-card p-5 text-sm">
-            Join as an ambassador or contributor to see member rankings. If you’re already a member,
-            sign in with GitHub from the application page.
-          </p>
+        {!isAuthenticated ? (
+          <div className="rounded-xl border border-border bg-card p-5">
+            <div className="max-w-sm space-y-3">
+              <h3 className="font-semibold">Already contributed?</h3>
+              <p className="text-sm text-muted-foreground">
+                Sign in with the GitHub account that earned your points to claim your contributor
+                badge and see the rankings.
+              </p>
+              <OAuthSignInButtons next={next} githubOnly />
+            </div>
+          </div>
+        ) : membership.isError && !membership.data ? (
+          <div className="space-y-3 rounded-xl border border-border bg-card p-5">
+            <p role="alert">We couldn’t check your program membership.</p>
+            <Button variant="outline" onClick={() => void membership.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : !membership.data ? (
+          <p role="status">Checking your GitHub contributions…</p>
+        ) : !membership.data.referralCode || board.data?.eligible === false ? (
+          <div className="rounded-xl border border-border bg-card p-5">
+            <div className="max-w-sm space-y-3">
+              <p className="text-sm">
+                Join as an ambassador or contributor to see member rankings.
+              </p>
+              {!membership.data.verifiedGithubLogin && (
+                <OAuthSignInButtons next={next} githubOnly />
+              )}
+            </div>
+          </div>
         ) : board.isError && !board.data ? (
           <div className="space-y-3 rounded-xl border border-border bg-card p-5">
             <p role="alert">The leaderboard couldn’t load.</p>

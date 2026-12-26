@@ -49,7 +49,16 @@ export async function collectCommunityScores(token, fetchImpl = fetch) {
   function credit(item, field) {
     const id = item.user?.id;
     if (!Number.isSafeInteger(id) || id < 1 || item.user.type !== "User") return;
-    const score = scores.get(id) ?? { github_id: id, merged_prs: 0, completed_issues: 0 };
+    const login = item.user.login;
+    if (typeof login !== "string" || !/^[a-z\d][a-z\d-]{0,38}$/i.test(login)) {
+      throw new Error("GitHub activity omitted a valid author username.");
+    }
+    const score = scores.get(id) ?? {
+      github_id: id,
+      github_login: login,
+      merged_prs: 0,
+      completed_issues: 0,
+    };
     score[field]++;
     scores.set(id, score);
   }

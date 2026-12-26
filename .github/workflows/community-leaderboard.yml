@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       apply_migration:
-        description: Apply the community program schema before syncing
+        description: Apply pending community program migrations before syncing
         type: boolean
         default: false
 
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Apply community program migration
+      - name: Apply community program migrations
         if: inputs.apply_migration
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}

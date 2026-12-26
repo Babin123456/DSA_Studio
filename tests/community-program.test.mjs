@@ -4,7 +4,7 @@ import { importTrafficFixture } from "../scripts/import-analytics-fixture.mjs";
 import { collectCommunityScores } from "../scripts/sync-community-leaderboard.mjs";
 
 test("community sync reads every page and credits only merged PRs and completed issues", async () => {
-  const author = { id: 101, type: "User" };
+  const author = { id: 101, login: "past-contributor", type: "User" };
   const pages = {
     "/pulls:1": [
       { number: 1, state: "closed", merged_at: "2026-12-23T00:00:00Z", user: author },
@@ -34,7 +34,7 @@ test("community sync reads every page and credits only merged PRs and completed 
     return Response.json(pages[`${resource}:${page}`], { headers });
   };
   deepEqual(await collectCommunityScores("test", fetchPage), [
-    { github_id: 101, merged_prs: 1, completed_issues: 1 },
+    { github_id: 101, github_login: "past-contributor", merged_prs: 1, completed_issues: 1 },
   ]);
 });
 

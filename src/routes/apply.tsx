@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, BadgeCheck, CodeXml, Copy, Megaphone, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
+import { communityMembershipKey, useCommunityMembership } from "@/hooks/useCommunityMembership";
 import { cn } from "@/lib/utils";
 import {
   communityApplication,
@@ -18,7 +19,7 @@ import {
   referralCode,
   type CommunityRole,
 } from "@/lib/community";
-import { getCommunityMembership, submitCommunityApplication } from "@/lib/community.functions";
+import { submitCommunityApplication } from "@/lib/community.functions";
 
 const roleDetails = {
   ambassador: {
@@ -46,12 +47,8 @@ function ApplyPage() {
   const { role, ref } = Route.useSearch();
   const { user, isAuthenticated } = useAuth();
   const client = useQueryClient();
-  const membershipKey = ["community-membership", user?.id] as const;
-  const membership = useQuery({
-    queryKey: membershipKey,
-    queryFn: () => getCommunityMembership(),
-    enabled: isAuthenticated,
-  });
+  const membershipKey = communityMembershipKey(user?.id);
+  const membership = useCommunityMembership();
   const application = useMutation({
     mutationFn: submitCommunityApplication,
     onSuccess: (result) => {
@@ -96,8 +93,9 @@ function ApplyPage() {
                 Join the DSA Studio community
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Apply as an ambassador, a contributor, or both. You’ll receive your badge after you
-                submit with a verified GitHub account.
+                Apply as an ambassador, a contributor, or both. If you already have a merged pull
+                request or a completed issue, sign in with that GitHub account to claim your
+                contributor badge.
               </p>
             </div>
             <Button asChild variant="outline">
@@ -130,7 +128,14 @@ function ApplyPage() {
                   <Icon aria-hidden="true" className="size-5" />
                 </span>
                 <span>
-                  <span className="block font-semibold">{communityRoleLabels[value]}</span>
+                  <span className="flex flex-wrap items-center gap-2 font-semibold">
+                    {communityRoleLabels[value]}
+                    {membership.data?.roles.some((entry) => entry.role === value) && (
+                      <span className="inline-flex items-center gap-1 text-xs text-primary">
+                        <BadgeCheck aria-hidden="true" className="size-4" /> Accepted
+                      </span>
+                    )}
+                  </span>
                   <span className="mt-1 block text-sm text-muted-foreground">{description}</span>
                 </span>
               </Link>

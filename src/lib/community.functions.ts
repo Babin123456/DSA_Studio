@@ -8,10 +8,10 @@ import {
   leaderboardRequest,
 } from "@/lib/community";
 
-export const getCommunityMembership = createServerFn({ method: "GET" })
+export const resolveCommunityMembership = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase.rpc("get_community_membership");
+    const { data, error } = await context.supabase.rpc("claim_community_contributor");
     if (error) throw new Error("Unable to load your program membership.");
     return communityMembership.parse(data);
   });

@@ -8,13 +8,15 @@ Share `/apply` to invite people to either track. GitHub sign-in verifies the use
 | Issue closed as completed                             |      3 | Issue author        |
 | First-time program enrollment through a referral link |      5 | Referring member    |
 
-GitHub scoring includes existing and new activity in the upstream DSA Studio repository. Each repository item counts once. The referral is saved when the invitee first joins, even if they apply for the other role later. Opening a link or signing in alone earns zero points.
+GitHub scoring includes existing and new activity in the upstream DSA Studio repository. Each repository item counts once. The sync adds eligible GitHub contributors to the leaderboard before they join DSA Studio. A contributor can sign in from either program route using the GitHub account that earned the points. The program matches GitHub’s numeric account ID, activates the contributor badge, and issues a referral link on the same Studio account. A scored profile carries only public GitHub information until it is claimed.
+
+Use `/apply` for ambassador enrollment or to apply as a contributor before earning GitHub points. For applications, the referral is saved when the invitee first joins, even if they apply for the other role later.
 
 ## Maintainer setup
 
 1. Use the same GitHub OAuth provider and Supabase project as the existing Studio sign-in.
-2. After the branch is merged, run **Sync community leaderboard** on `main` with **Apply the community program schema before syncing** checked. This stages the specific community migration alongside the applied remote history and publishes the first score snapshot. The workflow uses the existing `SUPABASE_DB_URL`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` Actions secrets.
-3. Open `/apply` with a GitHub account, submit an application, and verify the referral link and member leaderboard. Test the referral with a second verified account that has yet to join.
+2. After the branch is merged, run **Sync community leaderboard** on `main` with **Apply pending community program migrations before syncing** checked. This applies both program migrations and backfills historical scores. The workflow uses the existing `SUPABASE_DB_URL`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` Actions secrets.
+3. Sign in at `/leaderboard` using a GitHub account with an eligible contribution. Check its existing points, contributor badge, and referral link. Use a verified account without scored activity to check the new-application flow.
 
 The workflow is scheduled twice an hour on GitHub. It publishes a new snapshot only after it can read the entire GitHub result. A failed run leaves the previous snapshot and its timestamp available. Monitor that timestamp and the workflow in Actions. Referrals update in the database at enrollment and appear when the leaderboard refreshes.
 
