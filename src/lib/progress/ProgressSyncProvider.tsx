@@ -13,6 +13,7 @@ import { AuthContext } from "../auth/auth-context";
 import {
   attachCloudProgress,
   ProgressAccessContext,
+  readGuestProgress,
   STORAGE_KEY,
   type ProgressEntry,
   type ProgressMap,
@@ -183,73 +184,93 @@ export function ProgressSyncProvider({ children }: ProgressSyncProviderProps) {
       return;
     }
 
-    // Only migrate when cloud has zero records (first sign-in scenario).
-    if (Object.keys(state.progress).length !== 0) {
-      return;
-    }
+    let cancelled = false;
 
-    const { userId: uid, repository: repo } = binding;
-
-    // Skip if already migrated for this account.
-    // The flag stores a JSON array of userIds so multiple accounts on the
-    // same browser each get their own migration record.
-    let migratedIds: string[] = [];
-    try {
-      const raw = localStorage.getItem(GUEST_MIGRATED_KEY);
-      if (raw) migratedIds = JSON.parse(raw) as string[];
-      if (!Array.isArray(migratedIds)) migratedIds = [];
-    } catch {
-      migratedIds = [];
-    }
-    if (migratedUsersRef.current.has(uid) || migratedIds.includes(uid)) return;
-
-    // Persist the migration decision before importing guest progress so a
-    // storage failure cannot cause repeated re-imports across mounts or resets.
-    try {
-      localStorage.setItem(GUEST_MIGRATED_KEY, JSON.stringify([...migratedIds, uid]));
-    } catch {
-      // Storage may be full or restricted; skip automatic import when the
-      // migration decision cannot be persisted.
-      return;
-    }
-
-    // Mark migrated in memory to prevent double-run if the effect fires again
-    // before the state reflects the enqueued patches.
-    migratedUsersRef.current.add(uid);
-
-    let guestMap: ProgressMap;
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const parsed: unknown = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
-      guestMap = parsed as ProgressMap;
-    } catch {
-      return;
-    }
-
-    for (const [problemId, entry] of Object.entries(guestMap)) {
-      if (!entry || typeof entry !== "object") continue;
-      const e = entry as ProgressEntry;
-      const board = typeof e.whiteboard === "string" ? parseWhiteboard(e.whiteboard) : null;
-      const hasDrawing = Boolean(board?.length);
-      // Skip default/empty entries — nothing worth migrating.
-      if (!e.completed && !e.bookmarked && !e.needsRevision && !e.notes?.trim() && !hasDrawing) {
-        continue;
+    void (async () => {
+      // Only migrate when cloud has zero records (first sign-in scenario).
+      if (Object.keys(state.progress).length !== 0) {
+        return;
       }
-      const patch: ProgressPatch = {};
-      if (e.completed !== undefined) patch.completed = e.completed;
-      if (e.bookmarked !== undefined) patch.bookmarked = e.bookmarked;
-      if (e.needsRevision !== undefined) patch.needsRevision = e.needsRevision;
-      if (e.notes !== undefined) patch.notes = e.notes;
-      if (hasDrawing) patch.whiteboard = e.whiteboard;
-      if (e.completedAt !== undefined) patch.completedAt = e.completedAt;
-      if (e.nextReviewAt !== undefined) patch.nextReviewAt = e.nextReviewAt;
-      if (e.interval !== undefined) patch.interval = e.interval;
-      if (e.easeFactor !== undefined) patch.easeFactor = e.easeFactor;
-      if (e.lastRevisedAt !== undefined) patch.lastRevisedAt = e.lastRevisedAt;
-      repo.patch(problemId, patch);
-    }
+
+      const { userId: uid, repository: repo } = binding;
+
+      // Skip if already migrated for this account.
+      // The flag stores a JSON array of userIds so multiple accounts on the
+      // same browser each get their own migration record.
+      let migratedIds: string[] = [];
+      try {
+        const raw = localStorage.getItem(GUEST_MIGRATED_KEY);
+        if (raw) migratedIds = JSON.parse(raw) as string[];
+        if (!Array.isArray(migratedIds)) migratedIds = [];
+      } catch {
+        migratedIds = [];
+      }
+      if (migratedUsersRef.current.has(uid) || migratedIds.includes(uid)) return;
+
+      let guestMap: ProgressMap;
+      try {
+        // Guest progress lives in IndexedDB after the #38 migration. The legacy
+        // localStorage copy is retained for recovery but may be older.
+        guestMap = await readGuestProgress();
+        if (cancelled) return;
+      } catch {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed: unknown = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return;
+          guestMap = parsed as ProgressMap;
+        } catch {
+          return;
+        }
+      }
+
+      if (cancelled) return;
+
+      // Persist the migration decision only after the guest snapshot is in
+      // hand, so an interrupted read cannot consume the one-time import.
+      // A storage failure still skips automatic import to avoid re-imports.
+      try {
+        localStorage.setItem(GUEST_MIGRATED_KEY, JSON.stringify([...migratedIds, uid]));
+      } catch {
+        // Storage may be full or restricted; skip automatic import when the
+        // migration decision cannot be persisted.
+        return;
+      }
+
+      // Mark migrated in memory to prevent double-run if the effect fires again
+      // before the state reflects the enqueued patches.
+      migratedUsersRef.current.add(uid);
+
+      if (!guestMap || Object.keys(guestMap).length === 0) return;
+
+      for (const [problemId, entry] of Object.entries(guestMap)) {
+        if (!entry || typeof entry !== "object") continue;
+        const e = entry as ProgressEntry;
+        const board = typeof e.whiteboard === "string" ? parseWhiteboard(e.whiteboard) : null;
+        const hasDrawing = Boolean(board?.length);
+        // Skip default/empty entries — nothing worth migrating.
+        if (!e.completed && !e.bookmarked && !e.needsRevision && !e.notes?.trim() && !hasDrawing) {
+          continue;
+        }
+        const patch: ProgressPatch = {};
+        if (e.completed !== undefined) patch.completed = e.completed;
+        if (e.bookmarked !== undefined) patch.bookmarked = e.bookmarked;
+        if (e.needsRevision !== undefined) patch.needsRevision = e.needsRevision;
+        if (e.notes !== undefined) patch.notes = e.notes;
+        if (hasDrawing) patch.whiteboard = e.whiteboard;
+        if (e.completedAt !== undefined) patch.completedAt = e.completedAt;
+        if (e.nextReviewAt !== undefined) patch.nextReviewAt = e.nextReviewAt;
+        if (e.interval !== undefined) patch.interval = e.interval;
+        if (e.easeFactor !== undefined) patch.easeFactor = e.easeFactor;
+        if (e.lastRevisedAt !== undefined) patch.lastRevisedAt = e.lastRevisedAt;
+        repo.patch(problemId, patch);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [state, binding]);
 
   const isGuest = !userId && auth.status !== "loading" && auth.status !== "authenticated";
