@@ -240,5 +240,40 @@ await test("recovery does not overwrite a newer version written by another tab",
   assert.equal(saved.version, 4);
 });
 
+await test("recovery does not overwrite an equal-version commit from another tab", async () => {
+  const now = 1_000_000;
+  const start = newGarden(now);
+  start.coins = 12;
+  start.plots[1] = { crop: "carrots", planted: -240 };
+  data[saveKey] = JSON.stringify({ ...start, version: 1 });
+  const growth = weather(start.epoch, now).growth;
+
+  // Tab 1 fails a write locally (reaches version 2 only in memory).
+  failWrites = true;
+  const pA = updateGarden((g) => tend(g, 0, "wheat", growth), start, true, false);
+  grantAll();
+  const rA = await pA;
+  assert.equal(rA.saved, false);
+  assert.equal(rA.garden.version, 2);
+
+  // Tab 2 saves through the normal path from version 1 and also reaches version 2.
+  failWrites = false;
+  const pB = updateGarden((g) => manage(g, 0, "build", now), start, true, false);
+  grantAll();
+  const rB = await pB;
+  assert.equal(rB.saved, true);
+  assert.equal(rB.garden.version, 2);
+
+  // Tab 1 recovers; equal stored version must be preserved rather than overwritten.
+  const pRecover = updateGarden((g) => tend(g, 1, "carrots", growth), rA.garden, true, !rA.saved);
+  grantAll();
+  const rRecover = await pRecover;
+  assert.equal(rRecover.saved, true);
+  const saved = readGarden();
+  assert.equal(saved.cities[0].level, 1);
+  assert.equal(saved.coins, 24);
+  assert.equal(saved.version, 3);
+});
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 if (failed) process.exit(1);
