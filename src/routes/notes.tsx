@@ -34,9 +34,9 @@ function NotesPage() {
   const { owner } = useProgressAccess();
   return (
     <AppShell title="Notes Library">
-      <div className="mx-auto w-full max-w-5xl space-y-5 pb-8">
-        <header className="rounded-xl border border-border/70 bg-card p-4 shadow-sm sm:p-6">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Notes Library</h1>
+      <div className="mx-auto w-full max-w-5xl space-y-6 pb-8">
+        <header className="px-1 py-2 sm:py-3">
+          <h2 className="text-fluid-2xl font-semibold tracking-tight">Notes Library</h2>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
             Keep your own notes and blackboards alongside your saved problem breakdowns.
           </p>
@@ -173,10 +173,7 @@ function SavedNotes() {
           ) : (
             <div className="grid items-start gap-4 lg:grid-cols-2">
               {shown.map(({ problem, entry, placement }) => (
-                <article
-                  key={problem.id}
-                  className="min-w-0 rounded-xl border border-border/70 bg-card p-4 shadow-sm sm:p-5"
-                >
+                <article key={problem.id} className="workspace-panel min-w-0 p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link
                       to="/topics/$slug"

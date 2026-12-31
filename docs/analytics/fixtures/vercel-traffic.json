@@ -1,0 +1,29 @@
+[
+  {
+    "window_start": "2026-12-01T00:00:00Z",
+    "window_end": "2026-12-02T00:00:00Z",
+    "dimension": "route",
+    "value": "/practice",
+    "pageviews": 20,
+    "visitors": 14,
+    "event_count": 0
+  },
+  {
+    "window_start": "2026-12-01T00:00:00Z",
+    "window_end": "2026-12-02T00:00:00Z",
+    "dimension": "route",
+    "value": "/problems",
+    "pageviews": 26,
+    "visitors": 16,
+    "event_count": 0
+  },
+  {
+    "window_start": "2026-12-02T00:00:00Z",
+    "window_end": "2026-12-03T00:00:00Z",
+    "dimension": "route",
+    "value": "/practice",
+    "pageviews": 22,
+    "visitors": 15,
+    "event_count": 0
+  }
+]

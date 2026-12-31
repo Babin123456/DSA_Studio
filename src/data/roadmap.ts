@@ -248,7 +248,7 @@ export const ROADMAP_MAP: Record<string, RoadmapEntry> = Object.fromEntries(
 
 /** Topics grouped by phase, in roadmap order */
 export const ROADMAP_BY_PHASE: Record<RoadmapPhase, RoadmapEntry[]> = {
-  Foundation:   ROADMAP.filter((e) => e.phase === "Foundation"),
+  Foundation: ROADMAP.filter((e) => e.phase === "Foundation"),
   Intermediate: ROADMAP.filter((e) => e.phase === "Intermediate"),
-  Advanced:     ROADMAP.filter((e) => e.phase === "Advanced"),
+  Advanced: ROADMAP.filter((e) => e.phase === "Advanced"),
 };

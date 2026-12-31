@@ -34,6 +34,7 @@ vi.mock("@/components/AppShell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/lib/sheets.functions", () => ({
+  deleteSheet: vi.fn(),
   listSheets: vi.fn(),
   publishSheet: vi.fn(),
   revokeSheet: vi.fn(),

@@ -11,6 +11,13 @@ export const sheetContentSchema = z.object({
   problemIds: problemIdsSchema,
 });
 
+export function availableProblemIds(ids: string[]) {
+  return [...new Set(ids)].filter((id) => catalogIds.has(id));
+}
+
+export type CopySheetResult =
+  { status: "copied"; omitted: number } | { status: "exists" } | { status: "unavailable" };
+
 export const saveSheetSchema = sheetContentSchema
   .extend({
     id: z.uuid().optional(),

@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
+  redirect,
   createRootRouteWithContext,
-  useRouter,
   useRouterState,
   HeadContent,
   Scripts,
@@ -11,11 +11,11 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting"; // neutral console reporter
+import { RootErrorScreen } from "@/components/CrashScreen";
 import { SearchProvider } from "@/lib/search-context";
 import { ThemeProvider } from "@/lib/theme";
 import { SoundscapeProvider } from "@/lib/soundscape";
-import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
+import { SidebarProvider, sidebarWidthScript, useSidebar } from "@/components/ui/sidebar";
 import { PersistentWorkspaceLayout } from "@/components/AppShell";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
@@ -23,6 +23,9 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { getCurrentUser } from "@/lib/auth/auth.functions";
 import { ProgressSyncProvider } from "@/lib/progress/ProgressSyncProvider";
+import { OfflineWorkspaceStatus } from "@/components/OfflineWorkspaceStatus";
+import { isBrowserOffline, isOfflineStudyPath } from "@/lib/offline-workspace";
+import { redactShareToken } from "@/lib/redact-share-token";
 
 function NotFoundComponent() {
   return (
@@ -46,47 +49,14 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
-  console.error(error);
-  const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
-
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
-          </a>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: ({ location }) => {
+    if (isBrowserOffline() && !isOfflineStudyPath(location.pathname)) {
+      throw redirect({ to: "/", replace: true });
+    }
+  },
   loader: async ({ location }) => {
-    if (location.pathname.startsWith("/s/")) return { user: null };
+    if (isBrowserOffline() || location.pathname.startsWith("/s/")) return { user: null };
     try {
       const user = await getCurrentUser();
 
@@ -95,49 +65,69 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       return { user: null };
     }
   },
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "DSA Studio — Practice Tracker" },
-      {
-        name: "description",
-        content:
-          "A clean workspace for structured DSA practice — track progress, revise, and master patterns.",
-      },
-      { property: "og:title", content: "DSA Studio — Practice Tracker" },
-      {
-        property: "og:description",
-        content: "Level-by-level DSA practice across graphs, DP, trees, sliding window, and more.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-    links: [
-      { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
-      },
-    ],
-    scripts: [
-      {
-        children: `try{var m=localStorage.getItem('dsa-sheet-theme');if(!m){m=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(m==='dark'){document.documentElement.classList.add('dark');}var p=localStorage.getItem('dsa-studio-theme-preset')||'clean-slate';document.documentElement.setAttribute('data-theme',p);var a=localStorage.getItem('dsa-studio-theme-artwork');var isArt=(a===null||a==='true')&&(p!=='clean-slate');document.documentElement.setAttribute('data-theme-artwork',isArt?'true':'false');}catch(e){}`,
-      },
-    ],
-  }),
+  head: ({ matches }) => {
+    const requestedPath = matches.at(-1)?.pathname ?? "/";
+    const pathname = /^\/s(?:\/|$)/i.test(requestedPath) ? "/" : requestedPath;
+    const shareUrl = new URL(pathname, "https://dsa-studio-nine.vercel.app").toString();
+    const imageUrl = new URL("/api/og-image", "https://dsa-studio-nine.vercel.app");
+    imageUrl.searchParams.set("ref", shareUrl);
+
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { title: "DSA Studio â€” Practice Tracker" },
+        {
+          name: "description",
+          content:
+            "A clean workspace for structured DSA practice with per-topic progress and revision.",
+        },
+        { property: "og:title", content: "DSA Studio â€” Practice Tracker" },
+        {
+          property: "og:description",
+          content:
+            "A clean workspace for structured DSA practice with per-topic progress and revision.",
+        },
+        { property: "og:url", content: shareUrl },
+        { property: "og:site_name", content: "DSA Studio" },
+        { property: "og:type", content: "website" },
+        { property: "og:image", content: imageUrl.toString() },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        {
+          property: "og:image:alt",
+          content: "DSA Studio â€” Track your DSA practice, topic by topic",
+        },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:image", content: imageUrl.toString() },
+      ],
+      links: [
+        { rel: "stylesheet", href: appCss },
+        { rel: "icon", href: "/favicon.png", type: "image/png" },
+        { rel: "preconnect", href: "https://fonts.googleapis.com" },
+        { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+        {
+          rel: "stylesheet",
+          href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
+        },
+      ],
+      scripts: [
+        { children: sidebarWidthScript },
+        {
+          children: `try{var m=localStorage.getItem('dsa-sheet-theme');if(!m){m=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(m==='dark'){document.documentElement.classList.add('dark');}var p=localStorage.getItem('dsa-studio-theme-preset')||'clean-slate';document.documentElement.setAttribute('data-theme',p);var a=localStorage.getItem('dsa-studio-theme-artwork');var isArt=(a===null||a==='true')&&(p!=='clean-slate');document.documentElement.setAttribute('data-theme-artwork',isArt?'true':'false');}catch(e){}`,
+        },
+      ],
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
-  errorComponent: ErrorComponent,
+  errorComponent: RootErrorScreen,
 });
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
@@ -182,13 +172,14 @@ function RootComponent() {
                   <MobileSidebarCloser />
 
                   <PersistentWorkspaceLayout>
+                    <OfflineWorkspaceStatus />
                     <Outlet />
                   </PersistentWorkspaceLayout>
 
                   <Toaster />
-                  <Analytics />
+                  <Analytics beforeSend={redactShareToken} />
 
-                  <SpeedInsights />
+                  <SpeedInsights beforeSend={redactShareToken} />
                 </SidebarProvider>
               </SearchProvider>
             </SoundscapeProvider>

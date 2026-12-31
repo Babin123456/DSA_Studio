@@ -1,3 +1,4 @@
+import type { ScenePieces } from "./spatial-pieces";
 import type { TraceCell, TraceStep } from "@/lib/visualizations/types";
 import { treeLevel } from "@/lib/visualizations/tree";
 import {
@@ -115,12 +116,18 @@ function cellLayout(model: CellModel): { position: Point; width: number; depth: 
   });
 }
 
+export function tracePieceId(label: string, index: number) {
+  return "trace:" + label + ":" + index;
+}
+
 export function drawTraceModel(
   ctx: CanvasRenderingContext2D,
   project: Projection,
   model: TraceModel,
   color: SceneColor,
+  pieces: ScenePieces,
 ) {
+  const key = (index: number) => tracePieceId(model.label, index);
   if (model.kind === "chart") {
     const baseline = -63;
     const bars = model.values.map(({ value, label }, index) => {
@@ -131,7 +138,8 @@ export function drawTraceModel(
         size: [64, height, 50],
         fill: color(label === "Quadratic" ? "--warning" : "--primary"),
       };
-      return { box, label, value, x, height };
+      const id = key(index);
+      return { box: pieces.box(id, box, project), label, value, x, height, id };
     });
     drawBoxes(
       ctx,
@@ -139,9 +147,9 @@ export function drawTraceModel(
       bars.map(({ box }) => box),
       color,
     );
-    for (const { x, height, value, label } of bars) {
-      const barTop = project([x, baseline + height, 0]);
-      const floor = project([x, baseline, 28]);
+    for (const { x, height, value, label, id } of bars) {
+      const barTop = pieces.shift(id, project([x, baseline + height, 0]));
+      const floor = pieces.shift(id, project([x, baseline, 28]));
       drawLabel(ctx, barTop.x, barTop.y - 14, String(value), color);
       drawLabel(ctx, floor.x, floor.y + 20, label, color, 15);
     }
@@ -153,7 +161,12 @@ export function drawTraceModel(
   ctx.lineWidth = 2;
   for (const [index, cell] of geometry.entries()) {
     if (model.kind === "heap" && index > 0) {
-      line(ctx, project(geometry[Math.floor((index - 1) / 2)].position), project(cell.position));
+      const parent = Math.floor((index - 1) / 2);
+      line(
+        ctx,
+        pieces.shift(key(parent), project(geometry[parent].position)),
+        pieces.shift(key(index), project(cell.position)),
+      );
     }
     if (model.kind === "chain" && index > 0) {
       const previous = geometry[index - 1];
@@ -161,8 +174,14 @@ export function drawTraceModel(
       const [nextX, nextY] = cell.position;
       const direction = Math.sign(nextX - x);
       const wraps = nextY !== y;
-      const start = project([x + (direction * previous.width) / 2, y + (wraps ? 0 : 9), z]);
-      const end = project([nextX - (direction * cell.width) / 2, nextY + (wraps ? 20 : 9), z]);
+      const start = pieces.shift(
+        key(index - 1),
+        project([x + (direction * previous.width) / 2, y + (wraps ? 0 : 9), z]),
+      );
+      const end = pieces.shift(
+        key(index),
+        project([nextX - (direction * cell.width) / 2, nextY + (wraps ? 20 : 9), z]),
+      );
       line(ctx, start, end);
       const angle = Math.atan2(end.y - start.y, end.x - start.x);
       for (const side of [-1, 1]) {
@@ -186,9 +205,12 @@ export function drawTraceModel(
       fill: cell.tone ? fill : shade(fill, 58, color("--surface")),
     };
     return {
-      box,
+      box: pieces.box(key(index), box, project),
       cell,
-      label: project([x, y + height, z + (model.kind === "stack" ? depth / 2 : 0)]),
+      label: pieces.shift(
+        key(index),
+        project([x, y + height, z + (model.kind === "stack" ? depth / 2 : 0)]),
+      ),
     };
   });
   drawBoxes(
