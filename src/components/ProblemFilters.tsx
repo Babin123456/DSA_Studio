@@ -31,7 +31,7 @@ export function ProblemFilters({
       >
         <SelectTrigger
           aria-label={label}
-          className="h-[var(--ctrl-md)] w-[calc(50%-0.25rem)] sm:w-[clamp(9.5rem,12vw,13rem)] border-border/70 bg-surface shadow-xs backdrop-blur-md text-fluid-xs"
+          className="h-[var(--ctrl-md)] w-[calc(50%-0.25rem)] sm:w-[clamp(9.5rem,12vw,13rem)] bg-card text-fluid-sm"
         >
           <SelectValue />
         </SelectTrigger>

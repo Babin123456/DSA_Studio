@@ -1,9 +1,11 @@
+import { ReviewRatings } from "./ReviewRatings";
 import { Link } from "@tanstack/react-router";
 import { Bookmark, Check, ExternalLink, Eye, RotateCcw } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DifficultyBadge } from "./DifficultyBadge";
 import { PlatformBadge } from "./PlatformBadge";
 import { ProblemNotes } from "./ProblemNotes";
+import { ProblemWhiteboard } from "./ProblemWhiteboard";
 import { hasNotes, useProgress, useProgressAccess, useProgressActions } from "@/lib/progress-store";
 import type { Problem } from "@/data/problems";
 
@@ -32,12 +34,14 @@ function VisualizationLink({ problem, visualizationId }: ProblemTableRow) {
 export function ProblemTable({
   rows,
   showNotes = false,
+  showRatings = false,
   showPattern = false,
   embedded = false,
 }: {
   rows: ProblemTableRow[];
   /** Show a short preview of each problem's notes under its title. */
   showNotes?: boolean;
+  showRatings?: boolean;
   showPattern?: boolean;
   /** Skip nested backdrop-blur when already inside a blurred accordion card. */
   embedded?: boolean;
@@ -52,12 +56,12 @@ export function ProblemTable({
       {/* Desktop table */}
       <div
         className={`hidden overflow-x-auto rounded-lg border border-border/70 shadow-xs @min-[44rem]:block ${
-          embedded ? "bg-card/70" : "bg-surface backdrop-blur-md"
+          embedded ? "bg-card/70" : "bg-card"
         }`}
       >
         <table className="w-full text-fluid-sm">
           <thead>
-            <tr className="border-b border-border/60 bg-surface-muted/80 text-left text-fluid-2xs font-medium uppercase tracking-wide text-muted-foreground">
+            <tr className="border-b border-border/60 bg-muted/60 text-left text-xs font-semibold text-muted-foreground">
               <th className="w-[clamp(2.5rem,3vw,3.5rem)] px-3 py-[clamp(0.45rem,1.1vh,0.625rem)]"></th>
               <th className="px-3 py-[clamp(0.45rem,1.1vh,0.625rem)]">Problem</th>
               <th className="w-[clamp(6rem,8vw,8.5rem)] px-3 py-[clamp(0.45rem,1.1vh,0.625rem)]">
@@ -114,6 +118,7 @@ export function ProblemTable({
                       )}
                       <div className="ml-auto flex items-center gap-2">
                         <VisualizationLink problem={problem} visualizationId={visualizationId} />
+                        <ProblemWhiteboard problemId={problem.id} problemTitle={problem.title} />
                         <ProblemNotes
                           problemId={problem.id}
                           problemTitle={problem.title}
@@ -142,6 +147,14 @@ export function ProblemTable({
                     {showPattern && pattern && (
                       <p className="mt-1 text-fluid-xs text-muted-foreground">{pattern}</p>
                     )}
+                    {showRatings && (
+                      <ReviewRatings
+                        title={problem.title}
+                        entry={entry}
+                        disabled={!ready}
+                        onRate={(rating) => progressActions.markReviewed(problem.id, rating)}
+                      />
+                    )}
                     {showNotes && hasNotes(entry?.notes) && (
                       <p className="mt-1 line-clamp-2 whitespace-pre-line text-fluid-xs text-muted-foreground">
                         {entry!.notes}
@@ -159,6 +172,7 @@ export function ProblemTable({
                       disabled={!ready}
                       onClick={() => progressActions.toggleNeedsRevision(problem.id)}
                       aria-label={`Mark ${problem.title} as needs revision`}
+                      title={rev ? "Stop scheduled reviews" : "Schedule first review for tomorrow"}
                       aria-pressed={rev}
                       className="inline-flex h-[clamp(1.5rem,2.4vh,2rem)] w-[clamp(1.5rem,2.4vh,2rem)] items-center justify-center rounded-md text-muted-foreground transition-all duration-150 hover:bg-hover hover:text-foreground hover:scale-115 active:scale-90 cursor-pointer"
                     >
@@ -201,8 +215,8 @@ export function ProblemTable({
           return (
             <div
               key={`${problem.id}-m-${i}`}
-              className={`rounded-lg border border-border/60 p-[clamp(0.625rem,1.4vh,0.875rem)] transition-all duration-200 hover:border-primary/40 hover:shadow-xs card-glass-line ${
-                embedded ? "bg-card/70" : "bg-surface backdrop-blur-md"
+              className={`rounded-lg border border-border/60 p-[clamp(0.625rem,1.4vh,0.875rem)] transition-all duration-200 hover:border-primary/40 ${
+                embedded ? "bg-card/70" : "bg-card"
               }`}
             >
               <div className="flex items-start gap-2.5">
@@ -257,6 +271,7 @@ export function ProblemTable({
                     </div>
                     <div className="flex flex-wrap items-center gap-0.5 sm:gap-1">
                       <VisualizationLink problem={problem} visualizationId={visualizationId} />
+                      <ProblemWhiteboard problemId={problem.id} problemTitle={problem.title} />
                       <ProblemNotes
                         problemId={problem.id}
                         problemTitle={problem.title}
@@ -279,11 +294,13 @@ export function ProblemTable({
                       </button>
                       <button
                         aria-label={`Mark ${problem.title} as needs revision`}
+                        title={
+                          rev ? "Stop scheduled reviews" : "Schedule first review for tomorrow"
+                        }
                         aria-pressed={rev}
                         disabled={!ready}
                         onClick={() => progressActions.toggleNeedsRevision(problem.id)}
                         className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground active:scale-95 transition-all cursor-pointer"
-                        title={rev ? "Remove from revision" : "Flag for revision"}
                       >
                         <RotateCcw
                           aria-hidden="true"
@@ -292,6 +309,14 @@ export function ProblemTable({
                       </button>
                     </div>
                   </div>
+                  {showRatings && (
+                    <ReviewRatings
+                      title={problem.title}
+                      entry={entry}
+                      disabled={!ready}
+                      onRate={(rating) => progressActions.markReviewed(problem.id, rating)}
+                    />
+                  )}
                   {showNotes && hasNotes(entry?.notes) && (
                     <p className="mt-2 line-clamp-2 whitespace-pre-line text-xs text-muted-foreground bg-surface-muted/50 rounded p-1.5 border border-border/40">
                       {entry!.notes}

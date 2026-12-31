@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ProblemFilters } from "@/components/ProblemFilters";
 import { matchesProblemFilters, type ProblemFilterValues } from "@/lib/problem-filters";
 import { getTopic, PROBLEM_MAP } from "@/data/problems";
-import { useProgress } from "@/lib/progress-store";
+import { useProgress, useProgressAccess } from "@/lib/progress-store";
 import { useGlobalSearch } from "@/lib/search-context";
 import { TopicSkeleton } from "@/components/LoadingSkeletons";
 
@@ -54,6 +54,8 @@ export const Route = createFileRoute("/topics/$slug")({
 function TopicPage() {
   const { topic } = Route.useLoaderData() as { topic: import("@/data/problems").Topic };
   const progress = useProgress();
+  const { ready, failed, repository } = useProgressAccess();
+  const progressFailed = !ready && Boolean(failed || repository?.getSnapshot().status === "error");
   const { query, setQuery } = useGlobalSearch();
 
   const [filters, setFilters] = useState<ProblemFilterValues>({});
@@ -91,6 +93,7 @@ function TopicPage() {
   }, [allLevels, progress]);
 
   const filtersActive = Boolean(query.trim() || difficulty || status || platform);
+  const waiting = Boolean(status && !ready);
 
   const filteredLevels = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -145,7 +148,7 @@ function TopicPage() {
 
   return (
     <AppShell title={topic.name}>
-      <div className="mb-[clamp(0.75rem,2vh,1.5rem)] rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,2vh,1.35rem)] shadow-sm backdrop-blur-md card-glass-line hover-lift-glow">
+      <div className="mb-[clamp(0.75rem,2vh,1.5rem)] rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,2vh,1.35rem)] shadow-sm">
         <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h2 className="text-fluid-2xl font-bold tracking-tight text-foreground break-words">
@@ -154,13 +157,29 @@ function TopicPage() {
             <p className="mt-1 max-w-2xl text-fluid-sm text-muted-foreground">
               {topic.description}
             </p>
-            <div className="mt-[clamp(0.5rem,1.4vh,1rem)] flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-              <ProgressBar value={pct} className="w-full sm:max-w-[clamp(20rem,28vw,32rem)]" />
-              <div className="text-fluid-xs font-medium text-muted-foreground shrink-0">
-                {solved} / {total} completed •{" "}
-                <span className="text-primary font-semibold">{pct}%</span>
+            {ready ? (
+              <div className="mt-[clamp(0.5rem,1.4vh,1rem)] flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                <ProgressBar value={pct} className="w-full sm:max-w-[clamp(20rem,28vw,32rem)]" />
+                <div className="text-fluid-xs font-medium text-muted-foreground shrink-0">
+                  {solved} / {total} completed •{" "}
+                  <span className="text-primary font-semibold">{pct}%</span>
+                </div>
               </div>
-            </div>
+            ) : progressFailed ? (
+              <p
+                role="alert"
+                className="mt-[clamp(0.5rem,1.4vh,1rem)] text-fluid-xs font-medium text-destructive"
+              >
+                Progress temporarily unavailable.
+              </p>
+            ) : (
+              <p
+                role="status"
+                className="mt-[clamp(0.5rem,1.4vh,1rem)] text-fluid-xs font-medium text-muted-foreground"
+              >
+                Loading progress…
+              </p>
+            )}
           </div>
 
           <TopicVisualizations topicSlug={topic.slug} />
@@ -185,7 +204,23 @@ function TopicPage() {
         )}
       </div>
 
-      {filteredLevels.length === 0 ? (
+      {waiting ? (
+        progressFailed ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-border/70 bg-surface p-4 text-sm text-destructive"
+          >
+            Your progress is temporarily unavailable. Please retry progress synchronization.
+          </p>
+        ) : (
+          <p
+            role="status"
+            className="rounded-xl border border-border/70 bg-surface p-4 text-sm text-muted-foreground"
+          >
+            Waiting for your progress to load…
+          </p>
+        )
+      ) : filteredLevels.length === 0 ? (
         <EmptyState
           title="No problems match your filters."
           action={
