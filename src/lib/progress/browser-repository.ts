@@ -19,6 +19,7 @@ const SYNC_DELAY_MS = 200;
 
 export interface BrowserProgressSnapshot extends CloudSnapshot {
   ready: boolean;
+  hasSynced: boolean;
   offline: boolean;
   storageWarning: string | null;
 }
@@ -154,6 +155,7 @@ export function createBrowserProgressRepository(options: BrowserRepositoryOption
     return {
       ...repository.getSnapshot(),
       ready,
+      hasSynced: lastSuccessfulSyncAt !== undefined,
       offline: isOffline(),
       storageWarning: getStorageWarning(),
     };
@@ -438,6 +440,7 @@ export function createBrowserProgressRepository(options: BrowserRepositoryOption
     snapshot = {
       ...repository.getSnapshot(),
       ready: false,
+      hasSynced: false,
       offline: isOffline(),
       storageWarning: null,
     };

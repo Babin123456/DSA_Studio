@@ -5,6 +5,7 @@ import {
   BarChart3,
   Folders,
   Tags,
+  CircleHelp,
   Bookmark,
   Boxes,
   BookOpenCheck,
@@ -34,6 +35,7 @@ import {
 } from "@/components/ui/dialog";
 import { ThemeSelector } from "./ThemeSelector";
 import { SoundscapeControl } from "./SoundscapeControl";
+import { MiniGames } from "./arcade/MiniGames";
 import { GitHubStarsButton } from "./GitHubStarsButton";
 import { useGlobalSearch } from "@/lib/search-context";
 import { UserMenu } from "@/components/auth/UserMenu";
@@ -53,6 +55,7 @@ const quickLinks = [
   { to: "/sheets", label: "My sheets", icon: Folders },
   { to: "/progress", label: "Progress", icon: BarChart3 },
   { to: "/pricing", label: "Pricing", icon: Tags },
+  { to: "/help", label: "Help & Contact", icon: CircleHelp },
 ] as const;
 
 const filterablePaths = new Set(["/", "/practice", "/revision", "/bookmarks", "/progress"]);
@@ -131,7 +134,7 @@ function WorkspaceSearch({ title }: { title: string }) {
       <DialogTrigger asChild>
         <Button
           variant="outline"
-          className="size-8 shrink-0 gap-2 px-0 text-muted-foreground sm:size-10 xl:w-48 xl:justify-start xl:px-2.5 2xl:w-64"
+          className="size-9 shrink-0 gap-2 px-0 text-muted-foreground xl:w-48 xl:justify-start xl:px-2.5 2xl:w-64"
           aria-label="Search workspace"
           aria-keyshortcuts={isMac ? "Meta+K /" : "Control+K /"}
         >
@@ -275,13 +278,14 @@ function WorkspaceSearch({ title }: { title: string }) {
 export function AppHeader({ title }: { title: string }) {
   return (
     <>
-      <header className="sticky top-[var(--workspace-top-inset)] z-30 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 gap-y-1.5 rounded-xl border border-border/70 bg-card p-1.5 shadow-sm backdrop-blur-xl sm:flex sm:flex-wrap sm:gap-2 sm:p-2 sm:px-3">
-        <SidebarTrigger className="size-8 shrink-0 sm:size-10 md:hidden" title="Toggle sidebar" />
-        <h1 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight sm:text-base">
+      <header className="workspace-header workspace-panel sticky top-[var(--workspace-top-inset)] z-30 mx-auto grid w-full max-w-[90rem] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 px-2.5 py-2 sm:px-3.5 @min-[40rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+        <SidebarTrigger className="size-9 shrink-0 md:hidden" title="Toggle sidebar" />
+        <h1 className="col-start-2 row-start-1 min-w-0 truncate text-base font-semibold tracking-tight">
           {title}
         </h1>
-        <div className="col-span-full row-start-2 flex min-w-0 flex-wrap items-center gap-1 max-sm:border-t max-sm:pt-1.5 sm:justify-end">
+        <div className="col-span-full row-start-2 flex min-w-0 flex-wrap items-center gap-1.5 border-t pt-2 @min-[40rem]:col-span-1 @min-[40rem]:col-start-3 @min-[40rem]:row-start-1 @min-[40rem]:justify-end @min-[40rem]:border-t-0 @min-[40rem]:pt-0">
           <WorkspaceSearch title={title} />
+          <MiniGames />
           <SoundscapeControl />
           <ThemeSelector />
           <div className="hidden xl:block">
@@ -289,7 +293,9 @@ export function AppHeader({ title }: { title: string }) {
           </div>
           <GoProLink />
         </div>
-        <UserMenu />
+        <div className="col-start-3 row-start-1 @min-[40rem]:col-start-4">
+          <UserMenu />
+        </div>
       </header>
     </>
   );

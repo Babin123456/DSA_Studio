@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(10);
+select plan(16);
 
 insert into auth.users (id, email) values
     ('00000000-0000-4000-8000-000000000101', 'published-a@example.test'),
@@ -50,6 +50,38 @@ set local role authenticated;
 select public.revoke_sheet_link('10000000-0000-4000-8000-000000000101', now());
 set local role anon;
 select is(public.read_shared_sheet('second-' || repeat('b', 48)), null::jsonb, 'Revocation invalidates the published link');
+
+-- Deleting a sheet removes its links, and only its owner can delete it.
+set local role authenticated;
+select public.publish_sheet_link('10000000-0000-4000-8000-000000000101', now(),
+    encode(sha256(convert_to('third-' || repeat('c', 48), 'UTF8')), 'hex'));
+insert into public.sheets (id, owner_id, title) values
+    ('10000000-0000-4000-8000-000000000102', '00000000-0000-4000-8000-000000000101', 'Unpublished');
+
+set local "request.jwt.claim.sub" = '00000000-0000-4000-8000-000000000102';
+with deleted as (
+    delete from public.sheets where id = '10000000-0000-4000-8000-000000000101' returning id
+)
+select is((select count(*) from deleted), 0::bigint, 'Another user cannot delete a published sheet');
+set local role anon;
+select is(public.read_shared_sheet('third-' || repeat('c', 48)) ->> 'title', 'Private edited title', 'A rejected deletion leaves the link working');
+
+set local role authenticated;
+set local "request.jwt.claim.sub" = '00000000-0000-4000-8000-000000000101';
+with deleted as (
+    delete from public.sheets where id = '10000000-0000-4000-8000-000000000102' returning id
+)
+select is((select count(*) from deleted), 1::bigint, 'The owner can delete a draft');
+with deleted as (
+    delete from public.sheets where id = '10000000-0000-4000-8000-000000000101' returning id
+)
+select is((select count(*) from deleted), 1::bigint, 'The owner can delete a published sheet');
+set local role anon;
+select is(public.read_shared_sheet('third-' || repeat('c', 48)), null::jsonb, 'Deleting a sheet invalidates its link');
 reset role;
+select is(
+    (select count(*) from public.sheet_share_links where sheet_id = '10000000-0000-4000-8000-000000000101'),
+    0::bigint, 'Deleting a sheet removes its stored links'
+);
 select * from finish();
 rollback;

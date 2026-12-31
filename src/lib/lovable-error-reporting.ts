@@ -1,10 +1,7 @@
 // Neutral error reporter — no Lovable dependency.
 // Reports errors to the browser console only; compatible with the same
 // call-site signature used across the app.
-export function reportLovableError(
-  error: unknown,
-  context: Record<string, unknown> = {},
-) {
+export function reportLovableError(error: unknown, context: Record<string, unknown> = {}) {
   if (typeof error === "undefined") return;
   const message =
     error instanceof Response

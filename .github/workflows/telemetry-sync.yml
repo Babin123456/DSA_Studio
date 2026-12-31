@@ -1,0 +1,120 @@
+name: Sync Telemetry CSVs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/telemetry-sync.yml"
+      - "scripts/deploy-telemetry-migrations.sh"
+      - "scripts/sync-telemetry.mjs"
+      - "src/lib/telemetry/**"
+      - "supabase/migrations/*_telemetry*.sql"
+      - "supabase/migrations/*_add_vercel_speed_insights.sql"
+      - "supabase/migrations/*_create_referral_analytics.sql"
+
+  schedule:
+    - cron: "17,47 * * * *"
+
+  workflow_dispatch:
+    inputs:
+      apply_migrations:
+        description: Apply pending Supabase telemetry migrations before syncing
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: telemetry-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync GitHub and Vercel to Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check Supabase sync credentials
+        id: credentials
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [[ -n "$SUPABASE_URL" && -n "$SUPABASE_SERVICE_ROLE_KEY" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+            echo "::error::Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to sync telemetry."
+            exit 1
+          else
+            echo "::notice::Scheduled sync skipped until Supabase credentials are configured."
+          fi
+
+      - name: Checkout repository
+        if: steps.credentials.outputs.ready == 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        if: steps.credentials.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Supabase CLI
+        if: steps.credentials.outputs.ready == 'true' && (github.event_name == 'push' || inputs.apply_migrations)
+        run: npm install -g supabase@3.5.0
+
+      - name: Apply pending Supabase telemetry migrations
+        id: migrations
+        if: steps.credentials.outputs.ready == 'true' && (github.event_name == 'push' || inputs.apply_migrations)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash scripts/deploy-telemetry-migrations.sh
+
+      - name: Install dependencies
+        if: steps.credentials.outputs.ready == 'true' && steps.migrations.outcome != 'failure'
+        run: npm ci
+
+      - name: Sync GitHub and Vercel analytics and publish CSVs
+        id: telemetry
+        if: steps.credentials.outputs.ready == 'true' && steps.migrations.outcome != 'failure'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TELEMETRY_STORAGE_PROVIDER: ${{ vars.TELEMETRY_STORAGE_PROVIDER || 'supabase' }}
+          TELEMETRY_SUPABASE_BUCKET: ${{ vars.TELEMETRY_SUPABASE_BUCKET || 'telemetry-csvs' }}
+          TELEMETRY_STORAGE_PREFIX: ${{ vars.TELEMETRY_STORAGE_PREFIX || 'latest' }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+        run: node --experimental-strip-types scripts/sync-telemetry.mjs
+
+      - name: Report skipped telemetry sync
+        if: always() && (steps.credentials.outputs.ready != 'true' || steps.migrations.outcome == 'failure' || steps.telemetry.outcome == 'skipped')
+        env:
+          CREDENTIALS_READY: ${{ steps.credentials.outputs.ready }}
+          MIGRATIONS_OUTCOME: ${{ steps.migrations.outcome }}
+          TELEMETRY_OUTCOME: ${{ steps.telemetry.outcome }}
+        run: |
+          {
+            echo "## Telemetry Sync"
+            echo ""
+
+            if [[ "$CREDENTIALS_READY" != "true" ]]; then
+              echo "- **Collection:** Skipped — Supabase credentials unavailable."
+            elif [[ "$MIGRATIONS_OUTCOME" == "failure" ]]; then
+              echo "- **Collection:** Skipped — Supabase migrations failed."
+            elif [[ "$TELEMETRY_OUTCOME" == "skipped" ]]; then
+              echo "- **Collection:** Skipped — a required workflow step did not complete."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
