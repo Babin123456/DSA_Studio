@@ -34,6 +34,16 @@ export const Route = createFileRoute("/auth/callback")({
         }
 
         function redirectToLogin(error: string) {
+          if (url.searchParams.get("flow") === "community-github") {
+            const community = new URL(next, url.origin);
+            if (community.pathname === "/apply" || community.pathname === "/leaderboard") {
+              community.searchParams.set(
+                "githubLink",
+                error === "oauth_cancelled" ? "cancelled" : "failed",
+              );
+              return redirectTo(community.pathname + community.search);
+            }
+          }
           const params = new URLSearchParams({
             error,
             next,

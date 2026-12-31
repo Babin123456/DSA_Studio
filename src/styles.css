@@ -56,6 +56,9 @@
   --color-warning: var(--warning);
   --color-gold: var(--gold);
 
+  --shadow-menu: 0 4px 8px -4px rgb(0 0 0 / 0.15), 0 12px 24px -8px rgb(0 0 0 / 0.2);
+  --shadow-dialog: 0 20px 48px -12px rgb(0 0 0 / 0.35);
+
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -74,20 +77,20 @@
 :root {
   --radius: 0.5rem;
 
-  /* 2D Fluid Typography & Control Sizing Tokens (scales smoothly with both vw & vh) */
-  --fs-2xs: clamp(0.625rem, calc(0.48rem + 0.14vw + 0.14vh), 0.78rem);
-  --fs-xs: clamp(0.75rem, calc(0.56rem + 0.18vw + 0.18vh), 0.925rem);
-  --fs-sm: clamp(0.84rem, calc(0.62rem + 0.22vw + 0.2vh), 1.05rem);
-  --fs-base: clamp(0.95rem, calc(0.68rem + 0.26vw + 0.24vh), 1.2rem);
-  --fs-lg: clamp(1.08rem, calc(0.74rem + 0.32vw + 0.28vh), 1.38rem);
-  --fs-xl: clamp(1.2rem, calc(0.8rem + 0.42vw + 0.35vh), 1.65rem);
-  --fs-2xl: clamp(1.35rem, calc(0.85rem + 0.55vw + 0.45vh), 2.15rem);
+  /* Stable UI sizes. Reading and control sizes stay consistent as windows resize. */
+  --fs-2xs: 0.75rem;
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-base: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: clamp(1.625rem, 1.425rem + 0.8vw, 2rem);
 
-  --icon-xs: clamp(0.75rem, calc(0.56rem + 0.15vw + 0.15vh), 0.95rem);
-  --icon-sm: clamp(0.9rem, calc(0.65rem + 0.2vw + 0.18vh), 1.15rem);
-  --icon-md: clamp(1.05rem, calc(0.75rem + 0.22vw + 0.2vh), 1.3rem);
-  --ctrl-sm: clamp(1.85rem, calc(1.35rem + 0.22vw + 0.42vh), 2.35rem);
-  --ctrl-md: clamp(2.15rem, calc(1.6rem + 0.25vw + 0.48vh), 2.75rem);
+  --icon-xs: 0.875rem;
+  --icon-sm: 1rem;
+  --icon-md: 1.25rem;
+  --ctrl-sm: 2.25rem;
+  --ctrl-md: 2.5rem;
   --workspace-top-inset: 0.375rem;
   --header-h: clamp(3rem, calc(2.25rem + 0.3vw + 0.75vh), 4rem);
 
@@ -97,7 +100,7 @@
 
   --theme-panel-opacity: 1;
   --surface-hue: 242;
-  --surface: oklch(0.96 0.014 var(--surface-hue) / var(--theme-panel-opacity));
+  --surface: oklch(0.987 0.004 var(--surface-hue) / var(--theme-panel-opacity));
   --surface-muted: color-mix(in oklab, var(--surface), var(--card));
   --hover: oklch(0.955 0.008 247);
 
@@ -162,7 +165,7 @@
   --background: oklch(0.19 0.03 265); /* #0F172A */
   --foreground: oklch(0.965 0.005 247);
 
-  --surface: oklch(0.285 0.023 var(--surface-hue) / var(--theme-panel-opacity));
+  --surface: oklch(0.245 0.018 var(--surface-hue) / var(--theme-panel-opacity));
   --surface-muted: color-mix(in oklab, var(--surface), var(--card));
   --hover: oklch(0.275 0.03 265);
 
@@ -216,7 +219,7 @@
   --sidebar-ring: oklch(0.62 0.18 271);
 }
 
-/* Atmospheric Theme Glassmorphism Enhancement */
+/* Surface contrast over optional background artwork. */
 [data-theme-artwork="true"] {
   --background: oklch(0.985 0.003 247 / 0.5);
   --card: oklch(1 0 0 / 0.96);
@@ -238,11 +241,148 @@
 
 /* Dynamic Theme Presets & Accents */
 
+/* Clean Slate uses muted forest, amber, and clay from the Studio mark. */
+:is(html[data-theme="clean-slate"], .clean-slate-preview) {
+  --clean-slate-canvas: #fff;
+  --studio-forest: #416a4d;
+  --studio-amber: #905e2d;
+  --studio-clay: #9c574b;
+  --preview-panel: #f5f5f5;
+  --preview-line: #d9d9d9;
+  --studio-stripe: linear-gradient(
+    to right,
+    var(--studio-forest) 0 33.333%,
+    var(--studio-amber) 33.333% 66.667%,
+    var(--studio-clay) 66.667% 100%
+  );
+}
+
+:is(html.dark[data-theme="clean-slate"], .dark .clean-slate-preview) {
+  --clean-slate-canvas: #000;
+  --studio-forest: #a7d6b0;
+  --studio-amber: #edc183;
+  --studio-clay: #f0ada1;
+  --preview-panel: #141414;
+  --preview-line: #353535;
+}
+
+html[data-theme="clean-slate"] {
+  --canvas: var(--clean-slate-canvas);
+  --background: var(--canvas);
+  --foreground: #202020;
+  --surface: rgb(248 248 248 / var(--theme-panel-opacity));
+  --hover: #f3f3f3;
+  --card: #fff;
+  --popover: #fff;
+  --primary: var(--studio-forest);
+  --primary-foreground: #fff;
+  --primary-soft: #edf5ee;
+  --secondary: #f1f1f1;
+  --secondary-foreground: #333;
+  --muted: #f2f2f2;
+  --muted-foreground: #5b5b5b;
+  --accent: var(--primary-soft);
+  --accent-foreground: #2b4934;
+  --border: #dedede;
+  --sidebar: #fafafa;
+  --sidebar-accent-foreground: var(--accent-foreground);
+
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --destructive-foreground: var(--primary-foreground);
+  --input: var(--border);
+  --ring: var(--primary);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+html.dark[data-theme="clean-slate"] {
+  --foreground: #f5f5f5;
+  --surface: rgb(17 17 17 / var(--theme-panel-opacity));
+  --hover: #202020;
+  --card: #0d0d0d;
+  --popover: #161616;
+  --primary-foreground: #101010;
+  --primary-soft: #193022;
+  --secondary: #202020;
+  --secondary-foreground: #e5e5e5;
+  --muted: #1a1a1a;
+  --muted-foreground: #ababab;
+  --accent-foreground: #cfe9d4;
+  --destructive-foreground: #201713;
+  --border: #303030;
+  --sidebar: #0a0a0a;
+}
+
+.clean-slate-preview {
+  background-color: var(--clean-slate-canvas);
+  background-image: var(--studio-stripe);
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: 100% 0.1875rem;
+}
+
+.clean-slate-preview-window {
+  display: grid;
+  grid-template-columns: 1fr 2.5fr;
+  grid-template-rows: 0.5rem 1.25rem;
+  gap: 0.25rem;
+  inline-size: 66%;
+  padding: 0.25rem;
+  border: 1px solid var(--preview-line);
+  border-radius: 0.375rem;
+}
+
+.clean-slate-preview-window span {
+  border-radius: 0.125rem;
+  background: var(--preview-panel);
+  box-shadow: inset 0 0 0 1px var(--preview-line);
+}
+
+.clean-slate-preview-window span:first-child {
+  grid-row: span 2;
+}
+
+.clean-slate-preview-window span:last-child {
+  border-inline-start: 2px solid var(--studio-forest);
+}
+
+html[data-theme="clean-slate"] .workspace-header {
+  background-image: var(--studio-stripe);
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: 4.5rem 2px;
+}
+
+html[data-theme="clean-slate"] [data-studio-accent="forest"] {
+  --studio-accent: var(--studio-forest);
+}
+
+html[data-theme="clean-slate"] [data-studio-accent="amber"] {
+  --studio-accent: var(--studio-amber);
+}
+
+html[data-theme="clean-slate"] [data-studio-accent="clay"] {
+  --studio-accent: var(--studio-clay);
+}
+
+html[data-theme="clean-slate"] nav[data-studio-accent] [data-sidebar="menu-button"] > svg {
+  color: var(--studio-accent);
+}
+
+html[data-theme="clean-slate"] .studio-accent-panel[data-studio-accent] {
+  border-inline-start: 3px solid var(--studio-accent);
+}
+
 /* Copper Canyon */
 html[data-theme="cozy-room"],
 [data-theme="cozy-room"] {
   --theme-hue: 32;
-  --surface-hue: 13;
+  --surface-hue: 32;
   --primary: oklch(0.48 0.12 177);
   --primary-foreground: oklch(0.99 0 0);
   --primary-soft: oklch(0.94 0.04 170);
@@ -271,7 +411,7 @@ html[data-theme="cozy-room"].dark,
 html[data-theme="greenhouse-studio"],
 [data-theme="greenhouse-studio"] {
   --theme-hue: 152;
-  --surface-hue: 180;
+  --surface-hue: 152;
   --primary: oklch(0.5 0.15 152);
   --primary-foreground: oklch(0.99 0 0);
   --primary-soft: oklch(0.94 0.04 152);
@@ -300,7 +440,7 @@ html[data-theme="greenhouse-studio"].dark,
 html[data-theme="mountain-observatory"],
 [data-theme="mountain-observatory"] {
   --theme-hue: 250;
-  --surface-hue: 280;
+  --surface-hue: 258;
   --primary: oklch(0.52 0.18 245);
   --primary-foreground: oklch(0.99 0 0);
   --primary-soft: oklch(0.94 0.04 245);
@@ -336,12 +476,22 @@ html:is(
   [data-theme="greenhouse-studio"],
   [data-theme="mountain-observatory"]
 ) {
+  --surface: oklch(0.975 0.01 var(--surface-hue) / var(--theme-panel-opacity));
   --canvas: oklch(0.965 0.014 var(--theme-hue));
   --background: oklch(0.975 0.014 var(--theme-hue) / var(--theme-panel-opacity));
   --card: oklch(0.99 0.008 var(--theme-hue) / var(--theme-panel-opacity));
   --sidebar: var(--card);
   --popover: oklch(0.992 0.009 var(--theme-hue));
   --border: oklch(0.88 0.022 var(--theme-hue));
+  --foreground: oklch(0.23 0.022 var(--surface-hue));
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --hover: oklch(0.95 0.016 var(--surface-hue));
+  --muted-foreground: oklch(0.46 0.026 var(--surface-hue));
+  --secondary-foreground: var(--foreground);
+  --input: var(--border);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-border: var(--border);
   --accent: var(--primary-soft);
   --accent-foreground: var(--sidebar-accent-foreground);
   --muted: var(--secondary);
@@ -352,33 +502,27 @@ html.dark:is(
     [data-theme="greenhouse-studio"],
     [data-theme="mountain-observatory"]
   ) {
+  --surface: oklch(0.245 0.017 var(--surface-hue) / var(--theme-panel-opacity));
   --canvas: oklch(0.145 0.023 var(--theme-hue));
   --background: oklch(0.18 0.025 var(--theme-hue) / var(--theme-panel-opacity));
   --card: oklch(0.21 0.024 var(--theme-hue) / var(--theme-panel-opacity));
   --sidebar: oklch(0.188 0.024 var(--theme-hue) / var(--theme-panel-opacity));
   --popover: oklch(0.22 0.026 var(--theme-hue));
   --border: oklch(0.34 0.03 var(--theme-hue));
+  --foreground: oklch(0.965 0.008 var(--surface-hue));
+  --hover: oklch(0.29 0.021 var(--surface-hue));
+  --muted-foreground: oklch(0.76 0.021 var(--surface-hue));
   --muted: var(--secondary);
 }
 
-html[data-theme-artwork="true"]:is(
-    [data-theme="cozy-room"],
-    [data-theme="greenhouse-studio"],
-    [data-theme="mountain-observatory"]
-  ) {
+html[data-theme-artwork="true"] {
   --theme-panel-opacity: 0.96;
 }
 
-.go-pro-button,
 .lab-focus-cell {
   border-color: var(--attention);
   background: var(--attention-soft);
   color: var(--attention-foreground);
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--attention) 20%, transparent);
-}
-
-.go-pro-button:hover {
-  background: color-mix(in oklab, var(--attention-soft) 85%, var(--attention));
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -394,24 +538,24 @@ html[data-theme-artwork="true"]:is(
   }
 }
 
-/* Glass panel blur for cards, sidebar, and popovers */
+/* Soften artwork behind translucent surfaces. */
+.workspace-artwork-veil {
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.04) 65%);
+}
+
+.dark .workspace-artwork-veil {
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.38), rgb(0 0 0 / 0.18) 65%);
+}
+
 [data-theme-artwork="true"] .bg-card,
-[data-theme-artwork="true"] [data-sidebar="sidebar"],
 [data-theme-artwork="true"] .bg-surface,
 [data-theme-artwork="true"] .bg-popover {
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
 
-/* Modals and dialog overlays should always have solid high-contrast surfaces */
-[role="dialog"] {
-  background-color: #ffffff;
-  color: oklch(0.205 0.04 265);
-}
-
-.dark [role="dialog"] {
-  background-color: var(--surface);
-  color: oklch(0.965 0.005 247);
+[data-theme-artwork="true"] [data-sidebar="sidebar"] {
+  background-color: var(--popover);
 }
 
 @layer base {
@@ -428,15 +572,122 @@ html[data-theme-artwork="true"]:is(
     text-rendering: optimizeLegibility;
   }
 
-  /* Softer, more compact focus rings */
   :focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 40%, transparent);
-    border-radius: calc(var(--radius) - 2px);
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  :target {
+    scroll-margin-block-start: 8rem;
   }
 }
 
-/* Custom Modern Scrollbars across the whole site & sidebar */
+/* Workspace spacing and panel surfaces. */
+html {
+  color-scheme: light;
+  --workspace-panel-shadow: 0 1px 2px rgb(0 0 0 / 0.035), 0 6px 18px rgb(0 0 0 / 0.035);
+  --workspace-menu-shadow: 0 8px 20px rgb(0 0 0 / 0.08), 0 20px 56px rgb(0 0 0 / 0.12);
+}
+
+html.dark {
+  color-scheme: dark;
+  --workspace-panel-shadow: inset 0 1px rgb(255 255 255 / 0.04), 0 4px 18px rgb(0 0 0 / 0.26);
+  --workspace-menu-shadow: 0 8px 24px rgb(0 0 0 / 0.45), 0 24px 64px rgb(0 0 0 / 0.5);
+}
+
+.workspace-main {
+  padding: 1rem 0 0;
+}
+
+@media (width >= 48rem) {
+  .workspace-main {
+    padding-top: 1.5rem;
+  }
+}
+
+.workspace-panel {
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  border-radius: calc(var(--radius) + 6px);
+  box-shadow: var(--workspace-panel-shadow);
+}
+
+:is([data-sidebar="sidebar"], .studio-accent-panel) {
+  box-shadow: var(--workspace-panel-shadow);
+}
+
+.theme-library {
+  box-shadow: var(--workspace-menu-shadow);
+}
+
+.workspace-hero-graphic {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 1.5rem;
+  inline-size: 9rem;
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  border: 1px solid var(--border);
+  border-radius: 1.125rem;
+  background-color: var(--surface);
+  background-image: radial-gradient(var(--border) 0.7px, transparent 0.7px);
+  background-size: 12px 12px;
+}
+
+.workspace-hero-graphic::before,
+.workspace-hero-graphic::after {
+  position: absolute;
+  inset: 50% auto auto 28%;
+  inline-size: 52%;
+  border-block-start: 1px solid var(--muted-foreground);
+  opacity: 0.5;
+  transform-origin: left;
+  rotate: -28deg;
+  content: "";
+}
+
+.workspace-hero-graphic::after {
+  rotate: 28deg;
+}
+
+.workspace-hero-graphic span {
+  position: absolute;
+  z-index: 1;
+  inset: 50% auto auto 28%;
+  inline-size: 1rem;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--node-color, var(--primary));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--node-color, var(--primary)) 18%, transparent);
+}
+
+.workspace-hero-graphic span:nth-child(2) {
+  --node-color: var(--studio-amber, var(--warning));
+
+  inset: 26% auto auto 74%;
+}
+
+.workspace-hero-graphic span:nth-child(3) {
+  --node-color: var(--studio-clay, var(--muted-foreground));
+
+  inset: 74% auto auto 74%;
+}
+
+html[data-theme="clean-slate"] .studio-accent-panel .studio-accent-icon {
+  color: var(--studio-accent);
+  background-color: color-mix(in oklab, var(--studio-accent) 12%, var(--card));
+}
+
+@media (pointer: coarse) {
+  .workspace-header :is(button, a) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
+/* Scrollbars */
 *,
 *::before,
 *::after {
@@ -473,7 +724,7 @@ html[data-theme-artwork="true"]:is(
   background: color-mix(in oklab, var(--primary) 70%, transparent);
 }
 
-/* Remove ugly Windows stepper arrows */
+/* Hide scrollbar buttons where the browser exposes them. */
 *::-webkit-scrollbar-button,
 ::-webkit-scrollbar-button {
   display: none !important;
@@ -486,7 +737,7 @@ html[data-theme-artwork="true"]:is(
   background: transparent;
 }
 
-/* Ultra-sleek sidebar specific scrollbar */
+/* Sidebar scrollbar */
 [data-sidebar="content"],
 [data-sidebar="content"] * {
   scrollbar-width: thin;
@@ -515,9 +766,7 @@ html[data-theme-artwork="true"]:is(
   background: color-mix(in oklab, var(--sidebar-foreground) 45%, transparent);
 }
 
-/* ==========================================================================
-   Soothing Premium Motion & Reduced-Motion Accessibility
-   ========================================================================== */
+/* Reduced motion */
 
 /* Respect User Reduced Motion Preference */
 @media (prefers-reduced-motion: reduce) {
@@ -531,7 +780,7 @@ html[data-theme-artwork="true"]:is(
   }
 }
 
-/* Subtle, soothing interactive card hover lift */
+/* Hover feedback for linked cards */
 .hover-lift {
   transition:
     transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
@@ -541,20 +790,6 @@ html[data-theme-artwork="true"]:is(
 
 .hover-lift:hover {
   transform: translateY(-2px);
-}
-
-/* Premium ambient glow on hover */
-.hover-lift-glow {
-  transition:
-    transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.2s ease;
-}
-
-.hover-lift-glow:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 25px -5px color-mix(in oklab, var(--primary) 10%, transparent);
-  border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
 }
 
 /* ==========================================================================
@@ -592,6 +827,29 @@ html[data-theme-artwork="true"]:is(
   }
 }
 
+.workspace-sidebar-width {
+  --sidebar-share: 25%;
+  width: min(40vw, var(--preferred-sidebar-width, clamp(220px, var(--sidebar-share), 420px)));
+}
+
+@media (width >= 64rem) {
+  .workspace-sidebar-width {
+    --sidebar-share: 22%;
+  }
+}
+
+@media (width >= 80rem) {
+  .workspace-sidebar-width {
+    --sidebar-share: 20%;
+  }
+}
+
+@media (width >= 96rem) {
+  .workspace-sidebar-width {
+    --sidebar-share: 18%;
+  }
+}
+
 .animate-fade-in-up {
   animation: fadeInUp 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -607,32 +865,6 @@ html[data-theme-artwork="true"]:is(
 }
 .stagger-4 {
   animation-delay: 160ms;
-}
-
-/* ==========================================================================
-   Luminous Lines & Structural Hairline Accents
-   ========================================================================== */
-
-/* Luminous Top-Edge Line for Glass Cards */
-.card-glass-line {
-  position: relative;
-  overflow: hidden;
-}
-
-.card-glass-line::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    color-mix(in oklab, var(--foreground) 16%, transparent) 50%,
-    transparent 100%
-  );
-  pointer-events: none;
-  z-index: 2;
 }
 
 /* Hairline gradient accent divider */
@@ -1140,4 +1372,15 @@ body {
     100% 100%,
     24px 24px,
     24px 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.lesson-presentation, .lesson-compare-panel, .lesson-spatial-canvas, .arcade),
+  :is(.lesson-presentation, .lesson-compare-panel, .arcade) *,
+  :is(.lesson-presentation, .lesson-compare-panel, .arcade) *::before,
+  :is(.lesson-presentation, .lesson-compare-panel, .arcade) *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,6 +1,5 @@
-import type { ProgressEntry, ProgressMap } from "../progress-store";
 import type { OfflineQueue, ProgressOperation } from "./offline-queue";
-import type { ProgressPatch, ProgressRecord } from "./progress.types";
+import type { ProgressEntry, ProgressMap, ProgressPatch, ProgressRecord } from "./progress.types";
 
 export type PatchOperation = Extract<ProgressOperation, { kind: "patch" }>;
 export type ResetOperation = Extract<ProgressOperation, { kind: "reset" }>;

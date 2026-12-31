@@ -40,7 +40,12 @@ export async function collectVercelSpeedInsights({
 }): Promise<CollectedDataset> {
   const dataset = { dataset: "vercel_speed_insights", source: "vercel" } as const;
   if (!projectId || !ownerId) {
-    return { ...dataset, status: "skipped", rows: [], note: "Speed Insights requires a resolved Vercel project and owner." };
+    return {
+      ...dataset,
+      status: "skipped",
+      rows: [],
+      note: "Speed Insights requires a resolved Vercel project and owner.",
+    };
   }
 
   const start = new Date(now);
@@ -48,50 +53,63 @@ export async function collectVercelSpeedInsights({
   start.setUTCDate(start.getUTCDate() - 6);
   const startTime = start.toISOString();
   const endTime = now.toISOString();
-  const reports = await Promise.all(SPEED_INSIGHTS_METRICS.map(async ([metricName, unit]) => {
-    const metric = `vercel.speed_insights.${metricName}`;
-    const response = await query({
-      scope: { type: "project", ownerId, projectIds: [projectId] },
-      metric,
-      aggregation: "p75",
-      filter: "environment eq 'production'",
-      granularity: { days: 1 },
-      limit: 10,
-      startTime,
-      endTime,
-    });
-    if (!response.ok) return { error: `${metricName}: ${response.message}` };
-
-    if (!isRecord(response.data)) return { error: `Invalid Speed Insights response for ${metricName}.` };
-    const { data, summary } = response.data;
-    if (data === undefined && Array.isArray(summary) && summary.length === 0) return { rows: [] };
-    if (!Array.isArray(data)) return { error: `Invalid Speed Insights series for ${metricName}.` };
-
-    const rows: Record<string, unknown>[] = [];
-    for (const bucket of data) {
-      if (!isRecord(bucket) || typeof bucket.timestamp !== "string" || !Number.isFinite(Date.parse(bucket.timestamp))) {
-        return { error: `Invalid Speed Insights timestamp for ${metricName}.` };
-      }
-      const sample = readP75(bucket, metric);
-      if (sample === null) continue;
-      const value = typeof sample === "string" && sample.trim() ? Number(sample) : sample;
-      if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-        return { error: `Invalid Speed Insights value for ${metricName}.` };
-      }
-      rows.push({
-        bucket_start: new Date(bucket.timestamp).toISOString(),
-        window_start: startTime,
-        window_end: endTime,
+  const reports = await Promise.all(
+    SPEED_INSIGHTS_METRICS.map(async ([metricName, unit]) => {
+      const metric = `vercel.speed_insights.${metricName}`;
+      const response = await query({
+        scope: { type: "project", ownerId, projectIds: [projectId] },
         metric,
         aggregation: "p75",
-        value,
-        unit,
+        filter: "environment eq 'production'",
+        granularity: { days: 1 },
+        limit: 10,
+        startTime,
+        endTime,
       });
-    }
-    return { rows };
-  }));
+      if (!response.ok) return { error: `${metricName}: ${response.message}` };
 
-  const errors = reports.flatMap((report) => report.error ? [report.error] : []);
+      if (!isRecord(response.data))
+        return { error: `Invalid Speed Insights response for ${metricName}.` };
+      const { data, summary } = response.data;
+      if (data === undefined && Array.isArray(summary) && summary.length === 0) return { rows: [] };
+      if (!Array.isArray(data))
+        return { error: `Invalid Speed Insights series for ${metricName}.` };
+
+      const rows: Record<string, unknown>[] = [];
+      for (const bucket of data) {
+        if (
+          !isRecord(bucket) ||
+          typeof bucket.timestamp !== "string" ||
+          !Number.isFinite(Date.parse(bucket.timestamp))
+        ) {
+          return { error: `Invalid Speed Insights timestamp for ${metricName}.` };
+        }
+        const sample = readP75(bucket, metric);
+        if (sample === null) continue;
+        const value = typeof sample === "string" && sample.trim() ? Number(sample) : sample;
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+          return { error: `Invalid Speed Insights value for ${metricName}.` };
+        }
+        rows.push({
+          bucket_start: new Date(bucket.timestamp).toISOString(),
+          window_start: startTime,
+          window_end: endTime,
+          metric,
+          aggregation: "p75",
+          value,
+          unit,
+        });
+      }
+      return { rows };
+    }),
+  );
+
+  const errors = reports.flatMap((report) => (report.error ? [report.error] : []));
   if (errors.length > 0) return { ...dataset, status: "error", rows: [], note: errors.join("; ") };
-  return { ...dataset, status: "ok", rows: reports.flatMap((report) => report.rows ?? []), note: "" };
+  return {
+    ...dataset,
+    status: "ok",
+    rows: reports.flatMap((report) => report.rows ?? []),
+    note: "",
+  };
 }

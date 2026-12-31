@@ -4,7 +4,6 @@ import {
   Link,
   redirect,
   createRootRouteWithContext,
-  useRouter,
   useRouterState,
   HeadContent,
   Scripts,
@@ -12,11 +11,11 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting"; // neutral console reporter
+import { RootErrorScreen } from "@/components/CrashScreen";
 import { SearchProvider } from "@/lib/search-context";
 import { ThemeProvider } from "@/lib/theme";
 import { SoundscapeProvider } from "@/lib/soundscape";
-import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
+import { SidebarProvider, sidebarWidthScript, useSidebar } from "@/components/ui/sidebar";
 import { PersistentWorkspaceLayout } from "@/components/AppShell";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
@@ -26,6 +25,7 @@ import { getCurrentUser } from "@/lib/auth/auth.functions";
 import { ProgressSyncProvider } from "@/lib/progress/ProgressSyncProvider";
 import { OfflineWorkspaceStatus } from "@/components/OfflineWorkspaceStatus";
 import { isBrowserOffline, isOfflineStudyPath } from "@/lib/offline-workspace";
+import { redactShareToken } from "@/lib/redact-share-token";
 
 function NotFoundComponent() {
   return (
@@ -43,44 +43,6 @@ function NotFoundComponent() {
           >
             Go home
           </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
-  console.error(error);
-  const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
-
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
-          </a>
         </div>
       </div>
     </div>
@@ -114,13 +76,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       meta: [
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1" },
-        { title: "DSA Studio — Practice Tracker" },
+        { title: "DSA Studio â€” Practice Tracker" },
         {
           name: "description",
           content:
             "A clean workspace for structured DSA practice with per-topic progress and revision.",
         },
-        { property: "og:title", content: "DSA Studio — Practice Tracker" },
+        { property: "og:title", content: "DSA Studio â€” Practice Tracker" },
         {
           property: "og:description",
           content:
@@ -134,7 +96,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { property: "og:image:height", content: "630" },
         {
           property: "og:image:alt",
-          content: "DSA Studio — Track your DSA practice, topic by topic",
+          content: "DSA Studio â€” Track your DSA practice, topic by topic",
         },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:image", content: imageUrl.toString() },
@@ -150,6 +112,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         },
       ],
       scripts: [
+        { children: sidebarWidthScript },
         {
           children: `try{var m=localStorage.getItem('dsa-sheet-theme');if(!m){m=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(m==='dark'){document.documentElement.classList.add('dark');}var p=localStorage.getItem('dsa-studio-theme-preset')||'clean-slate';document.documentElement.setAttribute('data-theme',p);var a=localStorage.getItem('dsa-studio-theme-artwork');var isArt=(a===null||a==='true')&&(p!=='clean-slate');document.documentElement.setAttribute('data-theme-artwork',isArt?'true':'false');}catch(e){}`,
         },
@@ -159,12 +122,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
-  errorComponent: ErrorComponent,
+  errorComponent: RootErrorScreen,
 });
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
@@ -214,9 +177,9 @@ function RootComponent() {
                   </PersistentWorkspaceLayout>
 
                   <Toaster />
-                  <Analytics />
+                  <Analytics beforeSend={redactShareToken} />
 
-                  <SpeedInsights />
+                  <SpeedInsights beforeSend={redactShareToken} />
                 </SidebarProvider>
               </SearchProvider>
             </SoundscapeProvider>

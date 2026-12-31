@@ -61,7 +61,10 @@ test("fund the first city upgrade entirely from an offline ferry", async ({ page
   const open = async () => {
     await page.getByRole("button", { name: "Mini games", exact: true }).click();
     await page.getByRole("button", { name: /Pocket Earth/ }).click();
-    await expect(page.getByText("Congo Grove")).toBeVisible({ timeout: 30000 });
+    const stage = page.getByRole("dialog").locator(".arcade-stage");
+    const region = stage.locator(".farm-panel").getByText("Congo Grove", { exact: true });
+    await expect(region).toBeVisible({ timeout: 30000 });
+    await expect(stage.locator("canvas")).toHaveAccessibleDescription(/Pocket Earth.*Congo Grove/);
   };
   await open();
   await page.getByRole("button", { name: "Send ferry" }).click();

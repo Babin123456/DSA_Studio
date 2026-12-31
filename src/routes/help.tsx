@@ -1,9 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BookOpen, Bug, CircleHelp, ExternalLink, HardDriveDownload, LifeBuoy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-
-const ISSUES_URL = "https://github.com/KanishJebaMathewM/DSA_Studio/issues/new";
-const DISCORD_URL = "https://discord.gg/7MhyE48Au";
+import { DISCORD_URL, ISSUES_URL } from "@/lib/support-links";
 
 const questions = [
   {
@@ -49,7 +47,8 @@ export const Route = createFileRoute("/help")({
       { title: "Help & Contact — DSA Studio" },
       {
         name: "description",
-        content: "Help with DSA Studio progress backups, notes, custom scenes, profiles and support.",
+        content:
+          "Help with DSA Studio progress backups, notes, custom scenes, profiles and support.",
       },
     ],
   }),
@@ -66,8 +65,8 @@ function HelpPage() {
             <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Help & Contact</h2>
           </div>
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Find out where your learning data is stored, what each backup restores,
-            and how to ask for help. This page is available without signing in.
+            Find out where your learning data is stored, what each backup restores, and how to ask
+            for help. This page is available without signing in.
           </p>
         </header>
 
@@ -145,9 +144,9 @@ function HelpPage() {
             Get help or report a bug
           </h3>
           <p className="mt-2 text-sm text-muted-foreground">
-            For now, use GitHub issues to report a bug or request an improvement, or ask the community on Discord.
-            Include your browser, what you expected, and steps to reproduce. Do not share passwords,
-            private notes or personal data in public reports.
+            For now, use GitHub issues to report a bug or request an improvement, or ask the
+            community on Discord. Include your browser, what you expected, and steps to reproduce.
+            Do not share passwords, private notes or personal data in public reports.
           </p>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <a
@@ -156,7 +155,8 @@ function HelpPage() {
               rel="noopener noreferrer"
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <Bug aria-hidden="true" className="size-4" /> Report on GitHub <ExternalLink aria-hidden="true" className="size-4" />
+              <Bug aria-hidden="true" className="size-4" /> Report on GitHub{" "}
+              <ExternalLink aria-hidden="true" className="size-4" />
               <span className="sr-only">(opens in a new tab)</span>
             </a>
             <a

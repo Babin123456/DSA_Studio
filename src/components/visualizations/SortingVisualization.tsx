@@ -1,3 +1,4 @@
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useLayoutEffect, useRef } from "react";
 import { arrayLegend, arrayMark } from "@/lib/visualizations/array-mark";
 import { getSwapPair } from "@/lib/visualizations/swap-motion";
@@ -29,6 +30,7 @@ export function SortingVisualization({
 }) {
   const bars = useRef<HTMLDivElement>(null);
   const previous = useRef({ index, sequence, spatial: Boolean(spatial) });
+  const reducedMotion = useReducedMotion();
   const showingSpatial = Boolean(spatial);
   const maxMagnitude = Math.max(1, ...step.array.map((value) => Math.abs(value)));
   const baseline = step.array.some((value) => value < 0) ? 50 : 0;
@@ -42,7 +44,7 @@ export function SortingVisualization({
       Math.abs(index - last.index) !== 1 ||
       last.spatial ||
       showingSpatial ||
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      reducedMotion
     ) {
       return;
     }
@@ -77,7 +79,7 @@ export function SortingVisualization({
       ),
     ];
     return () => motions.forEach((motion) => motion.cancel());
-  }, [index, sequence, showingSpatial, speed]);
+  }, [index, sequence, showingSpatial, speed, reducedMotion]);
 
   return (
     <div className="lesson-graphic-container space-y-3">

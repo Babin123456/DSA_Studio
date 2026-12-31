@@ -14,7 +14,15 @@ export const TELEMETRY_DATASETS = {
     description: "Authenticated Vercel account and team summary metadata.",
     fileName: "vercel_account.csv",
     alwaysPrivate: true,
-    columns: ["entity_type", "id", "name", "slug", "email_redacted", "default_team_id", "created_at"],
+    columns: [
+      "entity_type",
+      "id",
+      "name",
+      "slug",
+      "email_redacted",
+      "default_team_id",
+      "created_at",
+    ],
   },
   vercel_projects: {
     source: "vercel",
@@ -98,14 +106,32 @@ export const TELEMETRY_DATASETS = {
     description: "Vercel Edge Config stores metadata.",
     fileName: "vercel_edge_configs.csv",
     alwaysPrivate: false,
-    columns: ["id", "slug", "owner_id", "digest", "size_in_bytes", "item_count", "created_at", "updated_at"],
+    columns: [
+      "id",
+      "slug",
+      "owner_id",
+      "digest",
+      "size_in_bytes",
+      "item_count",
+      "created_at",
+      "updated_at",
+    ],
   },
   vercel_integrations: {
     source: "vercel",
     description: "Installed Vercel integration configurations metadata.",
     fileName: "vercel_integrations.csv",
     alwaysPrivate: true,
-    columns: ["id", "integration_id", "slug", "owner_id", "installation_type", "source", "created_at", "updated_at"],
+    columns: [
+      "id",
+      "integration_id",
+      "slug",
+      "owner_id",
+      "installation_type",
+      "source",
+      "created_at",
+      "updated_at",
+    ],
   },
   vercel_analytics_countries: {
     source: "vercel",
@@ -133,7 +159,15 @@ export const TELEMETRY_DATASETS = {
     description: "Daily p75 production Core Web Vitals, FCP, and TTFB from Speed Insights.",
     fileName: "vercel_speed_insights.csv",
     alwaysPrivate: true,
-    columns: ["bucket_start", "window_start", "window_end", "metric", "aggregation", "value", "unit"],
+    columns: [
+      "bucket_start",
+      "window_start",
+      "window_end",
+      "metric",
+      "aggregation",
+      "value",
+      "unit",
+    ],
   },
   github_repo: {
     source: "github",
@@ -207,7 +241,16 @@ export const TELEMETRY_DATASETS = {
     description: "GitHub releases metadata.",
     fileName: "github_releases.csv",
     alwaysPrivate: false,
-    columns: ["id", "tag_name", "name", "draft", "prerelease", "author", "published_at", "html_url"],
+    columns: [
+      "id",
+      "tag_name",
+      "name",
+      "draft",
+      "prerelease",
+      "author",
+      "published_at",
+      "html_url",
+    ],
   },
   github_traffic_views: {
     source: "github",
@@ -281,7 +324,8 @@ export const TELEMETRY_DATASETS = {
   },
   supabase_aggregates: {
     source: "supabase",
-    description: "Aggregate row counts for public Supabase tables (no personal data or row contents).",
+    description:
+      "Aggregate row counts for public Supabase tables (no personal data or row contents).",
     fileName: "supabase_aggregates.csv",
     alwaysPrivate: true,
     columns: ["table_name", "row_count", "status", "checked_at"],
@@ -305,15 +349,24 @@ export const TELEMETRY_DATASETS = {
     description: "Snapshot manifest with collection timestamps, status, and row counts.",
     fileName: "manifest.csv",
     alwaysPrivate: false,
-    columns: ["dataset", "source", "status", "row_count", "file_name", "bytes", "updated_at", "note"],
+    columns: [
+      "dataset",
+      "source",
+      "status",
+      "row_count",
+      "file_name",
+      "bytes",
+      "updated_at",
+      "last_successful_at",
+      "newest_source_date",
+      "note",
+    ],
   },
 } as const;
 
 export type TelemetryDatasetName = keyof typeof TELEMETRY_DATASETS;
 
-export const TELEMETRY_DATASET_NAMES = Object.keys(
-  TELEMETRY_DATASETS,
-) as TelemetryDatasetName[];
+export const TELEMETRY_DATASET_NAMES = Object.keys(TELEMETRY_DATASETS) as TelemetryDatasetName[];
 
 export function isValidDatasetName(name: string): name is TelemetryDatasetName {
   return Object.prototype.hasOwnProperty.call(TELEMETRY_DATASETS, name);
@@ -327,11 +380,14 @@ const KNOWN_TOKEN_PATTERNS: readonly RegExp[] = [
   /sbp_[A-Za-z0-9]{16,}/g,
   /sb_secret_[A-Za-z0-9_-]{12,}/g,
   /vercel_blob_rw_[A-Za-z0-9_-]{16,}/g,
-  /Bearer\s+[A-Za-z0-9._\-]{16,}/gi,
+  /Bearer\s+[A-Za-z0-9._-]{16,}/gi,
   /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
 ];
 
-export function redactSecrets(input: string, extraSecrets: readonly (string | undefined)[] = []): string {
+export function redactSecrets(
+  input: string,
+  extraSecrets: readonly (string | undefined)[] = [],
+): string {
   let output = input;
   for (const secret of extraSecrets) {
     if (secret && secret.length >= 6) {
@@ -350,11 +406,13 @@ export interface TelemetryManifest {
   datasets: {
     dataset: TelemetryDatasetName;
     source: string;
-    status: "ok" | "skipped" | "error";
+    status: "ok" | "skipped" | "error" | "missing";
     rowCount: number;
     fileName: string;
     bytes: number;
-    updatedAt: string;
+    updatedAt: string | null;
+    lastSuccessfulAt: string | null;
+    newestSourceDate: string | null;
     note: string;
   }[];
 }

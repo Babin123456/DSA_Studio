@@ -1,3 +1,4 @@
+import { StepSummary } from "@/components/visualizations/StepSummary";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Box,
@@ -215,18 +216,14 @@ function VisualizationPlayer({
         : itemLeftOffset - (container.clientWidth - itemRect.width) / 2;
     const clampedLeft = Math.max(0, Math.min(maxScrollLeft, targetLeft));
 
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const behavior: ScrollBehavior = prefersReducedMotion ? "auto" : "smooth";
+    const behavior: ScrollBehavior = player.reducedMotion ? "auto" : "smooth";
 
     if (typeof container.scrollTo === "function") {
       container.scrollTo({ left: clampedLeft, behavior });
     } else {
       container.scrollLeft = clampedLeft;
     }
-  }, [player.index, titles.length]);
+  }, [player.index, player.reducedMotion, titles.length]);
   const chartScale = Math.max(
     1,
     ...traceSteps.flatMap((entry) => entry.chart?.map(({ value }) => value) ?? []),
@@ -278,6 +275,7 @@ function VisualizationPlayer({
         index={player.index}
         total={steps.length}
         playing={player.playing}
+        reducedMotion={player.reducedMotion}
         speed={speed}
         atStart={player.atStart}
         atEnd={player.atEnd}
@@ -411,6 +409,7 @@ function VisualizationPlayer({
             }
           }}
         >
+          <StepSummary step={step} index={player.index} total={steps.length} name={definition.name} />
           <div className="lesson-inline-only space-y-3.5">
             {invalidSharedLink && (
               <p role="alert" className="text-sm text-muted-foreground">
@@ -591,7 +590,6 @@ function VisualizationPlayer({
                 <div className="lesson-visual-slot">{stage}</div>
                 {!presentation.fullscreen && controls}
                 <p
-                  role="status"
                   className="lesson-inline-only rounded-lg border border-border/80 bg-surface-muted/80 px-3.5 py-2.5 text-sm text-foreground"
                 >
                   <span className="mr-1.5 font-semibold text-primary">

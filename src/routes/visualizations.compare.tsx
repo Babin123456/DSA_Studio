@@ -1,8 +1,10 @@
+import { StepSummary } from "@/components/visualizations/StepSummary";
 import { Box } from "lucide-react";
 import { DEFAULT_SCENE_CAMERA } from "@/lib/visualizations/camera";
 import { useMemo, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { comparisonLink, readComparison } from "@/lib/visualizations/comparison-link";
+import { ArrowLeft, Share2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +26,8 @@ import {
 import type { SortingInput, SortingVisualizationDefinition } from "@/lib/visualizations/types";
 
 export const Route = createFileRoute("/visualizations/compare")({
+  // Keep distinct malformed values as reset keys. readComparison validates the payload.
+  validateSearch: (search): { compare?: unknown } => ({ compare: search.compare }),
   head: () => ({
     meta: [
       { title: "Compare Sorting | DSA Studio" },
@@ -41,11 +45,17 @@ const lessons = VISUALIZATIONS.filter(
 );
 
 function SortingComparisonPage() {
+  const { compare } = Route.useSearch();
+  return <Comparison key={JSON.stringify(compare)} shared={readComparison(compare)} />;
+}
+
+function Comparison({ shared }: { shared: ReturnType<typeof readComparison> }) {
   const hydrated = useHydrated();
-  const [left, setLeft] = useState(lessons[0]);
-  const [right, setRight] = useState(lessons[1]);
-  const [raw, setRaw] = useState(formatSortingInput(DEFAULT_SORTING_INPUT));
-  const [applied, setApplied] = useState({ input: DEFAULT_SORTING_INPUT, run: 0 });
+  const [left, setLeft] = useState(shared?.left ?? lessons[0]);
+  const [right, setRight] = useState(shared?.right ?? lessons[1]);
+  const initial = shared?.input ?? DEFAULT_SORTING_INPUT;
+  const [raw, setRaw] = useState(() => formatSortingInput(initial));
+  const [applied, setApplied] = useState({ input: initial, run: 0 });
   const [error, setError] = useState("");
 
   function applyArray(event: FormEvent<HTMLFormElement>) {
@@ -76,6 +86,14 @@ function SortingComparisonPage() {
           </p>
         </header>
 
+        {shared === null && (
+          <p role="alert" className="text-sm text-destructive">
+            This comparison link is invalid. Showing the default algorithms and array.{" "}
+            <Link to="/visualizations/compare" search={{}} replace className="underline">
+              Clear invalid link
+            </Link>
+          </p>
+        )}
         <form onSubmit={applyArray}>
           <fieldset
             disabled={!hydrated}
@@ -143,6 +161,12 @@ function SortingComparisonPage() {
             <p role="status" className="break-words text-sm text-muted-foreground">
               Current array [{formatSortingInput(applied.input)}]
             </p>
+            <ShareComparison
+              key={left.id + ":" + right.id + ":" + applied.run}
+              left={left.id}
+              right={right.id}
+              input={applied.input}
+            />
           </fieldset>
         </form>
 
@@ -202,6 +226,12 @@ function SortingPanel({
       aria-label={side + " sorting player"}
       className="lesson-compare-panel min-w-0 space-y-3 rounded-xl border border-border/70 bg-card p-4"
     >
+      <StepSummary
+        step={step}
+        index={player.index}
+        total={steps.length}
+        name={side + " " + lesson.name}
+      />
       <div className="lesson-inline-only flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-lg font-semibold">{lesson.name}</h3>
         <Button
@@ -220,6 +250,7 @@ function SortingPanel({
           index={player.index}
           total={steps.length}
           playing={player.playing}
+          reducedMotion={player.reducedMotion}
           speed={speed}
           atStart={player.atStart}
           atEnd={player.atEnd}
@@ -269,5 +300,43 @@ function SortingPanel({
         />
       </div>
     </section>
+  );
+}
+
+function ShareComparison({
+  left,
+  right,
+  input,
+}: {
+  left: string;
+  right: string;
+  input: SortingInput;
+}) {
+  const [result, setResult] = useState<string | null>(null);
+
+  async function share() {
+    const url = comparisonLink(window.location.href, left, right, input);
+    try {
+      await navigator.clipboard.writeText(url);
+      setResult("copied");
+    } catch {
+      setResult(url);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button type="button" variant="outline" onClick={share}>
+        <Share2 aria-hidden="true" /> Share comparison
+      </Button>
+      {result === "copied" ? (
+        <span role="status">Comparison link copied.</span>
+      ) : result ? (
+        <label className="grow text-sm">
+          Copy this comparison link
+          <Input readOnly value={result} onFocus={(event) => event.target.select()} />
+        </label>
+      ) : null}
+    </div>
   );
 }

@@ -367,3 +367,49 @@ test("export rejects an oversized combined payload before encoding attachments",
   await expect(page.getByRole("button", { name: /First attachment/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Second attachment/ })).toBeVisible();
 });
+
+test("combines item type and attachments with search and clears all filters", async ({ page }) => {
+  await openNotes(page);
+  const dialog = page.getByRole("dialog");
+  for (const title of ["Graph traversal", "Queue invariants"]) {
+    await page.getByRole("button", { name: "New note", exact: true }).click();
+    await dialog.getByLabel("Title").fill(title);
+    if (title === "Graph traversal") {
+      await dialog.locator('input[type="file"]').setInputFiles(
+        ["bfs.txt", "dfs.txt"].map((name) => ({
+          name,
+          mimeType: "text/plain",
+          buffer: Buffer.from(name),
+        })),
+      );
+    }
+    await dialog.getByRole("button", { name: "Save note" }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await page.getByRole("button", { name: "New board" }).click();
+  await dialog.getByLabel("Title").fill("Graph sketch");
+  await dialog.getByRole("button", { name: "Save board" }).click();
+  await expect(dialog).toBeHidden();
+  const library = page.getByRole("region", { name: "Personal notes and boards" });
+  const search = library.getByRole("searchbox");
+  const attachments = library.getByRole("checkbox", { name: "Has attachments" });
+  const types = library.getByRole("group", { name: "Item type" });
+  await expect(library.getByText("3 of 3 items")).toBeVisible();
+  await search.fill("GRAPH");
+  await expect(library.getByText("2 of 3 items")).toBeVisible();
+  await types.getByText("Notes", { exact: true }).click();
+  await expect(library.getByText("1 of 3 items")).toBeVisible();
+  await attachments.check();
+  await expect(library.getByText("2 files")).toBeVisible();
+  await types.getByText("Blackboards").click();
+  await expect(library.getByText("0 of 3 items")).toBeVisible();
+  await expect(library.getByText("No matching notes or boards")).toBeVisible();
+  await attachments.uncheck();
+  await expect(library.getByText("Graph sketch")).toBeVisible();
+  await attachments.check();
+  await library.getByRole("button", { name: "Clear filters" }).click();
+  await expect(search).toHaveValue("");
+  await expect(attachments).not.toBeChecked();
+  await expect(types.getByText("All", { exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(library.getByText("3 of 3 items")).toBeVisible();
+});

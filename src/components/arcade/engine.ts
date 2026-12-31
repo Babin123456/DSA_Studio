@@ -1,3 +1,4 @@
+import { motionPreference } from "../../hooks/use-reduced-motion";
 import * as T from "three";
 import { bloom } from "./bloom";
 import { stack } from "./stack";
@@ -13,7 +14,7 @@ export function start(
   update: (stats: Stats) => void,
   fail: () => void,
 ): Player {
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const preference = motionPreference();
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
   const scene = new T.Scene();
   let audio: AudioContext | undefined;
@@ -50,10 +51,17 @@ export function start(
     wave.stop(now + duration);
   }
 
-  const game = createScene({ scene, update, tone, reduced });
+  const game = createScene({
+    scene,
+    update,
+    tone,
+    get reduced() {
+      return preference?.matches ?? false;
+    },
+  });
   renderer.shadowMap.enabled = !!game.shadows;
   renderer.shadowMap.type = T.PCFShadowMap;
-  let paused = false,
+  let paused = preference?.matches ?? false,
     frame = 0,
     last = 0,
     elapsed = 0;
@@ -121,7 +129,7 @@ export function start(
   if (game.release) canvas.addEventListener("pointerup", pointer);
   canvas.addEventListener("webglcontextlost", fail);
   resize();
-  frame = requestAnimationFrame(animate);
+  if (!paused) frame = requestAnimationFrame(animate);
   return {
     action(command) {
       if (paused) return;

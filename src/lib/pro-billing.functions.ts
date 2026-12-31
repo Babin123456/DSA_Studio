@@ -70,8 +70,8 @@ export const getProWeeklyReport = createServerFn({ method: "GET" })
           .eq("completed", true)
           .gte("completed_at", start)
           .lt("completed_at", week[index + 1]!);
-        if (error) throw new Error("Unable to load your weekly report.");
-        return { date: start.slice(0, 10), completed: count ?? 0 };
+        if (error || count === null) throw new Error("Unable to load your weekly report.");
+        return { date: start.slice(0, 10), completed: count };
       }),
     );
     return days;

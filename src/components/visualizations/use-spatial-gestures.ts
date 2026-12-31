@@ -151,6 +151,7 @@ export function useSpatialGestures({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLCanvasElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const direction = directions[event.key];
     if (!direction) return;
     if (tool === "move") {

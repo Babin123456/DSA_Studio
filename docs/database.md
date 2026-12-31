@@ -104,6 +104,7 @@ Stores personal learning sheets and their draft and published content.
 | published_at      | TIMESTAMPTZ | Publication timestamp   |
 | created_at        | TIMESTAMPTZ | Creation timestamp      |
 | updated_at        | TIMESTAMPTZ | Last update timestamp   |
+| copied_from_hash  | TEXT        | Copied share link hash  |
 
 Published sheets must have a published snapshot and publication timestamp.
 
@@ -134,6 +135,7 @@ The database constraint validates hash format but cannot independently establish
 - Foreign keys enforce referential integrity.
 - Cascading deletion removes dependent records.
 - Usernames and token hashes have uniqueness constraints.
+- Each owner can hold one copy per share link.
 - Sheet titles cannot be blank.
 - Sheet status must be draft or published.
 - Profile and sheet update timestamps are maintained automatically.
@@ -259,11 +261,11 @@ npx supabase@3.5.0 test db
 | Progress operations    |         27 |
 | Sheet RLS              |         14 |
 | Share-link RLS         |         14 |
-| Sheet publication      |         10 |
+| Sheet publication      |         16 |
 | Studio cards           |          5 |
 | Public profiles        |         25 |
 | Public profile handles |         12 |
-| Total                  |        168 |
+| Total                  |        174 |
 
 The tests cover foreign keys, unique constraints, ownership restrictions, unauthorized writes, anonymous access, token hash validation, profile initialization compatibility, aggregate-only public progress, and cascading deletion.
 
@@ -297,7 +299,9 @@ Live OAuth, browser session management, and provider integration are tested sepa
 
 Apply `supabase/migrations/20261208120000_add_sheet_publication.sql` to the Supabase project used by the deployment. It adds the RPCs that publish, resolve, and revoke links.
 
-Publishing replaces the previous link and copies the saved title, description, and ordered catalog problem IDs into a separate snapshot. People who receive the full URL can open that snapshot without signing in. Guests cannot query a list of sheets or links. The database stores only a hash of the URL token. Copy the URL when it is issued. Publishing another URL disables the previous one.
+Publishing replaces the previous link and copies the saved title, description, and ordered catalog problem IDs into a separate snapshot. People who receive the full URL can open that snapshot without signing in. Guests cannot query a list of sheets or links. The database stores only a hash of the URL token. Copy the URL when it is issued. Publishing another URL disables the previous one. Deleting a sheet also deletes its links, so any active URL stops working.
+
+Signed-in viewers can copy a snapshot into a private draft of their own. The copy keeps the title, description, and problem order, leaves out problems that are no longer in the catalog, and does not change when the source sheet is edited, republished, or revoked. Each copy stores a hash of the URL token, which is unique per owner, so copying the same link twice does not create a duplicate and one account cannot block another. Apply `supabase/migrations/20261227090000_deduplicate_sheet_copies.sql` before deploying this feature.
 
 ### Public profiles, profile cards and Google sign-up
 

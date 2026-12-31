@@ -1,7 +1,8 @@
 import * as T from "three";
 import { sky, sparks, type World, type GameScene } from "./scene";
 
-export function rush({ scene, update, tone, reduced }: World): GameScene {
+export function rush(world: World): GameScene {
+  const { scene, update, tone } = world;
   const camera = new T.PerspectiveCamera(56, 1, 0.1, 160);
   camera.rotation.x = -0.17;
   const background = sky(
@@ -166,25 +167,26 @@ export function rush({ scene, update, tone, reduced }: World): GameScene {
       streets.position.z = -38 + (distance % 2);
       buildings.position.z = distance % skyline.length;
       const offset = lane * 2.08 - ship.position.x;
-      ship.position.x += offset * (1 - Math.exp(-dt * 15));
-      ship.position.y = 0.63 + 0.055 * Math.sin(time * 5);
-      ship.rotation.z = reduced ? 0 : -offset * 0.19;
+      ship.position.x += world.reduced ? offset : offset * (1 - Math.exp(-dt * 15));
+      const effectTime = world.reduced ? 0 : time;
+      ship.position.y = 0.63 + 0.055 * Math.sin(effectTime * 5);
+      ship.rotation.z = world.reduced ? 0 : -offset * 0.19;
       shadow.position.x = ship.position.x;
       blink = Math.max(0, blink - dt);
-      ship.visible = reduced || Math.cos(blink * 20) > -0.4;
-      jets.forEach((jet) => (jet.scale.y = 0.96 + 0.09 * Math.sin(time * 27)));
+      ship.visible = world.reduced || Math.cos(blink * 20) > -0.4;
+      jets.forEach((jet) => (jet.scale.y = 0.96 + 0.09 * Math.sin(effectTime * 27)));
       for (const row of rows) {
         const { group, gate, crystal } = row;
         group.position.z += speed * dt;
-        crystal.rotation.y = time * 2.4;
-        crystal.position.y = 0.9 + 0.16 * Math.sin(time * 3);
+        crystal.rotation.y = effectTime * 2.4;
+        crystal.position.y = 0.9 + 0.16 * Math.sin(effectTime * 3);
         if (!row.passed && group.position.z >= 0) {
           row.passed = true;
           if (Math.abs(ship.position.x - gate.position.x) < 1.14) {
             lives--;
             blink = 0.75;
             tone(190, 0.44, 52);
-            fx.burst(ship.position, pink, reduced ? 5 : 30);
+            if (!world.reduced) fx.burst(ship.position, pink, 30);
             gate.visible = false;
           } else {
             score++;
@@ -192,7 +194,7 @@ export function rush({ scene, update, tone, reduced }: World): GameScene {
               score += 5;
               crystal.visible = false;
               tone(660, 0.4, 990);
-              fx.burst(ship.position, "#ffdf48", reduced ? 6 : 26);
+              if (!world.reduced) fx.burst(ship.position, "#ffdf48", 26);
             }
           }
           ended = lives === 0;

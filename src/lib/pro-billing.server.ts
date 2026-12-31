@@ -41,7 +41,7 @@ type SubscriptionRow = {
 };
 
 export type ProBillingSummary = {
-  status: Status | "free";
+  status: Status | "free" | "unavailable";
   hasAccess: boolean;
   paidThrough: string | null;
   nextChargeAt: string | null;
@@ -131,7 +131,19 @@ export function describeBilling(
 
 export async function getBillingSummary(database: SupabaseClient, userId: string) {
   const mode = billingMode();
-  if (!mode) return describeBilling(null, null, false);
+  if (!mode) {
+    return {
+      status: "unavailable" as const,
+      hasAccess: false,
+      paidThrough: null,
+      nextChargeAt: null,
+      checkoutUrl: null,
+      amountPaise: null,
+      canStart: false,
+      canCancel: false,
+      renewalCancelled: false,
+    };
+  }
   const [row, paidThrough] = await Promise.all([
     latestSubscription(database, userId, mode),
     readPaidThrough(database, mode),

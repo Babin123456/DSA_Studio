@@ -1,24 +1,11 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
 import { AppFooter } from "./AppFooter";
 import { ThemeBackground } from "./ThemeBackground";
 import { getTopic } from "@/data/problems";
-
-interface ShellContextValue {
-  setTitle: (title: string) => void;
-}
-
-const ShellContext = createContext<ShellContextValue | null>(null);
+import { ShellContext } from "@/lib/shell-context";
 
 function deriveRouteTitle(pathname: string): string {
   if (pathname === "/") return "Dashboard";
@@ -28,6 +15,8 @@ function deriveRouteTitle(pathname: string): string {
   if (pathname === "/notes") return "Notes Library";
   if (pathname === "/sheets") return "My Sheets";
   if (pathname === "/pricing") return "Pricing";
+  if (pathname === "/apply") return "Community application";
+  if (pathname === "/leaderboard") return "Community leaderboard";
   if (pathname === "/help") return "Help & Contact";
   if (pathname === "/visualizations" || pathname.startsWith("/visualizations/"))
     return "Visualizations";
@@ -48,7 +37,12 @@ export function PersistentWorkspaceLayout({ children }: { children: ReactNode })
       pathname: r.location.pathname,
       hideShell:
         r.matches.length <= 1 ||
-        r.matches.some((m) => m.status === "notFound" || m.status === "error"),
+        r.matches.some(
+          (match) =>
+            match.status === "notFound" ||
+            match.status === "error" ||
+            match.routeId === "/community/badge/$githubId/$role",
+        ),
     }),
   });
 
@@ -84,16 +78,15 @@ export function PersistentWorkspaceLayout({ children }: { children: ReactNode })
           Skip to main content
         </a>
         <ThemeBackground />
-        {/* Full-width proportional responsive workspace */}
         <div className="relative z-10 flex min-h-dvh w-full px-2.5 sm:px-4 md:px-5 lg:px-6 pt-[var(--workspace-top-inset)] pb-2 md:pb-3 gap-2.5 sm:gap-3 md:gap-4 lg:gap-5 items-stretch">
           <AppSidebar />
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="@container flex min-w-0 flex-1 flex-col">
             <AppHeader title={headerTitle} />
             <main
               key={pathname}
               id="workspace-main"
               tabIndex={-1}
-              className="flex flex-1 flex-col w-full pt-[clamp(0.5rem,1.5vh,1rem)] animate-fade-in-up"
+              className="workspace-main mx-auto flex w-full max-w-[90rem] flex-1 flex-col"
             >
               {children}
             </main>
@@ -126,15 +119,14 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
         Skip to main content
       </a>
       <ThemeBackground />
-      {/* Full-width proportional responsive workspace */}
       <div className="relative z-10 flex min-h-dvh w-full px-2.5 sm:px-4 md:px-5 lg:px-6 pt-[var(--workspace-top-inset)] pb-2 md:pb-3 gap-2.5 sm:gap-3 md:gap-4 lg:gap-5 items-stretch">
         <AppSidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="@container flex min-w-0 flex-1 flex-col">
           <AppHeader title={title} />
           <main
             id="workspace-main"
             tabIndex={-1}
-            className="flex flex-1 flex-col w-full pt-[clamp(0.5rem,1.5vh,1rem)] animate-fade-in-up"
+            className="workspace-main mx-auto flex w-full max-w-[90rem] flex-1 flex-col"
           >
             {children}
           </main>

@@ -205,3 +205,16 @@ test("explores a spatial matrix without losing the current lesson step", async (
   await expect(step).toHaveValue("1");
   await expect(player.getByRole("region", { name: "Row 0" })).toBeVisible();
 });
+
+test("reduced motion keeps manual 3D stepping and announces the active line", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/visualizations/binary-search");
+  const player = page.getByRole("region", { name: "Binary Search player" });
+  await expect(player.getByRole("button", { name: "Play execution" })).toBeDisabled();
+  await player.getByRole("button", { name: "3D + time", exact: true }).click();
+  await player.press("ArrowRight");
+  const status = player.locator("[data-step-summary]");
+  await expect(status).toContainText("Step 2 of");
+  await expect(status).toContainText("Pseudocode line 2");
+  await expect(player.locator("canvas")).toHaveAccessibleName(/Midpoint/);
+});

@@ -21,7 +21,11 @@ export async function recordReferralVisit(code: string, request: Request) {
   const browserId = previous?.browserId ?? crypto.randomUUID();
   try {
     const recorded = await callTelemetryRpc(
-      "record_referral_visit", { p_code: code, p_browser_id: browserId }, undefined, undefined, 1500,
+      "record_referral_visit",
+      { p_code: code, p_browser_id: browserId },
+      undefined,
+      undefined,
+      1500,
     );
     if (recorded === true) {
       setCookie(REFERRAL_COOKIE, `${code}.${browserId}`, {
@@ -41,9 +45,17 @@ export async function recordReferredSignup(userId: string) {
   const referral = referralCookie();
   if (!referral) return;
   try {
-    await callTelemetryRpc("record_referred_signup", {
-      p_code: referral.code, p_browser_id: referral.browserId, p_user_id: userId,
-    }, undefined, undefined, 1500);
+    await callTelemetryRpc(
+      "record_referred_signup",
+      {
+        p_code: referral.code,
+        p_browser_id: referral.browserId,
+        p_user_id: userId,
+      },
+      undefined,
+      undefined,
+      1500,
+    );
   } catch {
     // OAuth still succeeds when attribution is unavailable.
   }

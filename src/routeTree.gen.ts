@@ -11,8 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as ApplyRouteImport } from './routes/apply'
 import { Route as BookmarksRouteImport } from './routes/bookmarks'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NotesRouteImport } from './routes/notes'
 import { Route as PracticeRouteImport } from './routes/practice'
@@ -38,6 +40,7 @@ import { Route as VisualizationsCustomRouteImport } from './routes/visualization
 import { Route as ApiTelemetryIndexRouteImport } from './routes/api.telemetry.index'
 import { Route as ApiTelemetryDatasetRouteImport } from './routes/api.telemetry.$dataset'
 import { Route as ApiTelemetryGithubWebhookRouteImport } from './routes/api.telemetry.github-webhook'
+import { Route as CommunityBadgeGithubIdRoleRouteImport } from './routes/community.badge.$githubId.$role'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -48,6 +51,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApplyRoute = ApplyRouteImport.update({
+  id: '/apply',
+  path: '/apply',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BookmarksRoute = BookmarksRouteImport.update({
   id: '/bookmarks',
   path: '/bookmarks',
@@ -56,6 +64,11 @@ const BookmarksRoute = BookmarksRouteImport.update({
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeaderboardRoute = LeaderboardRouteImport.update({
+  id: '/leaderboard',
+  path: '/leaderboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -184,11 +197,19 @@ const ApiTelemetryGithubWebhookRoute =
     path: '/api/telemetry/github-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const CommunityBadgeGithubIdRoleRoute =
+  CommunityBadgeGithubIdRoleRouteImport.update({
+    id: '/community/badge/$githubId/$role',
+    path: '/community/badge/$githubId/$role',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/apply': typeof ApplyRoute
   '/bookmarks': typeof BookmarksRoute
   '/help': typeof HelpRoute
+  '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/notes': typeof NotesRoute
   '/practice': typeof PracticeRoute
@@ -214,11 +235,14 @@ export interface FileRoutesByFullPath {
   '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
   '/api/telemetry/github-webhook': typeof ApiTelemetryGithubWebhookRoute
   '/api/telemetry/': typeof ApiTelemetryIndexRoute
+  '/community/badge/$githubId/$role': typeof CommunityBadgeGithubIdRoleRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/apply': typeof ApplyRoute
   '/bookmarks': typeof BookmarksRoute
   '/help': typeof HelpRoute
+  '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/notes': typeof NotesRoute
   '/practice': typeof PracticeRoute
@@ -244,13 +268,16 @@ export interface FileRoutesByTo {
   '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
   '/api/telemetry/github-webhook': typeof ApiTelemetryGithubWebhookRoute
   '/api/telemetry': typeof ApiTelemetryIndexRoute
+  '/community/badge/$githubId/$role': typeof CommunityBadgeGithubIdRoleRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/apply': typeof ApplyRoute
   '/bookmarks': typeof BookmarksRoute
   '/help': typeof HelpRoute
+  '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/notes': typeof NotesRoute
   '/practice': typeof PracticeRoute
@@ -276,13 +303,16 @@ export interface FileRoutesById {
   '/api/telemetry/$dataset': typeof ApiTelemetryDatasetRoute
   '/api/telemetry/github-webhook': typeof ApiTelemetryGithubWebhookRoute
   '/api/telemetry/': typeof ApiTelemetryIndexRoute
+  '/community/badge/$githubId/$role': typeof CommunityBadgeGithubIdRoleRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/apply'
     | '/bookmarks'
     | '/help'
+    | '/leaderboard'
     | '/login'
     | '/notes'
     | '/practice'
@@ -308,11 +338,14 @@ export interface FileRouteTypes {
     | '/api/telemetry/$dataset'
     | '/api/telemetry/github-webhook'
     | '/api/telemetry/'
+    | '/community/badge/$githubId/$role'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/apply'
     | '/bookmarks'
     | '/help'
+    | '/leaderboard'
     | '/login'
     | '/notes'
     | '/practice'
@@ -338,12 +371,15 @@ export interface FileRouteTypes {
     | '/api/telemetry/$dataset'
     | '/api/telemetry/github-webhook'
     | '/api/telemetry'
+    | '/community/badge/$githubId/$role'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/apply'
     | '/bookmarks'
     | '/help'
+    | '/leaderboard'
     | '/login'
     | '/notes'
     | '/practice'
@@ -369,13 +405,16 @@ export interface FileRouteTypes {
     | '/api/telemetry/$dataset'
     | '/api/telemetry/github-webhook'
     | '/api/telemetry/'
+    | '/community/badge/$githubId/$role'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  ApplyRoute: typeof ApplyRoute
   BookmarksRoute: typeof BookmarksRoute
   HelpRoute: typeof HelpRoute
+  LeaderboardRoute: typeof LeaderboardRoute
   LoginRoute: typeof LoginRoute
   NotesRoute: typeof NotesRoute
   PracticeRoute: typeof PracticeRoute
@@ -398,6 +437,7 @@ export interface RootRouteChildren {
   ApiTelemetryDatasetRoute: typeof ApiTelemetryDatasetRoute
   ApiTelemetryGithubWebhookRoute: typeof ApiTelemetryGithubWebhookRoute
   ApiTelemetryIndexRoute: typeof ApiTelemetryIndexRoute
+  CommunityBadgeGithubIdRoleRoute: typeof CommunityBadgeGithubIdRoleRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -416,6 +456,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/apply': {
+      id: '/apply'
+      path: '/apply'
+      fullPath: '/apply'
+      preLoaderRoute: typeof ApplyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/bookmarks': {
       id: '/bookmarks'
       path: '/bookmarks'
@@ -428,6 +475,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leaderboard': {
+      id: '/leaderboard'
+      path: '/leaderboard'
+      fullPath: '/leaderboard'
+      preLoaderRoute: typeof LeaderboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -605,6 +659,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTelemetryGithubWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/community/badge/$githubId/$role': {
+      id: '/community/badge/$githubId/$role'
+      path: '/community/badge/$githubId/$role'
+      fullPath: '/community/badge/$githubId/$role'
+      preLoaderRoute: typeof CommunityBadgeGithubIdRoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -627,8 +688,10 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  ApplyRoute: ApplyRoute,
   BookmarksRoute: BookmarksRoute,
   HelpRoute: HelpRoute,
+  LeaderboardRoute: LeaderboardRoute,
   LoginRoute: LoginRoute,
   NotesRoute: NotesRoute,
   PracticeRoute: PracticeRoute,
@@ -651,6 +714,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTelemetryDatasetRoute: ApiTelemetryDatasetRoute,
   ApiTelemetryGithubWebhookRoute: ApiTelemetryGithubWebhookRoute,
   ApiTelemetryIndexRoute: ApiTelemetryIndexRoute,
+  CommunityBadgeGithubIdRoleRoute: CommunityBadgeGithubIdRoleRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

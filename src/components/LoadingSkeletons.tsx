@@ -4,7 +4,7 @@ export function DashboardSkeleton() {
   return (
     <div className="flex flex-1 flex-col gap-[clamp(0.625rem,1.6vh,1.25rem)] animate-fade-in-up">
       {/* Welcome Banner Skeleton */}
-      <div className="md:flex-[0.9] flex flex-col gap-3 rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,1.8vh,1.5rem)] shadow-sm backdrop-blur-md sm:flex-row sm:items-center sm:justify-between card-glass-line">
+      <div className="md:flex-[0.9] flex flex-col gap-3 rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,1.8vh,1.5rem)] shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-2">
           <Skeleton className="h-6 w-36 sm:w-48" />
           <Skeleton className="h-3.5 w-52 sm:w-64" />
@@ -13,7 +13,7 @@ export function DashboardSkeleton() {
       </div>
 
       {/* DSA Progress Card Skeleton */}
-      <div className="md:flex-[1] flex flex-col justify-center rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.75rem,1.8vh,1.5rem)] shadow-xs backdrop-blur-md card-glass-line">
+      <div className="md:flex-[1] flex flex-col justify-center rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.75rem,1.8vh,1.5rem)]">
         <div className="flex justify-between items-center">
           <div className="space-y-1.5">
             <Skeleton className="h-3 w-24" />
@@ -29,7 +29,7 @@ export function DashboardSkeleton() {
         {[...Array(4)].map((_, i) => (
           <div
             key={i}
-            className="h-full rounded-xl border border-border/70 bg-surface backdrop-blur-md px-3 sm:px-4 py-[clamp(0.75rem,1.8vh,1.35rem)] min-h-[clamp(74px,11vh,110px)] flex flex-col justify-between shadow-xs card-glass-line"
+            className="h-full rounded-xl border border-border/70 bg-surface px-3 sm:px-4 py-[clamp(0.75rem,1.8vh,1.35rem)] min-h-[clamp(74px,11vh,110px)] flex flex-col justify-between"
           >
             <div className="flex justify-between items-center">
               <Skeleton className="h-3 w-16" />
@@ -45,7 +45,7 @@ export function DashboardSkeleton() {
         {[...Array(3)].map((_, i) => (
           <div
             key={i}
-            className="h-full rounded-xl border border-border/70 bg-surface backdrop-blur-md px-2.5 sm:px-4 py-[clamp(0.75rem,1.8vh,1.35rem)] min-h-[clamp(74px,11vh,110px)] flex flex-col justify-between shadow-xs card-glass-line"
+            className="h-full rounded-xl border border-border/70 bg-surface px-2.5 sm:px-4 py-[clamp(0.75rem,1.8vh,1.35rem)] min-h-[clamp(74px,11vh,110px)] flex flex-col justify-between"
           >
             <div className="flex justify-between items-center">
               <Skeleton className="h-3 w-14" />
@@ -58,7 +58,7 @@ export function DashboardSkeleton() {
 
       {/* Bottom Cards Skeleton */}
       <div className="md:flex-[1.85] grid gap-[clamp(0.75rem,1.8vh,1.25rem)] lg:grid-cols-3">
-        <div className="lg:col-span-2 h-full rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.875rem,2vh,1.5rem)] flex flex-col gap-[clamp(0.625rem,1.5vh,1rem)] shadow-xs backdrop-blur-md card-glass-line">
+        <div className="lg:col-span-2 h-full rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.875rem,2vh,1.5rem)] flex flex-col gap-[clamp(0.625rem,1.5vh,1rem)]">
           <div className="flex justify-between items-center shrink-0">
             <Skeleton className="h-4 w-32" />
             <Skeleton className="h-3 w-28" />
@@ -70,7 +70,7 @@ export function DashboardSkeleton() {
           </div>
         </div>
 
-        <div className="h-full rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.875rem,2vh,1.5rem)] flex flex-col gap-[clamp(0.625rem,1.5vh,1rem)] shadow-xs backdrop-blur-md card-glass-line">
+        <div className="h-full rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.875rem,2vh,1.5rem)] flex flex-col gap-[clamp(0.625rem,1.5vh,1rem)]">
           <Skeleton className="h-4 w-32 shrink-0" />
           <div className="flex-1 flex flex-col justify-center space-y-2.5">
             {[...Array(3)].map((_, i) => (
@@ -90,7 +90,7 @@ export function TopicSkeleton() {
   return (
     <div className="space-y-[clamp(0.75rem,2vh,1.5rem)] animate-fade-in-up">
       {/* Topic Hero Card Skeleton */}
-      <div className="mb-[clamp(0.75rem,2vh,1.5rem)] rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,2vh,1.35rem)] shadow-sm backdrop-blur-md card-glass-line space-y-3">
+      <div className="mb-[clamp(0.75rem,2vh,1.5rem)] rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,2vh,1.35rem)] shadow-sm space-y-3">
         <Skeleton className="h-7 w-48" />
         <Skeleton className="h-4 w-full max-w-xl" />
         <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
@@ -111,7 +111,7 @@ export function TopicSkeleton() {
         {[...Array(4)].map((_, i) => (
           <div
             key={i}
-            className="overflow-hidden rounded-lg border border-border/70 bg-surface shadow-xs backdrop-blur-md p-3 sm:px-4 sm:py-3.5 flex items-center justify-between gap-3 card-glass-line"
+            className="overflow-hidden rounded-lg border border-border/70 bg-surface p-3 sm:px-4 sm:py-3.5 flex items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3 flex-1">
               <Skeleton className="h-8 w-8 rounded-md" />
@@ -132,7 +132,7 @@ export function TopicSkeleton() {
 export function ListPageSkeleton() {
   return (
     <div className="space-y-[clamp(0.75rem,2vh,1.5rem)] animate-fade-in-up">
-      <div className="rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,2vh,1.25rem)] shadow-sm backdrop-blur-md card-glass-line space-y-2">
+      <div className="rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,2vh,1.25rem)] shadow-sm space-y-2">
         <Skeleton className="h-7 w-32" />
         <Skeleton className="h-4 w-64" />
       </div>
@@ -155,17 +155,14 @@ export function ListPageSkeleton() {
 export function PracticeSkeleton() {
   return (
     <div className="space-y-[clamp(0.75rem,2vh,1.5rem)] animate-fade-in-up">
-      <div className="rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,2vh,1.25rem)] shadow-sm backdrop-blur-md card-glass-line space-y-2">
+      <div className="rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,2vh,1.25rem)] shadow-sm space-y-2">
         <Skeleton className="h-7 w-32" />
         <Skeleton className="h-4 w-64" />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[...Array(9)].map((_, i) => (
-          <div
-            key={i}
-            className="rounded-xl border border-border/70 bg-surface backdrop-blur-md p-4 space-y-3 card-glass-line"
-          >
+          <div key={i} className="rounded-xl border border-border/70 bg-surface p-4 space-y-3">
             <div className="flex justify-between items-start">
               <div className="space-y-1.5">
                 <Skeleton className="h-5 w-32" />

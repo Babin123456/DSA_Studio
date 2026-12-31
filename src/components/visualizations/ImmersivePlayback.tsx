@@ -24,9 +24,6 @@ export function ImmersivePlayback({
   const PlayIcon = player.playing ? Pause : player.atEnd ? RotateCcw : Play;
   return (
     <div className="lesson-immersive-dock" role="group" aria-label="Fullscreen playback">
-      <p className="sr-only" role="status">
-        Step {player.index + 1} of {total}
-      </p>
       <Button
         type="button"
         size="icon"
@@ -43,9 +40,9 @@ export function ImmersivePlayback({
         size="icon"
         variant="ghost"
         aria-label={playLabel}
-        title={playLabel}
+        title={player.reducedMotion ? "Reduced motion: use Previous or Next" : playLabel}
         onClick={player.toggle}
-        disabled={total < 2}
+        disabled={player.reducedMotion || total < 2}
       >
         <PlayIcon aria-hidden="true" />
       </Button>
@@ -89,6 +86,7 @@ export function ImmersivePlayback({
               min={0.5}
               max={3}
               step={0.5}
+              disabled={player.reducedMotion}
               value={speed}
               onChange={(event) => onSpeedChange(event.currentTarget.valueAsNumber)}
               className="min-w-16 flex-1 accent-primary"

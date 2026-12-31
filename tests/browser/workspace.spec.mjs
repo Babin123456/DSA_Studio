@@ -4,6 +4,14 @@ test("the workspace keeps a small top inset before and after hydration", async (
   page,
   viewport,
 }) => {
+  const desktop = viewport.width >= 768;
+  if (desktop) {
+    await page.setViewportSize({ width: 768, height: viewport.height });
+  }
+  await page.addInitScript(() => {
+    localStorage.setItem("dsa-studio-sidebar-width", "450");
+    localStorage.setItem("dsa-studio-theme-preset", "greenhouse-studio");
+  });
   let releaseScripts;
   const scriptsReady = new Promise((resolve) => {
     releaseScripts = resolve;
@@ -18,27 +26,40 @@ test("the workspace keeps a small top inset before and after hydration", async (
   const assertTopInset = async () => {
     await expect(banner).toBeVisible();
     expect((await banner.boundingBox())?.y).toBe(6);
-    if (viewport && viewport.width >= 768) {
+    if (desktop) {
       await expect(sidebar).toBeVisible();
-      expect((await sidebar.boundingBox())?.y).toBe(6);
+      const sidebarBox = await sidebar.boundingBox();
+      expect(sidebarBox?.y).toBe(6);
+      const expectedWidth = Math.min(450, page.viewportSize().width * 0.4);
+      expect(sidebarBox?.width).toBeCloseTo(expectedWidth, 0);
     }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
   };
 
+  let initialHeader;
   try {
     await page.goto("/", { waitUntil: "commit" });
     await expect(banner).toHaveCSS("position", "sticky");
     await assertTopInset();
+    initialHeader = await banner.boundingBox();
   } finally {
     releaseScripts();
   }
 
-  await expect(
-    page.getByRole("button", { name: /Switch to (day|night) mode/ }).locator("svg"),
-  ).toBeVisible();
+  await page.waitForLoadState("domcontentloaded");
+  await expect(page.getByRole("button", { name: "Open theme library" })).toHaveText("Cedar Vale");
   await assertTopInset();
+  expect(await banner.boundingBox()).toEqual(initialHeader);
   await page.evaluate(() => window.scrollTo(0, 200));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await assertTopInset();
+  if (desktop) {
+    await page.setViewportSize({ width: 1366, height: viewport.height });
+    await expect.poll(async () => Math.round((await sidebar.boundingBox())?.width)).toBe(450);
+    await assertTopInset();
+  }
 });
 
 test("workspace navigation lives in the sidebar and Go Pro stays in the header", async ({
@@ -55,7 +76,7 @@ test("workspace navigation lives in the sidebar and Go Pro stays in the header",
   }
 
   const workspace = page.getByRole("navigation", { name: "Workspace", exact: true });
-  for (const destination of ["Dashboard", "Topic Tracks", "My Sheets"]) {
+  for (const destination of ["Dashboard", "Topic Tracks", "Problem Library", "My Sheets"]) {
     await expect(workspace.getByRole("link", { name: destination, exact: true })).toBeInViewport();
   }
 
@@ -63,8 +84,12 @@ test("workspace navigation lives in the sidebar and Go Pro stays in the header",
   for (const destination of ["Revision", "Bookmarks", "Notes Library", "Progress"]) {
     await expect(studyTools.getByRole("link", { name: destination, exact: true })).toBeVisible();
   }
-  await studyTools.getByRole("link", { name: "Progress", exact: true }).scrollIntoViewIfNeeded();
-  await expect(studyTools.getByRole("link", { name: "Progress", exact: true })).toBeInViewport();
+  const lastTopic = page
+    .getByRole("navigation", { name: "Topics", exact: true })
+    .getByRole("link")
+    .last();
+  await lastTopic.scrollIntoViewIfNeeded();
+  await expect(lastTopic).toBeInViewport();
   expect(
     await page.locator('[data-sidebar="content"]').evaluate((element) => element.scrollTop),
   ).toBeGreaterThan(0);
@@ -77,9 +102,9 @@ test("workspace navigation lives in the sidebar and Go Pro stays in the header",
     visualizationLab.getByRole("link", { name: "Visualization Lab", exact: true }),
   ).toBeInViewport();
   await expect(visualizationLab.getByRole("link", { name: "Source", exact: true })).toHaveCount(0);
-  await expect(workspace.getByRole("link", { name: "Problem Library", exact: true })).toHaveCount(
-    0,
-  );
+  await expect(
+    studyTools.getByRole("link", { name: "Study Sessions", exact: true }),
+  ).toHaveAttribute("href", "/study");
 
   await visualizationLab.getByRole("link", { name: "Visualization Lab", exact: true }).click();
   await expect(page).toHaveURL(/\/visualizations\/?$/);
@@ -92,37 +117,153 @@ test("workspace navigation lives in the sidebar and Go Pro stays in the header",
   );
 });
 
+test("workspace and study tools collapse independently", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Weekly goal" })).toBeVisible();
+  const mobile = page.viewportSize().width < 768;
+  if (mobile) await page.getByRole("button", { name: "Toggle sidebar" }).click();
+
+  const workspace = page.getByRole("navigation", { name: "Workspace", exact: true });
+  const studyTools = page.getByRole("navigation", { name: "Study tools", exact: true });
+  const workspaceToggle = workspace.getByRole("button", { name: "Workspace" });
+  const studyToggle = studyTools.getByRole("button", { name: "Study tools" });
+  const dashboard = workspace.getByRole("link", { name: "Dashboard" });
+  const revision = studyTools.getByRole("link", { name: "Revision" });
+
+  await expect(workspaceToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(studyToggle).toHaveAttribute("aria-expanded", "true");
+
+  await workspaceToggle.press("Enter");
+  await expect(workspaceToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(dashboard).toBeHidden();
+  await expect(revision).toBeVisible();
+
+  await studyToggle.click();
+  await expect(studyToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(revision).toBeHidden();
+
+  // Collapsed sections should leave only a small gap between their heading buttons.
+  await expect
+    .poll(async () => {
+      const first = await workspaceToggle.boundingBox();
+      const second = await studyToggle.boundingBox();
+      return first && second ? second.y - first.y - first.height : Infinity;
+    })
+    .toBeLessThanOrEqual(12);
+
+  if (!mobile) {
+    await page.getByTitle("Collapse sidebar").click();
+    await expect(workspaceToggle).toBeHidden();
+    await expect(dashboard).toBeVisible();
+    await expect(revision).toBeVisible();
+    await page.getByTitle("Expand sidebar").click();
+    await expect(dashboard).toBeHidden();
+    await expect(revision).toBeHidden();
+  }
+
+  await workspaceToggle.click();
+  await expect(dashboard).toBeVisible();
+  await expect(revision).toBeHidden();
+  await studyToggle.click();
+  await expect(revision).toBeVisible();
+});
+
 const surfaceHues = {
-  "clean-slate": 242,
-  "cozy-room": 13,
-  "greenhouse-studio": 180,
-  "mountain-observatory": 280,
+  "clean-slate": null,
+  "cozy-room": 32,
+  "greenhouse-studio": 152,
+  "mountain-observatory": 258,
 };
 
 for (const mode of ["light", "dark"]) {
-  test("all four themes use the same card tint family in " + mode + " mode", async ({ page }) => {
-    await page.addInitScript((value) => {
-      localStorage.setItem("dsa-sheet-theme", value);
-    }, mode);
-    await page.goto("/");
+  test(
+    "all four themes apply their expected surface tint in " + mode + " mode",
+    async ({ page }) => {
+      await page.addInitScript((value) => {
+        localStorage.setItem("dsa-sheet-theme", value);
+      }, mode);
+      await page.goto("/");
 
-    const banner = page.getByRole("banner");
-    const progress = page.locator(".bg-surface").filter({
-      has: page.getByText("DSA Progress", { exact: true }),
-    });
-    for (const [preset, hue] of Object.entries(surfaceHues)) {
-      await page.evaluate((value) => {
-        localStorage.setItem("dsa-studio-theme-preset", value);
-      }, preset);
-      await page.reload();
-      await expect(page.locator("html")).toHaveAttribute("data-theme", preset);
-      const tone = mode === "light" ? "0.96 0.014" : "0.285 0.023";
-      const opacity = preset === "clean-slate" ? "" : " / 0.96";
-      const surface = `oklch(${tone} ${hue}${opacity})`;
-      await expect(progress).toHaveCSS("background-color", surface);
-      await expect(banner).not.toHaveCSS("background-color", surface);
-    }
-  });
+      const banner = page.getByRole("banner");
+      const backdrop = page.locator(".workspace-backdrop");
+      const cleanSlateCanvas = mode === "dark" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)";
+      const cleanSlateSurface = mode === "dark" ? "rgb(17, 17, 17)" : "rgb(248, 248, 248)";
+      const cleanSlateCard = mode === "dark" ? "rgb(13, 13, 13)" : "rgb(255, 255, 255)";
+      const palette =
+        mode === "dark"
+          ? ["rgb(167, 214, 176)", "rgb(237, 193, 131)", "rgb(240, 173, 161)"]
+          : ["rgb(65, 106, 77)", "rgb(144, 94, 45)", "rgb(156, 87, 75)"];
+      const readStripe = (locator) =>
+        locator.evaluate((element) => [
+          ...new Set(getComputedStyle(element).backgroundImage.match(/rgb\([^)]+\)/g)),
+        ]);
+      const progress = page.locator(".bg-surface").filter({
+        has: page.getByText("DSA Progress", { exact: true }),
+      });
+      for (const [preset, hue] of Object.entries(surfaceHues)) {
+        await page.evaluate((value) => {
+          localStorage.setItem("dsa-studio-theme-preset", value);
+        }, preset);
+        await page.reload();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", preset);
+        const isCleanSlate = preset === "clean-slate";
+        const tone = mode === "dark" ? "0.245 0.017" : "0.975 0.01";
+        const surface = isCleanSlate ? cleanSlateSurface : `oklch(${tone} ${hue} / 0.96)`;
+        await expect(progress).toHaveCSS("background-color", surface);
+        await expect(banner).not.toHaveCSS("background-color", surface);
+        await expect(backdrop).toHaveCSS("background-image", "none");
+        if (isCleanSlate) {
+          await expect(backdrop).toHaveCSS("background-color", cleanSlateCanvas);
+          await expect(banner).toHaveCSS("background-color", cleanSlateCard);
+          await expect.poll(() => readStripe(banner)).toEqual(palette);
+          const panels = page.locator(".studio-accent-panel");
+          await expect(panels).toHaveCount(3);
+          for (const [index, color] of palette.entries()) {
+            await expect(panels.nth(index)).toHaveCSS("border-inline-start-color", color);
+          }
+          const mobile = page.viewportSize().width < 768;
+          if (mobile) await page.getByRole("button", { name: "Toggle sidebar" }).click();
+          for (const [index, name] of ["Workspace", "Study tools", "Topics"].entries()) {
+            const icon = page
+              .getByRole("navigation", { name, exact: true })
+              .getByRole("link")
+              .first()
+              .locator("svg");
+            await expect(icon).toHaveCSS("color", palette[index]);
+          }
+          if (mobile) await page.getByRole("button", { name: "Close sidebar" }).click();
+        } else {
+          await expect(banner).toHaveCSS("background-image", "none");
+        }
+      }
+
+      const themeTrigger = page.getByRole("button", { name: "Open theme library" });
+      await themeTrigger.click();
+      const library = page.getByRole("dialog", { name: "Theme Library" });
+      const preview = page.locator(".clean-slate-preview");
+      await expect(preview).toHaveCSS("background-color", cleanSlateCanvas);
+      await expect.poll(() => readStripe(preview)).toEqual(palette);
+      const modeControls = library.getByRole("group", { name: "Color mode" });
+      const nextMode = modeControls.getByRole("button", {
+        name: mode === "dark" ? "Light" : "Dark",
+      });
+      await expect(nextMode).toHaveAttribute("aria-pressed", "false");
+      await nextMode.click();
+      await expect(nextMode).toHaveAttribute("aria-pressed", "true");
+      await expect(preview).toHaveCSS(
+        "background-color",
+        mode === "dark" ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)",
+      );
+      await expect(
+        library.locator(
+          `img[src$="/mountain-observatory/thumb-${mode === "dark" ? "day" : "night"}.webp"]`,
+        ),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(library).toBeHidden();
+      await expect(themeTrigger).toBeFocused();
+    },
+  );
 }
 
 test("wallpaper selections update the palette and live 3D scene", async ({ page }) => {

@@ -73,7 +73,10 @@ async function fetchJson(
   fetchImpl: typeof fetch,
   secrets: readonly (string | undefined)[],
   body?: Record<string, unknown>,
-): Promise<{ ok: true; data: Record<string, unknown> | unknown[] } | { ok: false; status: number; message: string }> {
+): Promise<
+  | { ok: true; data: Record<string, unknown> | unknown[] }
+  | { ok: false; status: number; message: string }
+> {
   try {
     const response = await fetchImpl(url, {
       method: body ? "POST" : "GET",
@@ -102,7 +105,9 @@ async function fetchJson(
 
 function asArray(value: unknown): Record<string, unknown>[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object");
+  return value.filter(
+    (item): item is Record<string, unknown> => Boolean(item) && typeof item === "object",
+  );
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -119,7 +124,8 @@ function withTeamId(path: string, teamId: string | undefined, baseQuery = ""): s
 }
 
 type VercelGet = (path: string, query?: string) => ReturnType<typeof fetchJson>;
-type VercelRows = { rows: Record<string, unknown>[]; error?: never } | { rows?: never; error: string };
+type VercelRows =
+  { rows: Record<string, unknown>[]; error?: never } | { rows?: never; error: string };
 
 function readVercelRows(value: unknown): Record<string, unknown>[] | undefined {
   return Array.isArray(value) && value.every((row) => asRecord(row) !== null)
@@ -156,7 +162,9 @@ async function listVercelRows(
   }
 }
 
-const VERCEL_DATASETS = TELEMETRY_DATASET_NAMES.filter((name) => TELEMETRY_DATASETS[name].source === "vercel");
+const VERCEL_DATASETS = TELEMETRY_DATASET_NAMES.filter(
+  (name) => TELEMETRY_DATASETS[name].source === "vercel",
+);
 const VERCEL_ANALYTICS_REPORTS = [
   { dataset: "vercel_analytics_countries", dimensions: ["country"] },
   {
@@ -181,61 +189,73 @@ async function collectVercelAnalytics(
   const windowStart = since.toISOString();
   const windowEnd = now.toISOString();
 
-  return Promise.all(VERCEL_ANALYTICS_REPORTS.map(async ({ dataset, dimensions }): Promise<CollectedDataset> => {
-    const base = { dataset, source: "vercel" as const };
-    if (!projectId) {
-      return { ...base, status: "skipped", rows: [], note: "Set VERCEL_PROJECT_ID to collect Web Analytics." };
-    }
-
-    const reports = await Promise.all(dimensions.map(async (dimension): Promise<VercelRows> => {
-      const events = dimension === "eventName";
-      const response = await get(
-        `/v1/query/web-analytics/${events ? "events" : "visits"}/aggregate`,
-        new URLSearchParams({
-          projectId,
-          since: windowStart,
-          until: windowEnd,
-          by: dimension,
-          limit: "100",
-        }).toString(),
-      );
-      if (!response.ok) return { error: `${dimension}: ${response.message}` };
-      const data = readVercelRows(asRecord(response.data)?.data);
-      if (!data) return { error: `Invalid Web Analytics data for ${dimension}.` };
-
-      const rows: Record<string, unknown>[] = [];
-      for (const item of data) {
-        const value = item[dimension === "day" ? "timestamp" : dimension];
-        const count = events ? item.count : item.pageviews;
-        if (
-          !isAnalyticsCount(item.visitors) ||
-          !isAnalyticsCount(count) ||
-          (value !== null && value !== undefined && typeof value !== "string") ||
-          (dimension === "day" && (typeof value !== "string" || !Number.isFinite(Date.parse(value))))
-        ) {
-          return { error: `Invalid Web Analytics row for ${dimension}.` };
-        }
-        rows.push({
-          window_start: windowStart,
-          window_end: windowEnd,
-          dimension,
-          value: value || null,
-          pageviews: events ? null : count,
-          visitors: item.visitors,
-          event_count: events ? count : null,
-        });
+  return Promise.all(
+    VERCEL_ANALYTICS_REPORTS.map(async ({ dataset, dimensions }): Promise<CollectedDataset> => {
+      const base = { dataset, source: "vercel" as const };
+      if (!projectId) {
+        return {
+          ...base,
+          status: "skipped",
+          rows: [],
+          note: "Set VERCEL_PROJECT_ID to collect Web Analytics.",
+        };
       }
-      return { rows };
-    }));
 
-    const errors = reports.flatMap((report) => report.error ? [report.error] : []);
-    return errors.length
-      ? { ...base, status: "error", rows: [], note: errors.join("; ") }
-      : { ...base, status: "ok", rows: reports.flatMap((report) => report.rows ?? []), note: "" };
-  }));
+      const reports = await Promise.all(
+        dimensions.map(async (dimension): Promise<VercelRows> => {
+          const events = dimension === "eventName";
+          const response = await get(
+            `/v1/query/web-analytics/${events ? "events" : "visits"}/aggregate`,
+            new URLSearchParams({
+              projectId,
+              since: windowStart,
+              until: windowEnd,
+              by: dimension,
+              limit: "100",
+            }).toString(),
+          );
+          if (!response.ok) return { error: `${dimension}: ${response.message}` };
+          const data = readVercelRows(asRecord(response.data)?.data);
+          if (!data) return { error: `Invalid Web Analytics data for ${dimension}.` };
+
+          const rows: Record<string, unknown>[] = [];
+          for (const item of data) {
+            const value = item[dimension === "day" ? "timestamp" : dimension];
+            const count = events ? item.count : item.pageviews;
+            if (
+              !isAnalyticsCount(item.visitors) ||
+              !isAnalyticsCount(count) ||
+              (value !== null && value !== undefined && typeof value !== "string") ||
+              (dimension === "day" &&
+                (typeof value !== "string" || !Number.isFinite(Date.parse(value))))
+            ) {
+              return { error: `Invalid Web Analytics row for ${dimension}.` };
+            }
+            rows.push({
+              window_start: windowStart,
+              window_end: windowEnd,
+              dimension,
+              value: value || null,
+              pageviews: events ? null : count,
+              visitors: item.visitors,
+              event_count: events ? count : null,
+            });
+          }
+          return { rows };
+        }),
+      );
+
+      const errors = reports.flatMap((report) => (report.error ? [report.error] : []));
+      return errors.length
+        ? { ...base, status: "error", rows: [], note: errors.join("; ") }
+        : { ...base, status: "ok", rows: reports.flatMap((report) => report.rows ?? []), note: "" };
+    }),
+  );
 }
 
-export async function collectVercelDatasets(options: CollectorOptions = {}): Promise<CollectedDataset[]> {
+export async function collectVercelDatasets(
+  options: CollectorOptions = {},
+): Promise<CollectedDataset[]> {
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
   const token = env.VERCEL_TOKEN?.trim();
@@ -285,7 +305,13 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
   }
 
   if (!projectFilter || teamId) {
-    const teamsRes = await listVercelRows(get, "/v2/teams", "teams", "limit=50", Boolean(projectFilter));
+    const teamsRes = await listVercelRows(
+      get,
+      "/v2/teams",
+      "teams",
+      "limit=50",
+      Boolean(projectFilter),
+    );
     if (teamsRes.rows) {
       for (const team of teamsRes.rows) {
         if (projectFilter && team.id !== teamId) continue;
@@ -321,12 +347,18 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
     const response = await get(`/v9/projects/${encodeURIComponent(projectFilter)}`);
     const project = response.ok ? asRecord(response.data) : null;
     if (
-      !project || typeof project.id !== "string" || !project.id.startsWith("prj_") ||
+      !project ||
+      typeof project.id !== "string" ||
+      !project.id.startsWith("prj_") ||
       (project.id !== projectFilter && project.name !== projectFilter)
     ) {
       const note = response.ok ? "Vercel returned an unexpected project." : response.message;
       return VERCEL_DATASETS.map((dataset) => ({
-        dataset, source: "vercel", status: "error", rows: [], note,
+        dataset,
+        source: "vercel",
+        status: "error",
+        rows: [],
+        note,
       }));
     }
     projectsRes = { rows: [project] };
@@ -383,22 +415,28 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
     projectId,
     ownerId: projectOwnerId,
     now,
-    query: (body) => fetchJson(
-      withTeamId("/v2/observability/query", teamId),
-      headers,
-      fetchImpl,
-      secrets,
-      body,
-    ),
+    query: (body) =>
+      fetchJson(withTeamId("/v2/observability/query", teamId), headers, fetchImpl, secrets, body),
   });
 
   // 3. Deployments
-  const deployRes = await listVercelRows(get, "/v6/deployments", "deployments", projectQuery, Boolean(projectId));
+  const deployRes = await listVercelRows(
+    get,
+    "/v6/deployments",
+    "deployments",
+    projectQuery,
+    Boolean(projectId),
+  );
   if (deployRes.rows) {
     const deployRows = deployRes.rows.map((d) => {
       const meta = asRecord(d.meta);
       const creator = asRecord(d.creator);
-      const created = typeof d.created === "number" ? d.created : typeof d.createdAt === "number" ? d.createdAt : null;
+      const created =
+        typeof d.created === "number"
+          ? d.created
+          : typeof d.createdAt === "number"
+            ? d.createdAt
+            : null;
       const ready = typeof d.ready === "number" ? d.ready : null;
       const durationMs =
         created !== null && ready !== null && ready >= created ? ready - created : "";
@@ -463,7 +501,13 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
     domainNotes.push(`domains: ${domainsRes.error}`);
   }
 
-  const aliasesRes = await listVercelRows(get, "/v4/aliases", "aliases", projectQuery, Boolean(projectId));
+  const aliasesRes = await listVercelRows(
+    get,
+    "/v4/aliases",
+    "aliases",
+    projectQuery,
+    Boolean(projectId),
+  );
   if (aliasesRes.rows) {
     for (const alias of aliasesRes.rows) {
       domainRows.push({
@@ -497,7 +541,11 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
   for (const project of projectsToInspect) {
     if (!project.id) continue;
     const envRes = await listVercelRows(
-      get, `/v9/projects/${encodeURIComponent(project.id)}/env`, "envs", "", false,
+      get,
+      `/v9/projects/${encodeURIComponent(project.id)}/env`,
+      "envs",
+      "",
+      false,
     );
     if (!envRes.rows) {
       envNotes.push(`${project.name || project.id}: ${envRes.error}`);
@@ -526,7 +574,7 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
     note:
       projectList.length > 25
         ? `Inspected first 25 of ${projectList.length} projects. ${envNotes.join("; ")}`.trim()
-        : projectsRes.error ?? envNotes.join("; "),
+        : (projectsRes.error ?? envNotes.join("; ")),
   });
 
   // 6. Edge Configs metadata
@@ -594,7 +642,9 @@ export async function collectVercelDatasets(options: CollectorOptions = {}): Pro
   return [...results, ...(await analytics), await speedInsights];
 }
 
-export async function collectGithubDatasets(options: CollectorOptions = {}): Promise<CollectedDataset[]> {
+export async function collectGithubDatasets(
+  options: CollectorOptions = {},
+): Promise<CollectedDataset[]> {
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
   const repo = env.GITHUB_REPOSITORY?.trim();
@@ -676,7 +726,9 @@ export async function collectGithubDatasets(options: CollectorOptions = {}): Pro
       const startMs = typeof start === "string" ? Date.parse(start) : NaN;
       const endMs = typeof end === "string" ? Date.parse(end) : NaN;
       const durationMs =
-        Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs ? endMs - startMs : "";
+        Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs
+          ? endMs - startMs
+          : "";
       return {
         id: run.id ?? "",
         name: run.name ?? "",
@@ -743,7 +795,12 @@ export async function collectGithubDatasets(options: CollectorOptions = {}): Pro
   }
 
   // Contributors
-  const contribRes = await fetchJson(`${base}/contributors?per_page=100`, headers, fetchImpl, secrets);
+  const contribRes = await fetchJson(
+    `${base}/contributors?per_page=100`,
+    headers,
+    fetchImpl,
+    secrets,
+  );
   if (contribRes.ok) {
     const rows = asArray(contribRes.data).map((c) => ({
       login: c.login ?? "",
@@ -751,7 +808,13 @@ export async function collectGithubDatasets(options: CollectorOptions = {}): Pro
       contributions: c.contributions ?? 0,
       html_url: c.html_url ?? "",
     }));
-    results.push({ dataset: "github_contributors", source: "github", status: "ok", rows, note: "" });
+    results.push({
+      dataset: "github_contributors",
+      source: "github",
+      status: "ok",
+      rows,
+      note: "",
+    });
   } else {
     results.push({
       dataset: "github_contributors",
@@ -859,7 +922,10 @@ export async function collectSupabaseAggregates(
     source: "supabase",
     status: okCount > 0 ? "ok" : "error",
     rows,
-    note: okCount === SUPABASE_AGGREGATE_TABLES.length ? "" : `${okCount}/${SUPABASE_AGGREGATE_TABLES.length} tables reachable`,
+    note:
+      okCount === SUPABASE_AGGREGATE_TABLES.length
+        ? ""
+        : `${okCount}/${SUPABASE_AGGREGATE_TABLES.length} tables reachable`,
   };
 }
 
@@ -914,7 +980,9 @@ export function collectCatalogDatasets(options: CollectorOptions = {}): Collecte
     title: problem.title,
     difficulty: problem.difficulty,
     platform: problem.platform,
-    topics: Array.from(topicsByProblem.get(problem.id) ?? []).sort().join(";"),
+    topics: Array.from(topicsByProblem.get(problem.id) ?? [])
+      .sort()
+      .join(";"),
     url: problem.url,
   }));
 

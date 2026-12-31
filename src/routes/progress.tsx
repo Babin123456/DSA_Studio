@@ -1,3 +1,4 @@
+import { dayKey } from "@/lib/dates";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
 import { Download, RotateCcw, Upload } from "lucide-react";
@@ -87,8 +88,7 @@ function ProgressPage() {
     const payload = { version: 1 as const, progress };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const date = new Date();
-    const datePart = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const datePart = dayKey(new Date());
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = `dsa-progress-${datePart}.json`;
@@ -175,14 +175,14 @@ function ProgressPage() {
 
   return (
     <AppShell title="Progress">
-      <div className="mb-[clamp(0.75rem,2vh,1.5rem)] rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,2vh,1.25rem)] shadow-sm backdrop-blur-md card-glass-line hover-lift-glow">
+      <div className="mb-[clamp(0.75rem,2vh,1.5rem)] rounded-xl border border-border/60 bg-card px-4 sm:px-5 py-[clamp(0.75rem,2vh,1.25rem)] shadow-sm">
         <h2 className="text-fluid-2xl font-bold tracking-tight text-foreground">Progress</h2>
         <p className="mt-1 text-fluid-sm text-muted-foreground">
           Your overall stats and topic-by-topic completion.
         </p>
       </div>
 
-      <div className="rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.75rem,1.8vh,1.25rem)] shadow-xs backdrop-blur-md card-glass-line">
+      <div className="rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.75rem,1.8vh,1.25rem)]">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <div className="text-fluid-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -202,7 +202,7 @@ function ProgressPage() {
       </div>
 
       <section
-        className="mt-4 rounded-xl border border-border/70 bg-surface px-4 py-4 sm:px-5 shadow-xs backdrop-blur-md card-glass-line"
+        className="mt-4 rounded-xl border border-border/70 bg-surface px-4 py-4 sm:px-5"
         aria-labelledby="progress-data-title"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -299,7 +299,7 @@ function ProgressPage() {
       </div>
 
       <div className="mt-[clamp(0.75rem,2vh,1.5rem)] grid gap-[clamp(0.75rem,2vh,1.25rem)] lg:grid-cols-3">
-        <div className="lg:col-span-2 rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.875rem,2vh,1.35rem)] shadow-xs backdrop-blur-md card-glass-line">
+        <div className="lg:col-span-2 rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.875rem,2vh,1.35rem)]">
           <div className="flex items-center justify-between">
             <h3 className="text-fluid-sm font-semibold">Topic progress</h3>
             {q && (
@@ -353,7 +353,7 @@ function ProgressPage() {
         </div>
 
         <div className="space-y-[clamp(0.75rem,2vh,1rem)]">
-          <div className="rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.875rem,2vh,1.35rem)] shadow-xs backdrop-blur-md card-glass-line">
+          <div className="rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.875rem,2vh,1.35rem)]">
             <h3 className="text-fluid-sm font-semibold">Strongest topics</h3>
             <ul className="mt-3 space-y-2 text-fluid-sm">
               {strongest.map((r) => (
@@ -364,7 +364,7 @@ function ProgressPage() {
               ))}
             </ul>
           </div>
-          <div className="rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.875rem,2vh,1.35rem)] shadow-xs backdrop-blur-md card-glass-line">
+          <div className="rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.875rem,2vh,1.35rem)]">
             <h3 className="text-fluid-sm font-semibold">Needs practice</h3>
             <ul className="mt-3 space-y-2 text-fluid-sm">
               {weakest.map((r) => (
@@ -378,7 +378,7 @@ function ProgressPage() {
         </div>
       </div>
 
-      <div className="mt-[clamp(0.75rem,2vh,1.5rem)] rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.875rem,2vh,1.35rem)] shadow-xs backdrop-blur-md card-glass-line">
+      <div className="mt-[clamp(0.75rem,2vh,1.5rem)] rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.875rem,2vh,1.35rem)]">
         <h3 className="text-fluid-sm font-semibold">Recently completed</h3>
         {recent.length === 0 ? (
           <p className="mt-3 text-fluid-sm text-muted-foreground">
@@ -431,7 +431,7 @@ function DiffProgress({
     hard: "text-hard-foreground bg-hard-bg",
   } as const;
   return (
-    <div className="rounded-xl border border-border/70 bg-surface backdrop-blur-md p-3.5 sm:p-4 shadow-xs card-glass-line">
+    <div className="rounded-xl border border-border/70 bg-surface p-3.5 sm:p-4">
       <div className="flex items-center justify-between">
         <span className="text-fluid-xs font-medium uppercase tracking-wide text-muted-foreground">
           {label}

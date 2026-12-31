@@ -5,6 +5,7 @@ export function VisualizationControls({
   index,
   total,
   playing,
+  reducedMotion = false,
   speed,
   atStart,
   atEnd,
@@ -18,6 +19,7 @@ export function VisualizationControls({
   index: number;
   total: number;
   playing: boolean;
+  reducedMotion?: boolean;
   speed: number;
   atStart: boolean;
   atEnd: boolean;
@@ -30,6 +32,9 @@ export function VisualizationControls({
 }) {
   return (
     <div className="lesson-playback-controls space-y-3 rounded-lg border border-border/70 bg-card/95 p-3 backdrop-blur-sm">
+      {reducedMotion && (
+        <p className="text-xs">Reduced motion is on. Use Previous, Next, or the timeline.</p>
+      )}
       <div className="flex items-center gap-3">
         <input
           type="range"
@@ -52,7 +57,7 @@ export function VisualizationControls({
             type="button"
             size="sm"
             onClick={onToggle}
-            disabled={total < 2}
+            disabled={reducedMotion || total < 2}
             aria-label={playing ? "Pause execution" : atEnd ? "Replay execution" : "Play execution"}
           >
             {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
@@ -98,6 +103,7 @@ export function VisualizationControls({
           Speed
           <input
             type="range"
+            disabled={reducedMotion}
             value={speed}
             min={0.5}
             max={3}

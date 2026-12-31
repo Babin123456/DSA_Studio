@@ -106,7 +106,8 @@ export async function ensureTelemetryStorageBucket(
       redirect: "error",
       signal: AbortSignal.timeout(15_000),
     });
-    if (!response.ok) throw new Error(`Could not list Supabase Storage buckets (HTTP ${response.status}).`);
+    if (!response.ok)
+      throw new Error(`Could not list Supabase Storage buckets (HTTP ${response.status}).`);
     const buckets: { id: string; public: boolean }[] = await response.json();
     return buckets.find((bucket) => bucket.id === config.supabaseBucket);
   }
@@ -128,11 +129,16 @@ export async function ensureTelemetryStorageBucket(
     });
     if (response.ok) return;
     bucket = await findBucket();
-    if (!bucket) throw new Error(`Could not create the private Supabase telemetry bucket (HTTP ${response.status}).`);
+    if (!bucket)
+      throw new Error(
+        `Could not create the private Supabase telemetry bucket (HTTP ${response.status}).`,
+      );
   }
 
   if (!bucket || bucket.public !== false) {
-    throw new Error(`Supabase Storage bucket "${config.supabaseBucket}" must exist and be private.`);
+    throw new Error(
+      `Supabase Storage bucket "${config.supabaseBucket}" must exist and be private.`,
+    );
   }
 }
 

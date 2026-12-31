@@ -60,6 +60,30 @@ function isSorted(values) {
 
 console.log("\n🔎 DSA Studio — Visualization Engine Tests\n");
 
+const { comparisonLink, readComparison } = await import("../src/lib/visualizations/comparison-link.ts");
+
+test("comparison links preserve the two lesson IDs and the signed applied values", () => {
+  const input = { values: [-999, 2, -999, 0, 999] };
+  const url = new URL(comparisonLink("https://example.org/visualizations/compare?other=1#old", "merge-sort", "bubble-sort", input));
+  assert.deepEqual([...url.searchParams.keys()], ["compare"]);
+  assert.equal(url.hash, "");
+  const shared = readComparison(url.searchParams.get("compare"));
+  assert.equal(shared.left.id, "merge-sort");
+  assert.equal(shared.right.id, "bubble-sort");
+  assert.deepEqual(shared.input, input);
+});
+
+test("comparison defaults are distinct from malformed or unsupported links", () => {
+  assert.equal(readComparison(undefined), undefined);
+  for (const value of [null, 1, [], "", "v2:bubble-sort:merge-sort:1,2",
+    "v1:unknown:merge-sort:1,2", "v1:bubble-sort:bfs:1,2",
+    "v1:merge-sort:selection-sort:2:3", "v1:merge-sort:selection-sort:1",
+    "v1:bubble-sort:merge-sort:1,1000", "v1:bubble-sort:merge-sort:1,banana",
+    "v1:bubble-sort:merge-sort:" + "1,".repeat(21), "x".repeat(257)]) {
+    assert.equal(readComparison(value), null);
+  }
+});
+
 test("BFS begins at the start node and visits every node exactly once", () => {
   const steps = generateBfsSteps(DEFAULT_GRAPH_INPUT);
   assert.ok(steps.length > 1);
@@ -288,14 +312,23 @@ test("Related practice mappings resolve to at most three available catalog probl
       .flat()
       .map((id) => [
         id,
-        { id, title: id, url: `https://example.com/${id}`, platform: "LeetCode", difficulty: "Easy" },
+        {
+          id,
+          title: id,
+          url: `https://example.com/${id}`,
+          platform: "LeetCode",
+          difficulty: "Easy",
+        },
       ]),
   );
   for (const [visualizationId, problemIds] of Object.entries(RELATED_PRACTICE_PROBLEM_IDS)) {
     const problems = getRelatedPracticeProblems(visualizationId, (id) => catalog[id]);
     assert.ok(problems.length > 0, visualizationId);
     assert.ok(problems.length <= 3, visualizationId);
-    assert.deepEqual(problems.map((problem) => problem.id), problemIds);
+    assert.deepEqual(
+      problems.map((problem) => problem.id),
+      problemIds,
+    );
     assert.ok(problems.every((problem) => problem.difficulty));
   }
 });
@@ -316,8 +349,14 @@ test("Related practice skips unavailable catalog entries and returns no results 
     ),
     [availableProblem],
   );
-  assert.deepEqual(resolveRelatedPracticeProblems(["retired-problem"], () => undefined), []);
-  assert.deepEqual(getRelatedPracticeProblems("unmapped-visualization", () => undefined), []);
+  assert.deepEqual(
+    resolveRelatedPracticeProblems(["retired-problem"], () => undefined),
+    [],
+  );
+  assert.deepEqual(
+    getRelatedPracticeProblems("unmapped-visualization", () => undefined),
+    [],
+  );
 });
 
 test("Revision resolves registered problem IDs and leaves other problems unsupported", () => {
@@ -540,22 +579,16 @@ test("Merge sort shows split and merge phases and handles duplicates and negativ
   assert.ok(steps.some((step) => step.message.startsWith("Write merged range")));
 
   const comparison = steps.find((step) => step.mergeOutput?.length && step.comparing);
-  assert.ok(comparison, "merge snapshots should include comparison highlights and a temporary buffer");
+  assert.ok(
+    comparison,
+    "merge snapshots should include comparison highlights and a temporary buffer",
+  );
   const [leftIndex, rightIndex] = comparison.comparing;
   assert.deepEqual(comparison.array.slice(leftIndex, rightIndex + 1), [4, -2]);
   assert.deepEqual(comparison.mergeOutput, [-2]);
-  assert.deepEqual(
-    generateMergeSortSteps({ values: [-3, -1, 0, 2] }).at(-1).array,
-    [-3, -1, 0, 2],
-  );
-  assert.deepEqual(
-    generateMergeSortSteps({ values: [4, 3, 2, 1] }).at(-1).array,
-    [1, 2, 3, 4],
-  );
-  assert.deepEqual(
-    generateMergeSortSteps({ values: [1, 2] }).at(-1).sortedIndices,
-    [0, 1],
-  );
+  assert.deepEqual(generateMergeSortSteps({ values: [-3, -1, 0, 2] }).at(-1).array, [-3, -1, 0, 2]);
+  assert.deepEqual(generateMergeSortSteps({ values: [4, 3, 2, 1] }).at(-1).array, [1, 2, 3, 4]);
+  assert.deepEqual(generateMergeSortSteps({ values: [1, 2] }).at(-1).sortedIndices, [0, 1]);
 });
 
 test("Lesson resume storage saves, validates, and clears independently of problem progress", () => {

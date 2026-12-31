@@ -85,7 +85,10 @@ export const Route = createFileRoute("/api/telemetry/$dataset")({
               }),
             );
           } catch {
-            return jsonResponse({ error: "Failed to load the telemetry bundle from storage." }, 502);
+            return jsonResponse(
+              { error: "Failed to load the telemetry bundle from storage." },
+              502,
+            );
           }
 
           return jsonResponse({
@@ -134,8 +137,7 @@ export const Route = createFileRoute("/api/telemetry/$dataset")({
           );
         }
 
-        const cacheControl =
-          auth.mode === "public" ? "public, max-age=300" : "private, no-store";
+        const cacheControl = auth.mode === "public" ? "public, max-age=300" : "private, no-store";
 
         if (wantsCsv) {
           const headers: Record<string, string> = {

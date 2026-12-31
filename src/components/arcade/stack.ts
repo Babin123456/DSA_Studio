@@ -2,7 +2,8 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { sky, sparks, type GameScene, type World } from "./scene";
 
-export function stack({ scene, update, reduced, tone }: World): GameScene {
+export function stack(world: World): GameScene {
+  const { scene, update, tone } = world;
   const camera = new T.OrthographicCamera(-6, 6, 6, -6, 0.1, 150);
   camera.position.set(12, 10, 12);
   camera.lookAt(0, 0, 0);
@@ -95,7 +96,7 @@ export function stack({ scene, update, reduced, tone }: World): GameScene {
     }
     if (perfect) {
       moving.position[axis] = top.position[axis];
-      fx.burst(moving.position, "#fff4bb", reduced ? 5 : 32, 1.7);
+      if (!world.reduced) fx.burst(moving.position, "#fff4bb", 32, 1.7);
     } else {
       const piece = falling[score % falling.length];
       piece.mesh.visible = true;
@@ -134,9 +135,10 @@ export function stack({ scene, update, reduced, tone }: World): GameScene {
         phase += dt * (1.24 + Math.min(1.22, score * 0.046));
         moving.position[axis] = top.position[axis] + Math.cos(phase) * 3.95;
       }
-      focus.lerp(top.position, 1 - Math.exp(-dt * 7));
+      focus.lerp(top.position, world.reduced ? 1 : 1 - Math.exp(-dt * 7));
       camera.position.set(12 + focus.x, 10 + focus.y, 12 + focus.z);
       for (const piece of falling) {
+        if (world.reduced) piece.mesh.visible = false;
         if (!piece.mesh.visible) continue;
         piece.velocity -= 23 * dt;
         piece.mesh.position.y += piece.velocity * dt;
@@ -144,7 +146,7 @@ export function stack({ scene, update, reduced, tone }: World): GameScene {
         piece.mesh.rotation.x += piece.spin * 0.7 * dt;
         if (piece.mesh.position.y < focus.y - 20) piece.mesh.visible = false;
       }
-      if (!reduced)
+      if (!world.reduced)
         clouds.forEach((group, i) => {
           group.position.x = ((((i * 7) % 10) * 3 + time * (0.15 + 0.02 * i)) % 30) - 15;
         });

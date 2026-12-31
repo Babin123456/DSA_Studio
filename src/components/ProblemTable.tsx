@@ -56,12 +56,12 @@ export function ProblemTable({
       {/* Desktop table */}
       <div
         className={`hidden overflow-x-auto rounded-lg border border-border/70 shadow-xs @min-[44rem]:block ${
-          embedded ? "bg-card/70" : "bg-surface backdrop-blur-md"
+          embedded ? "bg-card/70" : "bg-card"
         }`}
       >
         <table className="w-full text-fluid-sm">
           <thead>
-            <tr className="border-b border-border/60 bg-surface-muted/80 text-left text-fluid-2xs font-medium uppercase tracking-wide text-muted-foreground">
+            <tr className="border-b border-border/60 bg-muted/60 text-left text-xs font-semibold text-muted-foreground">
               <th className="w-[clamp(2.5rem,3vw,3.5rem)] px-3 py-[clamp(0.45rem,1.1vh,0.625rem)]"></th>
               <th className="px-3 py-[clamp(0.45rem,1.1vh,0.625rem)]">Problem</th>
               <th className="w-[clamp(6rem,8vw,8.5rem)] px-3 py-[clamp(0.45rem,1.1vh,0.625rem)]">
@@ -215,8 +215,8 @@ export function ProblemTable({
           return (
             <div
               key={`${problem.id}-m-${i}`}
-              className={`rounded-lg border border-border/60 p-[clamp(0.625rem,1.4vh,0.875rem)] transition-all duration-200 hover:border-primary/40 hover:shadow-xs card-glass-line ${
-                embedded ? "bg-card/70" : "bg-surface backdrop-blur-md"
+              className={`rounded-lg border border-border/60 p-[clamp(0.625rem,1.4vh,0.875rem)] transition-all duration-200 hover:border-primary/40 ${
+                embedded ? "bg-card/70" : "bg-card"
               }`}
             >
               <div className="flex items-start gap-2.5">

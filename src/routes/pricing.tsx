@@ -77,6 +77,8 @@ function describeStatus(summary: ProBillingSummary) {
     case "completed":
     case "expired":
       return "Pro is inactive";
+    case "unavailable":
+      return "Billing status unavailable";
     default:
       return "Free plan";
   }
@@ -88,6 +90,7 @@ function ProAccount({ userId }: { userId: string }) {
   const [summary, setSummary] = useState<ProBillingSummary | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [stale, setStale] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
 
@@ -95,8 +98,10 @@ function ProAccount({ userId }: { userId: string }) {
     async (showError = true) => {
       try {
         setSummary(await getProBilling({ data: { expectedUserId: userId } }));
+        setStale(false);
         if (showError) setError("");
       } catch {
+        setStale(true);
         if (showError) setError("We couldn’t load your billing status. Try refreshing.");
       }
     },
@@ -109,7 +114,7 @@ function ProAccount({ userId }: { userId: string }) {
 
   const currentStatus = summary?.status;
   useEffect(() => {
-    if (!currentStatus || currentStatus === "free") return;
+    if (!currentStatus || currentStatus === "free" || currentStatus === "unavailable") return;
     const onFocus = () => {
       void refresh(false);
     };
@@ -133,6 +138,7 @@ function ProAccount({ userId }: { userId: string }) {
           ? stopProRenewal({ data })
           : createProCheckout({ data: { ...data, plan: action } })),
       );
+      setStale(false);
       setConfirmCancel(false);
     } catch {
       await refresh(false);
@@ -289,6 +295,11 @@ function ProAccount({ userId }: { userId: string }) {
             </div>
           )}
         </>
+      )}
+      {summary && stale && (
+        <p className="mt-3 text-xs text-muted-foreground" role="status">
+          Showing your last loaded billing status. Refresh to check for updates.
+        </p>
       )}
       {error && (
         <p className="mt-4 text-sm text-destructive" role="alert">

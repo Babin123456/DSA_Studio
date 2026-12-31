@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
 import {
   ArrowRight,
   Box,
@@ -25,6 +25,14 @@ import { TOPICS } from "@/data/problems";
 import { getVisualizationsForTopic, VISUALIZATIONS } from "@/lib/visualizations/registry";
 
 export const Route = createFileRoute("/visualizations/")({
+  validateSearch: (search): { q?: string; topic?: string } => ({
+    q: typeof search.q === "string" && search.q ? search.q : undefined,
+    topic:
+      typeof search.topic === "string" &&
+      topicLessons.some(({ topic }) => topic.slug === search.topic)
+        ? search.topic
+        : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Visualization Lab | DSA Studio" },
@@ -43,8 +51,18 @@ const topicLessons = TOPICS.map((topic) => ({
 })).filter(({ items }) => items.length > 0);
 
 function VisualizationsPage() {
-  const [query, setQuery] = useState("");
-  const [topic, setTopic] = useState("");
+  const hydrated = useHydrated();
+  const { q: query = "", topic = "" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+
+  function updateFilters(q: string, slug: string, replace = false) {
+    void navigate({
+      search: { q: q || undefined, topic: slug || undefined },
+      replace,
+      resetScroll: false,
+    });
+  }
+
   const [resumed, setResumed] = useState<ResolvedLessonResume | null>(null);
 
   useEffect(() => {
@@ -81,10 +99,10 @@ function VisualizationsPage() {
 
   return (
     <AppShell title="Visualization Lab">
-      <div className="mx-auto w-full max-w-7xl space-y-3 pb-8">
-        <header className="visualization-stage grid items-center gap-5 overflow-hidden rounded-2xl border border-border/70 p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
+      <div className="mx-auto w-full max-w-7xl space-y-5 pb-8">
+        <header className="workspace-panel grid items-center gap-5 overflow-hidden p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
           <div>
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Visualization Lab</h2>
+            <h2 className="text-fluid-2xl font-semibold tracking-tight">Visualization Lab</h2>
             <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
               Explore algorithms step by step. Try your own input and inspect the same state in 2D
               or 3D.
@@ -110,7 +128,7 @@ function VisualizationsPage() {
           <Link
             to="/visualizations/$id"
             params={{ id: ARRAY_OPERATIONS_ID }}
-            className="group grid min-w-0 gap-3 rounded-xl border border-primary/25 bg-card p-3 outline-offset-4 transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-ring sm:p-4"
+            className="group grid min-w-0 gap-3 rounded-xl border bg-surface-muted p-3 outline-offset-4 transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-ring sm:p-4"
           >
             <span className="flex items-center gap-2 text-sm font-semibold">
               <Brackets aria-hidden="true" className="size-4 text-primary" />
@@ -197,8 +215,9 @@ function VisualizationsPage() {
               />
               <Input
                 type="search"
+                disabled={!hydrated}
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => updateFilters(event.target.value, topic, true)}
                 placeholder="Search by algorithm or topic"
                 className="h-11 bg-background pl-9 text-base sm:text-sm"
               />
@@ -207,8 +226,9 @@ function VisualizationsPage() {
           <label className="grid min-w-0 gap-1.5 text-sm font-medium">
             Topic
             <select
+              disabled={!hydrated}
               value={topic}
-              onChange={(event) => setTopic(event.target.value)}
+              onChange={(event) => updateFilters(query, event.target.value)}
               className="h-11 min-w-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">All topics</option>
@@ -221,24 +241,26 @@ function VisualizationsPage() {
           </label>
         </div>
 
-        <p role="status" className="text-sm text-muted-foreground">
-          {resultCount} {resultCount === 1 ? "lesson" : "lessons"}
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p role="status" className="text-sm text-muted-foreground">
+            {resultCount} {resultCount === 1 ? "lesson" : "lessons"}
+          </p>
+          {(query || topic) && (
+            <Button
+              type="button"
+              disabled={!hydrated}
+              size="sm"
+              variant="outline"
+              onClick={() => updateFilters("", "")}
+            >
+              Clear filters
+            </Button>
+          )}
+        </div>
         {results.length === 0 && (
           <EmptyState
             title="No matching visualizations"
             description="Try another search or choose All topics."
-            action={
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setQuery("");
-                  setTopic("");
-                }}
-              >
-                Clear filters
-              </Button>
-            }
           />
         )}
         <ul

@@ -1,3 +1,4 @@
+import { dayKey } from "@/lib/dates";
 import { useEffect, useMemo, useRef } from "react";
 
 const WEEKS = 52;
@@ -48,7 +49,7 @@ export function ActivityHeatmap({ activity }: { activity: Record<string, number>
     let total = 0;
     // Split partial weeks at month boundaries without shifting the weekday rows.
     for (const date = new Date(start); date <= today; date.setUTCDate(date.getUTCDate() + 1)) {
-      const key = date.toISOString().slice(0, 10);
+      const key = dayKey(date, "utc");
       const monthKey = key.slice(0, 7);
       let month = months.at(-1);
       if (!month || month.key !== monthKey) {

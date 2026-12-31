@@ -9,6 +9,7 @@ import { CARD_STATS_REFRESH_MS, cardSchema, isProfilePathSegment } from "@/lib/s
 import { fetchPublishedCardStats } from "@/lib/studio-card.functions";
 import { profileUrlSegment, resolvePublicProfileRoute } from "@/lib/public-profile";
 import { ProfileCard, ShareCard } from "@/components/profile/ProfileCard";
+import { ProfileCommunity } from "@/components/profile/ProfileCommunity";
 import { ProfileConnections } from "@/components/profile/ProfileConnections";
 import type { SavedCard } from "@/components/profile/CardStudio";
 import { Button } from "@/components/ui/button";
@@ -343,6 +344,8 @@ function PublicCardContent() {
           </p>
         )}
       </ProfileHeading>
+
+      <ProfileCommunity profileId={row.profile_id} owner={owner} />
 
       <section className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">

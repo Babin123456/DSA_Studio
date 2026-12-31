@@ -1,10 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-test("help is public, discoverable in workspace navigation, and accessible by keyboard", async ({ page }) => {
+test("help is public, discoverable in workspace navigation, and accessible by keyboard", async ({
+  page,
+}) => {
   const response = await page.goto("/help");
   expect(response?.status()).toBe(200);
   await expect(page).toHaveURL(/\/help\/?$/);
-  await expect(page.getByRole("heading", { name: "Help & Contact", exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Help & Contact", exact: true }).first(),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: "Log in / Sign up" })).toBeVisible();
 
   if ((page.viewportSize()?.width ?? 1024) < 768) {
@@ -26,7 +30,10 @@ test("help is public, discoverable in workspace navigation, and accessible by ke
 
   const github = page.getByRole("link", { name: /Report on GitHub/ });
   const discord = page.getByRole("link", { name: /Ask on Discord/ });
-  await expect(github).toHaveAttribute("href", "https://github.com/KanishJebaMathewM/DSA_Studio/issues/new");
+  await expect(github).toHaveAttribute(
+    "href",
+    "https://github.com/KanishJebaMathewM/DSA_Studio/issues/new",
+  );
   await expect(discord).toHaveAttribute("href", "https://discord.gg/7MhyE48Au");
   for (const link of [github, discord]) {
     await expect(link).toHaveAttribute("target", "_blank");

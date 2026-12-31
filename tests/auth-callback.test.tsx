@@ -190,7 +190,10 @@ describe("OAuth callback session cookies", () => {
   it("keeps the authenticated session if referral analytics is unavailable", async () => {
     const code = "00000000-0000-4000-8000-000000000031";
     const browser = "00000000-0000-4000-8000-000000000042";
-    mocks.getCookies.mockReturnValue({ [verifierKey]: "test-verifier", dsa_referral: `${code}.${browser}` });
+    mocks.getCookies.mockReturnValue({
+      [verifierKey]: "test-verifier",
+      dsa_referral: `${code}.${browser}`,
+    });
     mocks.callTelemetryRpc.mockRejectedValue(new Error("Telemetry unavailable"));
 
     const response = await runCallback();

@@ -33,7 +33,7 @@ Two quick tours recorded in the app with sample guest progress. The previews loo
 | [Problem Library](https://dsa-studio-nine.vercel.app/problems)         | Search and share problem filters by topic, difficulty, platform, and status. Each problem has an auto-saved whiteboard. Problems link to their original judges, including LeetCode, GeeksforGeeks, CSES, and AtCoder.                |
 | [Study Sessions](https://dsa-studio-nine.vercel.app/study)             | Build a short practice queue, set a focus timer, and work through new or flagged problems. The dashboard tracks your weekly goal.                                                                                                    |
 | [Notes and revision](https://dsa-studio-nine.vercel.app/notes)         | Keep approaches alongside problems. Use bookmarks to find them again and the revision queue to revisit what needs work. Export a local backup from the personal workspace and restore notes, blackboards, and attachments as copies. |
-| [My Sheets](https://dsa-studio-nine.vercel.app/sheets)                 | Sign in to save and reorder personal problem lists, practice them in order, and publish a revocable unlisted snapshot.                                                                                                               |
+| [My Sheets](https://dsa-studio-nine.vercel.app/sheets)                 | Sign in to save and reorder personal problem lists, practice them in order, publish a revocable unlisted snapshot, and delete sheets you no longer need.                                                                             |
 
 Try [Binary Search](https://dsa-studio-nine.vercel.app/visualizations/binary-search) to see how a candidate range shrinks, or [Fenwick Tree Prefix Query](https://dsa-studio-nine.vercel.app/visualizations/fenwick-prefix-query) to see how disjoint ranges add up. Open workspace search with `Ctrl/Cmd + K` and use the arrow keys when the visualization player has focus.
 
@@ -117,3 +117,11 @@ Discuss ideas in the [Discord community](https://discord.gg/7MhyE48Au). Thanks t
 DSA Studio is licensed under the [GNU Affero General Public License v3.0 only](LICENSE). Earlier releases distributed under the [MIT license](LICENSE-MIT) retain those permissions. Third-party assets retain their applicable licenses.
 
 If you run a modified version over a network, Section 13 requires offering users the corresponding source. Set `VITE_SOURCE_URL` to the public location of that source.
+
+## 👥 Contributors
+
+A huge thank you to everyone contributing to DSA Studio! ❤️
+
+[![DSA Studio contributors](https://contrib.rocks/image?repo=KanishJebaMathewM/DSA_Studio&max=500)](https://github.com/KanishJebaMathewM/DSA_Studio/graphs/contributors)
+
+---

@@ -1,3 +1,4 @@
+import { describeStep } from "./StepSummary";
 import {
   useEffect,
   useId,
@@ -532,7 +533,7 @@ export function SpatialVisualization({
           onLostPointerCapture={gestures.end}
           onKeyDown={gestures.onKeyDown}
           role="img"
-          aria-label={["3D view", model?.label, scene.step.message].filter(Boolean).join(". ")}
+          aria-label={["3D view", model?.label, describeStep(scene.step)].filter(Boolean).join(". ")}
         >
           {scene.step.message}
         </canvas>

@@ -41,7 +41,7 @@ uniform sampler2D day, night, clouds, moon, stars;
 uniform float drift;
 `;
 
-export function makeEarth(scene: T.Scene, reduced: boolean) {
+export function makeEarth(scene: T.Scene, reduced: () => boolean) {
   const root = new T.Group(),
     planet = new T.Group();
   root.add(planet);
@@ -178,7 +178,7 @@ export function makeEarth(scene: T.Scene, reduced: boolean) {
       zoom: number,
       darkness: number,
     ) {
-      const t = reduced ? 0 : time;
+      const t = reduced() ? 0 : time;
       uniforms.drift.value = t * 0.0014;
       uniforms.sun.value
         .set(-0.87, 0.35, 0.53 + 0.29 * Math.sin(t * 0.065) - 1.55 * darkness)

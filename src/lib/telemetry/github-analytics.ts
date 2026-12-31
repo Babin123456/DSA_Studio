@@ -1,10 +1,12 @@
+import { dayKey } from "../dates.ts";
 import type { CollectedDataset, CollectorOptions } from "./collectors.ts";
 import type { TelemetryDatasetName } from "./datasets.ts";
 
 type Row = Record<string, unknown>;
 
 function record(value: unknown): Row {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Expected an object.");
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("Expected an object.");
   return value as Row;
 }
 
@@ -38,7 +40,9 @@ const API_VERSION = "2022-11-28";
 
 class GithubMembershipAccessDenied extends Error {}
 
-export async function collectGithubAnalytics(options: CollectorOptions = {}): Promise<CollectedDataset[]> {
+export async function collectGithubAnalytics(
+  options: CollectorOptions = {},
+): Promise<CollectedDataset[]> {
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
   const repository = githubRepository(env);
@@ -63,15 +67,20 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
       response.headers.get("x-ratelimit-remaining") !== "0" &&
       !response.headers.has("retry-after")
     ) {
-      throw new GithubMembershipAccessDenied(`GitHub denied access to ${path} with the configured credential.`);
+      throw new GithubMembershipAccessDenied(
+        `GitHub denied access to ${path} with the configured credential.`,
+      );
     }
     if (!response.ok) throw new Error(`HTTP ${response.status} from GitHub ${path}.`);
     if (response.status === 202) throw new Error(`GitHub is preparing ${path} statistics.`);
     return response;
   }
 
-  async function read(path: string, { scoped = false, paged = false, stars = false, query = "" } = {}) {
-    const token = scoped ? trafficToken ?? workflowToken : workflowToken;
+  async function read(
+    path: string,
+    { scoped = false, paged = false, stars = false, query = "" } = {},
+  ) {
+    const token = scoped ? (trafficToken ?? workflowToken) : workflowToken;
     const accept = stars ? "application/vnd.github.star+json" : "application/vnd.github+json";
     if (!paged) {
       return (await request(path, query, token, accept)).json() as Promise<unknown>;
@@ -97,7 +106,9 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
         ...item,
         status: "skipped",
         rows: [],
-        note: repository ? "Set TRAFFIC_TOKEN with repository Administration read access." : "GITHUB_REPOSITORY is not configured.",
+        note: repository
+          ? "Set TRAFFIC_TOKEN with repository Administration read access."
+          : "GITHUB_REPOSITORY is not configured.",
       };
     }
     try {
@@ -106,7 +117,12 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
       if (error instanceof GithubMembershipAccessDenied) {
         return { ...item, status: "skipped", rows: [], note: error.message };
       }
-      return { ...item, status: "error", rows: [], note: error instanceof Error ? error.message : "GitHub collection failed." };
+      return {
+        ...item,
+        status: "error",
+        rows: [],
+        note: error instanceof Error ? error.message : "GitHub collection failed.",
+      };
     }
   }
 
@@ -121,7 +137,9 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
 
   function checkMembership(rows: Row[]) {
     if (new Set(rows.map((row) => row.id)).size !== rows.length) {
-      throw new Error("GitHub membership changed during pagination. The previous snapshot was retained.");
+      throw new Error(
+        "GitHub membership changed during pagination. The previous snapshot was retained.",
+      );
     }
     return rows;
   }
@@ -129,47 +147,91 @@ export async function collectGithubAnalytics(options: CollectorOptions = {}): Pr
   return Promise.all([
     collect("github_traffic_views", () => daily("views"), true),
     collect("github_traffic_clones", () => daily("clones"), true),
-    collect("github_traffic_referrers", async () =>
-      list(await read("traffic/popular/referrers", { scoped: true })).map((row) => ({
-        referrer: label(row.referrer), count: number(row.count), uniques: number(row.uniques),
-      })), true),
-    collect("github_traffic_paths", async () =>
-      list(await read("traffic/popular/paths", { scoped: true })).map((row) => ({
-        path: label(row.path), title: typeof row.title === "string" ? row.title : "",
-        count: number(row.count), uniques: number(row.uniques),
-      })), true),
-    collect("github_stargazers", async () => checkMembership(
-      list(await read("stargazers", { scoped: true, paged: true, stars: true })).map((row) => {
-        const user = record(row.user);
-        return { id: String(number(user.id)), login: label(user.login), source_at: timestamp(row.starred_at) };
-      }),
-    )),
-    collect("github_forks", async () => checkMembership(
-      list(await read("forks", { paged: true })).map((row) => ({
-        id: String(number(row.id)), login: label(record(row.owner).login),
-        source_at: timestamp(row.created_at), full_name: label(row.full_name),
-      })),
-    )),
-    collect("github_subscribers", async () => checkMembership(
-      list(await read("subscribers", { scoped: true, paged: true })).map((row) => ({
-        id: String(number(row.id)), login: label(row.login), source_at: null,
-      })),
-    )),
+    collect(
+      "github_traffic_referrers",
+      async () =>
+        list(await read("traffic/popular/referrers", { scoped: true })).map((row) => ({
+          referrer: label(row.referrer),
+          count: number(row.count),
+          uniques: number(row.uniques),
+        })),
+      true,
+    ),
+    collect(
+      "github_traffic_paths",
+      async () =>
+        list(await read("traffic/popular/paths", { scoped: true })).map((row) => ({
+          path: label(row.path),
+          title: typeof row.title === "string" ? row.title : "",
+          count: number(row.count),
+          uniques: number(row.uniques),
+        })),
+      true,
+    ),
+    collect("github_stargazers", async () =>
+      checkMembership(
+        list(await read("stargazers", { scoped: true, paged: true, stars: true })).map((row) => {
+          const user = record(row.user);
+          return {
+            id: String(number(user.id)),
+            login: label(user.login),
+            source_at: timestamp(row.starred_at),
+          };
+        }),
+      ),
+    ),
+    collect("github_forks", async () =>
+      checkMembership(
+        list(await read("forks", { paged: true })).map((row) => ({
+          id: String(number(row.id)),
+          login: label(record(row.owner).login),
+          source_at: timestamp(row.created_at),
+          full_name: label(row.full_name),
+        })),
+      ),
+    ),
+    collect("github_subscribers", async () =>
+      checkMembership(
+        list(await read("subscribers", { scoped: true, paged: true })).map((row) => ({
+          id: String(number(row.id)),
+          login: label(row.login),
+          source_at: null,
+        })),
+      ),
+    ),
     collect("github_languages", async () =>
-      Object.entries(record(await read("languages"))).map(([language, bytes]) => ({ language, bytes: number(bytes) }))),
+      Object.entries(record(await read("languages"))).map(([language, bytes]) => ({
+        language,
+        bytes: number(bytes),
+      })),
+    ),
     collect("github_commit_activity", async () =>
       list(await read("stats/commit_activity")).map((row) => {
-        if (!Array.isArray(row.days) || row.days.length !== 7) throw new Error("Invalid GitHub commit activity week.");
+        if (!Array.isArray(row.days) || row.days.length !== 7)
+          throw new Error("Invalid GitHub commit activity week.");
         const [sun, mon, tue, wed, thu, fri, sat] = row.days.map(number);
         return {
-          week: new Date(number(row.week) * 1000).toISOString().slice(0, 10), total: number(row.total),
-          sun, mon, tue, wed, thu, fri, sat,
+          week: dayKey(new Date(number(row.week) * 1000), "utc"),
+          total: number(row.total),
+          sun,
+          mon,
+          tue,
+          wed,
+          thu,
+          fri,
+          sat,
         };
-      })),
+      }),
+    ),
     collect("github_release_assets", async () =>
-      list(await read("releases", { paged: true })).flatMap((release) => list(release.assets).map((asset) => ({
-        id: String(number(asset.id)), release_tag: label(release.tag_name),
-        name: label(asset.name), downloads: number(asset.download_count),
-      })))),
+      list(await read("releases", { paged: true })).flatMap((release) =>
+        list(release.assets).map((asset) => ({
+          id: String(number(asset.id)),
+          release_tag: label(release.tag_name),
+          name: label(asset.name),
+          downloads: number(asset.download_count),
+        })),
+      ),
+    ),
   ]);
 }

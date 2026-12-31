@@ -120,7 +120,9 @@ function Tree({ id }: { id: string | null }) {
   return (
     <AuthContext.Provider value={auth(id)}>
       <ProgressSyncProvider>
-        <Probe />
+        <main>
+          <Probe />
+        </main>
       </ProgressSyncProvider>
     </AuthContext.Provider>
   );
@@ -335,19 +337,17 @@ describe("authenticated progress integration", () => {
     });
   });
 
-  it("provides retry and sign-out options when initial cloud loading fails", async () => {
+  it("does not render a sync banner when initial cloud loading fails", async () => {
     transport.load.mockRejectedValue(new Error("Network unavailable"));
 
     render(<Tree id={USER_A} />);
 
     await waitFor(() => {
-      const syncSection = screen.getByRole("region", {
-        name: "Progress synchronization",
-      });
-
-      expect(within(syncSection).getByRole("status").textContent).toContain(
-        "Unable to synchronize",
-      );
+      expect(
+        screen.queryByRole("region", {
+          name: "Progress synchronization",
+        }),
+      ).toBeNull();
     });
 
     expect(screen.getByTestId("note").textContent).toBe("empty");
@@ -367,16 +367,16 @@ describe("authenticated progress integration", () => {
     ).toBeTruthy();
 
     expect(
-      screen.getByRole("button", {
+      screen.queryByRole("button", {
         name: "Retry sync",
       }),
-    ).toBeTruthy();
+    ).toBeNull();
 
     expect(
-      screen.getByRole("button", {
+      screen.queryByRole("button", {
         name: "Sign out",
       }),
-    ).toBeTruthy();
+    ).toBeNull();
   });
 
   it("keeps learning content available when progress loading fails", async () => {
@@ -385,13 +385,11 @@ describe("authenticated progress integration", () => {
     render(<Tree id={USER_A} />);
 
     await waitFor(() => {
-      const syncSection = screen.getByRole("region", {
-        name: "Progress synchronization",
-      });
-
-      expect(within(syncSection).getByRole("status").textContent).toContain(
-        "Unable to synchronize",
-      );
+      expect(
+        screen.queryByRole("region", {
+          name: "Progress synchronization",
+        }),
+      ).toBeNull();
     });
 
     expect(
@@ -419,7 +417,9 @@ describe("authenticated progress integration", () => {
     const view = render(
       <AuthContext.Provider value={auth(USER_A)}>
         <ProgressSyncProvider>
-          <DraftGate />
+          <main>
+            <DraftGate />
+          </main>
         </ProgressSyncProvider>
       </AuthContext.Provider>,
     );
@@ -454,7 +454,7 @@ describe("authenticated progress integration", () => {
   });
 
   it("renders children when progress is not yet ready", async () => {
-    // transport.load never resolves → ready stays false
+    // transport.load never resolves â†’ ready stays false
     transport.load.mockReturnValue(new Promise<never>(() => {}));
 
     render(<Tree id={USER_A} />);

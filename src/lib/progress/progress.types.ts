@@ -1,4 +1,16 @@
-import type { ProgressEntry } from "../progress-store";
+import type { ReviewSchedule } from "../revision-schedule";
+
+export interface ProgressEntry extends ReviewSchedule {
+  completed: boolean;
+  needsRevision: boolean;
+  bookmarked: boolean;
+  notes: string;
+  whiteboard: string;
+  completedAt: string | null;
+  lastRevisedAt: string | null;
+}
+
+export type ProgressMap = Record<string, ProgressEntry>;
 
 export type ProgressPatch = Partial<ProgressEntry>;
 

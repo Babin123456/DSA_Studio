@@ -16,9 +16,10 @@ import {
   type FarmView,
 } from "./garden";
 
-export function farm({ scene, update, tone, reduced }: World): GameScene {
+export function farm(world: World): GameScene {
+  const { scene, update, tone } = world;
   const camera = new T.PerspectiveCamera(43, 1, 0.055, 110);
-  const earth = makeEarth(scene, reduced);
+  const earth = makeEarth(scene, () => world.reduced);
   const nightFog = new T.Color("#152446");
   const city = makeCity(scene);
   const fog = new T.FogExp2("#c3dbe5", 0.025);
@@ -156,16 +157,16 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
         report(now);
       }
       const { growth, rain } = weather(garden.epoch, now);
-      if (!zoomed && !dragging && !reduced && (idle += dt) > 12) toYaw += dt * 0.042;
+      if (!zoomed && !dragging && !world.reduced && (idle += dt) > 12) toYaw += dt * 0.042;
       const speed = dragging ? 23 : 6;
-      const ease = (a: number, b: number) => (reduced ? b : T.MathUtils.damp(a, b, speed, dt));
+      const ease = (a: number, b: number) => (world.reduced ? b : T.MathUtils.damp(a, b, speed, dt));
       yaw = ease(yaw, toYaw);
       pitch = ease(pitch, toPitch);
       azimuth = ease(azimuth, toAzimuth);
       elevation = ease(elevation, toElevation);
       detail = ease(detail, tab === "farm" ? 1 : 0);
-      darkness = reduced ? Number(night) : T.MathUtils.damp(darkness, Number(night), 3.4, dt);
-      close = reduced
+      darkness = world.reduced ? Number(night) : T.MathUtils.damp(darkness, Number(night), 3.4, dt);
+      close = world.reduced
         ? Number(zoomed)
         : T.MathUtils.clamp(close + (zoomed ? 1 : -1) * dt * 0.84, 0, 1);
       const local = close >= 0.56;
@@ -175,7 +176,7 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
       earth.root.visible = !local;
       city.root.visible = local;
       scene.fog = local ? fog : null;
-      const t = reduced ? 0 : time;
+      const t = world.reduced ? 0 : time;
       if (!local) {
         const zoom = T.MathUtils.smoothstep(close, 0.04, 0.61);
         const distance =
@@ -203,7 +204,7 @@ export function farm({ scene, update, tone, reduced }: World): GameScene {
         camera.position.setFromSphericalCoords(distance, Math.PI / 2 - tilt, azimuth).add(look);
         camera.lookAt(look);
         fog.color.set("#c3dbe5").lerp(nightFog, darkness);
-        city.animate(garden, index, now, growth, rain, t, dt, reduced, darkness);
+        city.animate(garden, index, now, growth, rain, t, dt, world.reduced, darkness);
       }
     },
     tap(x, y, move) {

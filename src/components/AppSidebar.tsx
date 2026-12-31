@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   BarChart3,
@@ -6,6 +7,9 @@ import {
   Boxes,
   Folders,
   LayoutDashboard,
+  LibraryBig,
+  ClipboardList,
+  ChevronRight,
   Share2,
   Network,
   Sigma,
@@ -53,27 +57,24 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
 const workspaceLinks = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/practice", label: "Topic Tracks", icon: BookOpenCheck },
+  { to: "/problems", label: "Problem Library", icon: LibraryBig },
   { to: "/sheets", label: "My Sheets", icon: Folders },
   { to: "/help", label: "Help & Contact", icon: CircleHelp },
 ] as const;
 
 const studyToolLinks = [
+  { to: "/study", label: "Study Sessions", icon: ClipboardList },
   { to: "/revision", label: "Revision", icon: RotateCcw },
   { to: "/bookmarks", label: "Bookmarks", icon: Bookmark },
   { to: "/notes", label: "Notes Library", icon: StickyNote },
   { to: "/progress", label: "Progress", icon: BarChart3 },
 ] as const;
-
-const visualizationLink = {
-  to: "/visualizations",
-  label: "Visualization Lab",
-  icon: Boxes,
-} as const;
 
 const iconMap: Record<string, LucideIcon> = {
   Share2,
@@ -101,7 +102,56 @@ const iconMap: Record<string, LucideIcon> = {
   AppWindow,
 };
 
+const sectionLabelClass =
+  "h-8 px-2.5 text-xs font-semibold tracking-wide text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden pointer-coarse:h-9";
+
+function SidebarSection({
+  accent,
+  label,
+  open,
+  onOpenChange,
+  children,
+}: {
+  accent: "forest" | "amber";
+  label: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  const { state, isMobile } = useSidebar();
+  const expanded = open || (state === "collapsed" && !isMobile);
+
+  return (
+    <nav aria-label={label} data-studio-accent={accent}>
+      <Collapsible open={expanded} onOpenChange={onOpenChange}>
+        <SidebarGroup className="p-0">
+          <SidebarGroupLabel
+            asChild
+            className={cn(
+              sectionLabelClass,
+              "w-full cursor-pointer justify-between gap-2 text-left transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-inset",
+            )}
+          >
+            <CollapsibleTrigger className="group/section">
+              {label}
+              <ChevronRight
+                aria-hidden="true"
+                className="group-aria-expanded/section:rotate-90 motion-safe:transition-transform"
+              />
+            </CollapsibleTrigger>
+          </SidebarGroupLabel>
+          <CollapsibleContent asChild>
+            <SidebarGroupContent>{children}</SidebarGroupContent>
+          </CollapsibleContent>
+        </SidebarGroup>
+      </Collapsible>
+    </nav>
+  );
+}
+
 export function AppSidebar() {
+  const [workspaceOpen, setWorkspaceOpen] = useState(true);
+  const [studyToolsOpen, setStudyToolsOpen] = useState(true);
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const { state, toggleSidebar, isMobile, setOpenMobile } = useSidebar();
   const collapsed = state === "collapsed" && !isMobile;
@@ -114,13 +164,11 @@ export function AppSidebar() {
 
   return (
     <Sidebar variant="floating" collapsible="icon">
-      <SidebarHeader className="border-b border-sidebar-border/40 p-2 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-2">
+      <SidebarHeader className="border-b border-sidebar-border px-2 py-1.5 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-2">
         <div
           className={cn(
-            "flex h-[clamp(2.5rem,calc(2rem+0.2vw+0.5vh),3.1rem)] w-full items-center justify-between transition-all",
-            collapsed
-              ? "h-8 w-8 justify-center p-0"
-              : "px-2 group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:justify-center",
+            "flex h-10 w-full items-center justify-between gap-2",
+            collapsed ? "h-8 w-8 justify-center p-0" : "px-1.5",
           )}
         >
           {collapsed ? (
@@ -135,11 +183,8 @@ export function AppSidebar() {
                 className="flex min-w-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-ring"
                 aria-label="DSA Studio dashboard"
               >
-                <StudioLogo className="size-9 shrink-0 rounded-lg bg-background object-contain" />
-                <div className="flex flex-col leading-tight truncate">
-                  <span className="text-fluid-sm font-semibold truncate">DSA Studio</span>
-                  <span className="text-fluid-2xs text-muted-foreground">Practice tracker</span>
-                </div>
+                <StudioLogo className="size-8 shrink-0 rounded-lg object-contain" />
+                <span className="truncate text-sm font-semibold tracking-tight">DSA Studio</span>
               </Link>
               {isMobile ? (
                 <Button
@@ -162,74 +207,80 @@ export function AppSidebar() {
         </div>
       </SidebarHeader>
 
-      <SidebarContent>
-        <nav aria-label="Workspace">
-          <SidebarGroup>
-            <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+      <SidebarContent className="gap-1 px-2 pt-2 pb-2">
+        <SidebarSection
+          accent="forest"
+          label="Workspace"
+          open={workspaceOpen}
+          onOpenChange={setWorkspaceOpen}
+        >
+          <SidebarMenu>
+            {workspaceLinks.map(({ to, label, icon: Icon }) => (
+              <SidebarMenuItem key={to}>
+                <SidebarMenuButton asChild isActive={isRouteActive(to)} tooltip={label}>
+                  <Link to={to} activeOptions={{ exact: to === "/" }} onClick={closeMobileSidebar}>
+                    <Icon />
+                    <span className="truncate">{label}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarSection>
+
+        <SidebarSection
+          accent="amber"
+          label="Study tools"
+          open={studyToolsOpen}
+          onOpenChange={setStudyToolsOpen}
+        >
+          <SidebarMenu>
+            {studyToolLinks.map(({ to, label, icon: Icon }) => (
+              <SidebarMenuItem key={to}>
+                <SidebarMenuButton asChild isActive={isRouteActive(to)} tooltip={label}>
+                  <Link to={to} onClick={closeMobileSidebar}>
+                    <Icon />
+                    <span className="truncate">{label}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarSection>
+
+        <nav
+          aria-label="Topics"
+          data-studio-accent="clay"
+          className="mt-1 border-t border-sidebar-border pt-1"
+        >
+          <SidebarGroup className="p-0">
+            <SidebarGroupLabel className={sectionLabelClass}>Topics</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {workspaceLinks.map(({ to, label, icon: Icon }) => (
-                  <SidebarMenuItem key={to}>
-                    <SidebarMenuButton asChild isActive={isRouteActive(to)} tooltip={label}>
-                      <Link to={to} onClick={closeMobileSidebar}>
-                        <Icon />
-                        <span className="truncate">{label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </nav>
-
-        <SidebarGroup>
-          <SidebarGroupLabel>Topics</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {TOPICS.map((t) => {
-                const Icon = iconMap[t.icon] ?? Layers;
-                return (
-                  <SidebarMenuItem key={t.slug}>
-                    <SidebarMenuButton asChild isActive={isTopicActive(t.slug)} tooltip={t.name}>
-                      <Link
-                        to="/topics/$slug"
-                        params={{ slug: t.slug }}
-                        onClick={closeMobileSidebar}
-                      >
-                        <Icon />
-                        <span className="truncate">{t.name}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <nav aria-label="Study tools">
-          <SidebarGroup>
-            <SidebarGroupLabel>Study tools</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {studyToolLinks.map(({ to, label, icon: Icon }) => (
-                  <SidebarMenuItem key={to}>
-                    <SidebarMenuButton asChild isActive={isRouteActive(to)} tooltip={label}>
-                      <Link to={to} onClick={closeMobileSidebar}>
-                        <Icon />
-                        <span className="truncate">{label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                {TOPICS.map((t) => {
+                  const Icon = iconMap[t.icon] ?? Layers;
+                  return (
+                    <SidebarMenuItem key={t.slug}>
+                      <SidebarMenuButton asChild isActive={isTopicActive(t.slug)} tooltip={t.name}>
+                        <Link
+                          to="/topics/$slug"
+                          params={{ slug: t.slug }}
+                          onClick={closeMobileSidebar}
+                        >
+                          <Icon />
+                          <span className="truncate">{t.name}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
         </nav>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border/40 p-2 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-2">
+      <SidebarFooter className="border-t border-sidebar-border px-2 py-1.5 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-2">
         <nav aria-label="Visualization Lab">
           <SidebarGroup className="p-0">
             <SidebarGroupContent>

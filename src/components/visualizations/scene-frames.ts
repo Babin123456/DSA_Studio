@@ -15,7 +15,7 @@ export function playSceneFrames(canvas: HTMLCanvasElement, atmosphere: boolean, 
       active = paint(now, reducedMotion);
       lastPaint = now;
     }
-    if (active || (atmosphere && !reducedMotion)) {
+    if (!reducedMotion && (active || atmosphere)) {
       frame = requestAnimationFrame(render);
     }
   }

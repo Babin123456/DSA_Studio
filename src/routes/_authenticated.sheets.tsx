@@ -1,4 +1,4 @@
-﻿import { useRef, useState, type FormEvent } from "react";
+﻿import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   ArrowDown,
@@ -28,7 +28,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { DifficultyBadge } from "@/components/DifficultyBadge";
 import { getProblem, UNIQUE_PROBLEM_IDS } from "@/data/problems";
-import { listSheets, publishSheet, revokeSheet, saveSheet } from "@/lib/sheets.functions";
+import {
+  deleteSheet,
+  listSheets,
+  publishSheet,
+  revokeSheet,
+  saveSheet,
+} from "@/lib/sheets.functions";
 import { MAX_SHEET_PROBLEMS, sheetAlias, type SavedSheet } from "@/lib/sheets";
 import { useProgress, useProgressAccess } from "@/lib/progress-store";
 import {
@@ -40,6 +46,8 @@ import {
 
 export const Route = createFileRoute("/_authenticated/sheets")({
   loader: () => listSheets(),
+  // The page copies loader data into state, so a cached list could bring back a deleted sheet.
+  gcTime: 0,
   head: () => ({ meta: [{ title: "My Sheets | DSA Studio" }] }),
   component: SheetsPage,
   pendingComponent: SheetPending,
@@ -82,17 +90,44 @@ function SheetUnavailable() {
   );
 }
 
+const SHEET_STATUS_FILTERS = [
+  { value: "all", label: "All" },
+  { value: "published", label: "Published" },
+  { value: "draft", label: "Draft" },
+] as const;
+
+type SheetStatusFilter = (typeof SHEET_STATUS_FILTERS)[number]["value"];
+
 function SheetsPage() {
   const data = Route.useLoaderData();
   const [sheets, setSheets] = useState(data);
   const [selected, setSelected] = useState<string | null>(data[0]?.id ?? null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [listQuery, setListQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<SheetStatusFilter>("all");
+  const noticeRef = useRef<HTMLParagraphElement>(null);
   const active = sheets.find((sheet) => sheet.id === selected);
+  const normalizedListQuery = listQuery.trim().toLowerCase();
+  const visibleSheets = sheets.filter((sheet) => {
+    if (statusFilter === "published" && !sheet.publishedAt) return false;
+    if (statusFilter === "draft" && sheet.publishedAt) return false;
+    if (normalizedListQuery && !sheet.title.toLowerCase().includes(normalizedListQuery)) {
+      return false;
+    }
+    return true;
+  });
+
+  // Deleting removes the focused control, so move focus to the outcome.
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus();
+  }, [notice]);
 
   function select(id: string | null) {
     if (id === selected) return;
     if (dirty && !window.confirm("Discard unsaved changes to this draft?")) return;
+    setNotice("");
     setDirty(false);
     setSelected(id);
   }
@@ -100,6 +135,15 @@ function SheetsPage() {
   function update(sheet: SavedSheet) {
     setSheets((previous) => [sheet, ...previous.filter((entry) => entry.id !== sheet.id)]);
     setSelected(sheet.id);
+    setNotice("");
+    setDirty(false);
+  }
+
+  function remove(sheet: SavedSheet) {
+    const remaining = sheets.filter((entry) => entry.id !== sheet.id);
+    setSheets(remaining);
+    setSelected(remaining[0]?.id ?? null);
+    setNotice(`Deleted “${sheet.title}”.`);
     setDirty(false);
   }
 
@@ -126,34 +170,97 @@ function SheetsPage() {
             >
               <Plus aria-hidden="true" /> New sheet
             </Button>
+            <p
+              ref={noticeRef}
+              role="status"
+              tabIndex={-1}
+              className="text-sm text-muted-foreground [overflow-wrap:anywhere] empty:hidden"
+            >
+              {notice}
+            </p>
             {sheets.length === 0 && (
               <p className="text-sm text-muted-foreground">Your saved drafts appear here.</p>
             )}
-            <div className="max-h-80 space-y-1 overflow-y-auto">
-              {sheets.map((sheet) => (
-                <button
-                  type="button"
-                  key={sheet.id}
-                  disabled={busy}
-                  aria-pressed={selected === sheet.id}
-                  onClick={() => select(sheet.id)}
-                  className="block w-full rounded-md px-2.5 py-2 text-left text-sm hover:bg-hover aria-pressed:bg-primary/10"
-                >
-                  <span className="block font-medium [overflow-wrap:anywhere]">{sheet.title}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {sheet.problemIds.length} problems ·{" "}
-                    {sheet.publishedAt ? "Link active" : "Draft"}
-                  </span>
-                </button>
-              ))}
-            </div>
+            {sheets.length > 0 && (
+              <>
+                <div className="space-y-2">
+                  <Input
+                    type="search"
+                    aria-label="Search saved sheets"
+                    placeholder="Search saved sheets"
+                    value={listQuery}
+                    onChange={(e) => setListQuery(e.target.value)}
+                  />
+                  <div
+                    role="group"
+                    aria-label="Filter saved sheets by status"
+                    className="flex flex-wrap gap-1"
+                  >
+                    {SHEET_STATUS_FILTERS.map((filter) => (
+                      <Button
+                        key={filter.value}
+                        type="button"
+                        size="sm"
+                        variant={statusFilter === filter.value ? "secondary" : "ghost"}
+                        aria-pressed={statusFilter === filter.value}
+                        onClick={() => setStatusFilter(filter.value)}
+                      >
+                        {filter.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+                {visibleSheets.length === 0 ? (
+                  <div className="space-y-2 rounded-lg border border-border/70 p-3 text-sm">
+                    <p className="text-muted-foreground">No saved sheets match these filters.</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setListQuery("");
+                        setStatusFilter("all");
+                      }}
+                    >
+                      Reset filters
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="max-h-80 space-y-1 overflow-y-auto">
+                    {visibleSheets.map((sheet) => (
+                      <button
+                        type="button"
+                        key={sheet.id}
+                        disabled={busy}
+                        aria-pressed={selected === sheet.id}
+                        onClick={() => select(sheet.id)}
+                        className="block w-full rounded-md px-2.5 py-2 text-left text-sm hover:bg-hover aria-pressed:bg-primary/10"
+                      >
+                        <span className="block font-medium [overflow-wrap:anywhere]">
+                          {sheet.title}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {sheet.problemIds.length} problems ·{" "}
+                          {sheet.publishedAt ? "Link active" : "Draft"}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
           </aside>
           <SheetEditor
             key={selected ?? "new"}
             sheet={active}
             onUpdate={update}
+            onDelete={remove}
             onDirty={setDirty}
-            onBusy={setBusy}
+            onBusy={(next) => {
+              setBusy(next);
+              // Clear first so deleting two sheets with the same title still announces both.
+              if (next) setNotice("");
+            }}
           />
         </div>
       </div>
@@ -164,11 +271,13 @@ function SheetsPage() {
 function SheetEditor({
   sheet,
   onUpdate,
+  onDelete,
   onDirty,
   onBusy,
 }: {
   sheet?: SavedSheet;
   onUpdate: (sheet: SavedSheet) => void;
+  onDelete: (sheet: SavedSheet) => void;
   onDirty: (dirty: boolean) => void;
   onBusy: (busy: boolean) => void;
 }) {
@@ -178,6 +287,8 @@ function SheetEditor({
   const { user } = Route.useRouteContext();
   const studyTrigger = useRef<HTMLButtonElement>(null);
   const canUseAccountProgress = ready && owner === `account:${user.id}`;
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [pendingStudy, setPendingStudy] = useState<StudySession | null>(null);
   const [title, setTitle] = useState(sheet?.title ?? "");
   const [description, setDescription] = useState(sheet?.description ?? "");
@@ -194,6 +305,11 @@ function SheetEditor({
       description !== sheet.description ||
       ids.join("|") !== sheet.problemIds.join("|")
     : Boolean(title || description || ids.length);
+
+  useEffect(() => {
+    onDirty(dirty);
+  }, [dirty, onDirty]);
+
   const term = query.trim().toLowerCase();
   const matches = term
     ? UNIQUE_PROBLEM_IDS.flatMap((id) => {
@@ -204,7 +320,6 @@ function SheetEditor({
 
   function changeIds(next: string[]) {
     setIds(next);
-    onDirty(true);
   }
 
   function move(index: number, offset: number) {
@@ -294,6 +409,14 @@ function SheetEditor({
     });
   }
 
+  function confirmDelete() {
+    if (!sheet || busy) return;
+    void run(async () => {
+      await deleteSheet({ data: { id: sheet.id, updatedAt: sheet.updatedAt } });
+      onDelete(sheet);
+    });
+  }
+
   return (
     <section className="min-w-0 space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6">
       <form onSubmit={save} className="space-y-4">
@@ -307,7 +430,6 @@ function SheetEditor({
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
-                onDirty(true);
               }}
             />
           </label>
@@ -319,7 +441,6 @@ function SheetEditor({
               value={description}
               onChange={(e) => {
                 setDescription(e.target.value);
-                onDirty(true);
               }}
             />
           </label>
@@ -547,6 +668,72 @@ function SheetEditor({
           </div>
         )}
       </section>
+      {sheet && (
+        <section aria-labelledby="sheet-delete" className="space-y-3 border-t border-border pt-4">
+          <h2 id="sheet-delete" className="text-lg font-semibold">
+            Delete this sheet
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Remove it from My Sheets. Any active share link stops working.
+          </p>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={busy}
+            ref={deleteTrigger}
+            onClick={() => {
+              setError("");
+              setFeedback("");
+              setConfirmingDelete(true);
+            }}
+          >
+            <Trash2 aria-hidden="true" /> Delete sheet
+          </Button>
+          <AlertDialog
+            open={confirmingDelete}
+            onOpenChange={(open) => {
+              if (!busy) setConfirmingDelete(open);
+            }}
+          >
+            <AlertDialogContent
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                deleteTrigger.current?.focus();
+              }}
+            >
+              <AlertDialogHeader>
+                <AlertDialogTitle className="[overflow-wrap:anywhere]">
+                  Delete “{sheet.title}”?
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {sheet.publishedAt
+                    ? "Its share link will stop working for everyone who has it. "
+                    : "It has no active share link. "}
+                  {dirty && "Your unsaved changes will be lost too. "}
+                  This can’t be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              {error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={busy}>Keep sheet</AlertDialogCancel>
+                {/* A plain button keeps the dialog open so a failed delete can be retried. */}
+                <Button
+                  type="button"
+                  variant="destructive"
+                  aria-disabled={busy}
+                  onClick={confirmDelete}
+                >
+                  {busy ? "Deleting…" : "Delete sheet"}
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </section>
+      )}
       {feedback && (
         <p role="status" className="text-sm text-muted-foreground">
           {feedback}

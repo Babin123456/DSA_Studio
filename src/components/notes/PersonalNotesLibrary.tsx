@@ -38,6 +38,8 @@ export function PersonalNotesLibrary({ owner }: { owner: string }) {
   const [notes, setNotes] = useState<NoteSummary[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [version, setVersion] = useState(0);
+  const [kindFilter, setKindFilter] = useState<NoteDraft["kind"] | "all">("all");
+  const [hasAttachments, setHasAttachments] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [opening, setOpening] = useState(false);
@@ -149,8 +151,11 @@ export function PersonalNotesLibrary({ owner }: { owner: string }) {
   }
 
   const term = query.trim().toLocaleLowerCase();
-  const shown = notes?.filter((note) =>
-    (note.title + " " + note.searchText).toLocaleLowerCase().includes(term),
+  const shown = notes?.filter(
+    (note) =>
+      (kindFilter === "all" || note.kind === kindFilter) &&
+      (!hasAttachments || note.attachmentCount > 0) &&
+      (note.title + " " + note.searchText).toLocaleLowerCase().includes(term),
   );
   const ready = notes !== null && !loadError && !opening && backupTask === null;
 
@@ -328,15 +333,49 @@ export function PersonalNotesLibrary({ owner }: { owner: string }) {
               placeholder="Search notes and boards"
             />
           </div>
-          {shown?.length === 0 ? (
-            <EmptyState
-              title="No matching notes or boards"
-              action={
-                <Button type="button" size="sm" variant="outline" onClick={() => setQuery("")}>
-                  Clear search
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <div role="group" aria-label="Item type" className="flex gap-1">
+              {(["all", "note", "board"] as const).map((kind) => (
+                <Button
+                  key={kind}
+                  type="button"
+                  size="sm"
+                  variant={kindFilter === kind ? "default" : "outline"}
+                  aria-pressed={kindFilter === kind}
+                  onClick={() => setKindFilter(kind)}
+                >
+                  {{ all: "All", note: "Notes", board: "Blackboards" }[kind]}
                 </Button>
-              }
-            />
+              ))}
+            </div>
+            <label className="flex min-h-9 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={hasAttachments}
+                onChange={(e) => setHasAttachments(e.target.checked)}
+              />
+              Has attachments
+            </label>
+            <p aria-live="polite" className="text-muted-foreground sm:ml-auto">
+              {shown?.length} of {notes.length} {notes.length === 1 ? "item" : "items"}
+            </p>
+            {(query || kindFilter !== "all" || hasAttachments) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setKindFilter("all");
+                  setHasAttachments(false);
+                  setQuery("");
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
+          </div>
+          {shown?.length === 0 ? (
+            <EmptyState title="No matching notes or boards" />
           ) : (
             <ul aria-label="Saved personal notes" className="grid gap-3 sm:grid-cols-2">
               {shown?.map((note) => (

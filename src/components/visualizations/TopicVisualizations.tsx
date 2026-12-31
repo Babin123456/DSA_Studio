@@ -25,14 +25,7 @@ export function TopicVisualizations({ topicSlug }: { topicSlug: string }) {
         <span>Visualize</span>
       </Button>
 
-      {open && (
-        <VisualizationDialog
-          items={items}
-          open={open}
-          onOpenChange={setOpen}
-        />
-      )}
+      {open && <VisualizationDialog items={items} open={open} onOpenChange={setOpen} />}
     </div>
   );
 }
-

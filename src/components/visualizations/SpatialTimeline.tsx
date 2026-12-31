@@ -80,6 +80,7 @@ export function SpatialTimeline({
             <button
               key={offset}
               type="button"
+              aria-label={step ? label + ": step " + (frame + 1) + ". " + step.message : label}
               disabled={!step}
               onClick={() => onSeek(frame)}
               className="rounded-lg border border-border/70 p-2 text-left text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"

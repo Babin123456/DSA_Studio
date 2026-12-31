@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useEffect, useId, useRef, type PointerEvent } from "react";
 import { useTheme } from "@/lib/theme";
 import { orbitCamera, type SceneCamera } from "@/lib/visualizations/camera";
 import {
@@ -56,6 +56,7 @@ export function CustomSceneCanvas({
   move: (object: SceneObject, x: number, y: number, record: boolean) => void;
   instructions: string;
 }) {
+  const summaryId = useId();
   const ref = useRef<HTMLCanvasElement>(null);
   const regions = useRef<HitRegion[]>([]);
   const gesture = useRef<Gesture | null>(null);
@@ -174,42 +175,52 @@ export function CustomSceneCanvas({
     active.changed = true;
   }
 
+  const selected = scene.objects.find(({ id }) => id === selection);
   return (
-    <canvas
-      ref={ref}
-      tabIndex={0}
-      aria-label={spatial ? "3D scene canvas" : "2D scene canvas"}
-      aria-describedby={instructions}
-      className="lesson-spatial-canvas block h-[clamp(17rem,51vh,36rem)] w-full touch-none cursor-crosshair focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-3px]"
-      onPointerDown={start}
-      onPointerMove={drag}
-      onPointerUp={() => {
-        gesture.current = null;
-      }}
-      onPointerCancel={() => {
-        gesture.current = null;
-      }}
-      onLostPointerCapture={() => {
-        gesture.current = null;
-      }}
-      onKeyDown={(event) => {
-        const offset = keyboardDirections[event.key];
-        if (!offset) return;
-        const [dx, dy] = offset;
-        if (spatial && !moveSpatial) setCamera(orbitCamera(camera, dx * 12, dy * 8));
-        else {
-          const object = scene.objects.find(({ id }) => id === selection);
-          if (!object) return;
-          const step = event.shiftKey ? 20 : 5;
-          move(
-            object,
-            clampPosition("x", object.x + dx * step),
-            clampPosition("y", object.y + dy * step),
-            true,
-          );
-        }
-        event.preventDefault();
-      }}
-    />
+    <>
+      <p className="sr-only" id={summaryId} aria-live="polite" aria-atomic="true">
+        {scene.objects.length} objects.{" "}
+        {selected
+          ? (selected.label || selected.kind) + " selected at " + Math.round(selected.x) + ", " + Math.round(selected.y)
+          : "No selection."}
+      </p>
+      <canvas
+        ref={ref}
+        tabIndex={0}
+        aria-label={spatial ? "3D scene canvas" : "2D scene canvas"}
+        aria-describedby={instructions + " " + summaryId}
+        className="lesson-spatial-canvas block h-[clamp(17rem,51vh,36rem)] w-full touch-none cursor-crosshair focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-3px]"
+        onPointerDown={start}
+        onPointerMove={drag}
+        onPointerUp={() => {
+          gesture.current = null;
+        }}
+        onPointerCancel={() => {
+          gesture.current = null;
+        }}
+        onLostPointerCapture={() => {
+          gesture.current = null;
+        }}
+        onKeyDown={(event) => {
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
+          const offset = keyboardDirections[event.key];
+          if (!offset) return;
+          const [dx, dy] = offset;
+          if (spatial && !moveSpatial) setCamera(orbitCamera(camera, dx * 12, dy * 8));
+          else {
+            const object = scene.objects.find(({ id }) => id === selection);
+            if (!object) return;
+            const step = event.shiftKey ? 20 : 5;
+            move(
+              object,
+              clampPosition("x", object.x + dx * step),
+              clampPosition("y", object.y + dy * step),
+              true,
+            );
+          }
+          event.preventDefault();
+        }}
+      />
+    </>
   );
 }

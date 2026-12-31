@@ -1,3 +1,4 @@
+import { dayKey } from "./dates.ts";
 import { z } from "zod";
 
 export const ratings = ["Again", "Hard", "Good", "Easy"] as const;
@@ -22,11 +23,7 @@ type Revision = ReviewSchedule & { needsRevision: boolean };
 // Store calendar days so a review stays due on the same date across time zones.
 export function reviewDay(now = new Date(), days = 0): string {
   const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 12);
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
+  return dayKey(date);
 }
 
 export function isDue(entry: Revision | undefined, today: string): boolean {

@@ -29,6 +29,13 @@ const SIDEBAR_WIDTH_MIN = 200;
 const SIDEBAR_WIDTH_MAX = 450;
 const SIDEBAR_WIDTH_DEFAULT = 256;
 
+export const sidebarWidthScript = `try {
+  var width = parseInt(localStorage.getItem('${SIDEBAR_WIDTH_STORAGE_KEY}'), 10);
+  if (width >= ${SIDEBAR_WIDTH_MIN} && width <= ${SIDEBAR_WIDTH_MAX}) {
+    document.documentElement.style.setProperty('--preferred-sidebar-width', width + 'px');
+  }
+} catch (e) {}`;
+
 function clampSidebarWidth(value: number): number {
   return Math.min(Math.max(value, SIDEBAR_WIDTH_MIN), SIDEBAR_WIDTH_MAX);
 }
@@ -228,7 +235,7 @@ const Sidebar = React.forwardRef<
             data-sidebar="sidebar"
             data-mobile="true"
             data-variant="floating"
-            className="inset-y-2 left-2 sm:inset-y-3 sm:left-3 h-[calc(100dvh-1rem)] sm:h-[calc(100dvh-1.5rem)] w-[min(var(--sidebar-width),calc(100vw-2rem))] max-w-[calc(100vw-2rem)] rounded-2xl border border-sidebar-border/60 bg-sidebar/85 p-0 text-sidebar-foreground shadow-2xl backdrop-blur-xl overflow-hidden [&>button]:hidden"
+            className="inset-y-2 left-2 sm:inset-y-3 sm:left-3 h-[calc(100dvh-1rem)] sm:h-[calc(100dvh-1.5rem)] w-[min(var(--sidebar-width),calc(100vw-2rem))] max-w-[calc(100vw-2rem)] rounded-xl border border-sidebar-border bg-sidebar p-0 text-sidebar-foreground shadow-dialog overflow-hidden [&>button]:hidden"
             style={
               {
                 "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -251,26 +258,26 @@ const Sidebar = React.forwardRef<
         ref={ref}
         className={cn(
           "group peer hidden text-sidebar-foreground md:flex shrink-0 relative transition-[width] duration-200 ease-linear",
-          state === "collapsed"
-            ? "w-[var(--sidebar-width-icon)]"
-            : width > 0
-              ? ""
-              : "w-[26%] md:w-[25%] lg:w-[22%] xl:w-[20%] 2xl:w-[18%] min-w-[220px] max-w-[420px]",
+          state === "collapsed" ? "w-[var(--sidebar-width-icon)]" : "workspace-sidebar-width",
           className,
         )}
-        style={state !== "collapsed" && width > 0 ? { width: `${width}px` } : undefined}
+        style={
+          width > 0
+            ? ({ "--preferred-sidebar-width": `${width}px` } as React.CSSProperties)
+            : undefined
+        }
         data-state={state}
         data-collapsible={state === "collapsed" ? collapsible : ""}
         data-variant={variant}
         data-side={side}
       >
         <div
-          className="sticky top-[var(--workspace-top-inset)] z-10 flex h-[calc(100dvh-var(--workspace-top-inset)-0.5rem)] md:h-[calc(100dvh-var(--workspace-top-inset)-0.75rem)] w-full flex-col transition-all duration-200 ease-linear"
+          className="sticky top-[var(--workspace-top-inset)] z-10 flex h-[calc(100dvh-var(--workspace-top-inset)-0.5rem)] md:h-[calc(100dvh-var(--workspace-top-inset)-0.75rem)] w-full flex-col"
           {...props}
         >
           <div
             data-sidebar="sidebar"
-            className="flex h-full w-full flex-col bg-sidebar/85 group-data-[variant=floating]:rounded-xl group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border/60 group-data-[variant=floating]:shadow-md group-data-[variant=floating]:backdrop-blur-xl overflow-hidden"
+            className="flex h-full w-full flex-col bg-sidebar group-data-[variant=floating]:rounded-xl group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border overflow-hidden"
           >
             {children}
           </div>
@@ -330,6 +337,7 @@ const SidebarRail = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">
         clickTimeoutRef.current = null;
       }
       setWidth(0);
+      document.documentElement.style.removeProperty("--preferred-sidebar-width");
       try {
         localStorage.removeItem(SIDEBAR_WIDTH_STORAGE_KEY);
       } catch {
@@ -377,7 +385,7 @@ const SidebarRail = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">
           ? "right"
           : "left";
       const startWidth =
-        width > 0 ? width : currentElement?.getBoundingClientRect().width || SIDEBAR_WIDTH_DEFAULT;
+        currentElement?.getBoundingClientRect().width || width || SIDEBAR_WIDTH_DEFAULT;
       let didMove = false;
       let currentWidth = startWidth;
       setIsResizing(true);
@@ -462,7 +470,7 @@ const SidebarRail = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">
               ? step
               : -step;
         const baseWidth =
-          width > 0 ? width : currentElement?.getBoundingClientRect().width || SIDEBAR_WIDTH_DEFAULT;
+          currentElement?.getBoundingClientRect().width || width || SIDEBAR_WIDTH_DEFAULT;
         const nextWidth = Math.round(clampSidebarWidth(baseWidth + delta));
         setWidth(nextWidth);
         try {
@@ -674,7 +682,7 @@ const SidebarMenu = React.forwardRef<HTMLUListElement, React.ComponentProps<"ul"
     <ul
       ref={ref}
       data-sidebar="menu"
-      className={cn("flex w-full min-w-0 flex-col gap-1", className)}
+      className={cn("flex w-full min-w-0 flex-col gap-0.5", className)}
       {...props}
     />
   ),
@@ -694,7 +702,7 @@ const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<"li
 SidebarMenuItem.displayName = "SidebarMenuItem";
 
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-fluid-sm outline-none ring-sidebar-ring cursor-pointer transition-all duration-200 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[active=true]:relative data-[active=true]:before:absolute data-[active=true]:before:left-0 data-[active=true]:before:top-1.5 data-[active=true]:before:bottom-1.5 data-[active=true]:before:w-[3px] data-[active=true]:before:rounded-r-full data-[active=true]:before:bg-primary data-[active=true]:before:shadow-[0_0_8px_var(--primary)] data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-[var(--icon-sm)] [&>svg]:shrink-0 [&>svg]:transition-transform [&>svg]:duration-200 group-hover/menu-item:[&>svg]:scale-110 group-hover/menu-item:[&>svg]:text-primary",
+  "peer/menu-button flex w-full items-center gap-2.5 overflow-hidden rounded-md px-2.5 text-left text-[0.8125rem] outline-none ring-sidebar-ring cursor-pointer transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-inset active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-[var(--icon-sm)] [&>svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -703,7 +711,7 @@ const sidebarMenuButtonVariants = cva(
           "bg-background shadow-[0_0_0_1px_var(--sidebar-border)] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_var(--sidebar-accent)]",
       },
       size: {
-        default: "h-[var(--ctrl-sm)] text-fluid-sm",
+        default: "h-8 pointer-coarse:h-11",
         sm: "h-[clamp(1.65rem,2.8vh,2.05rem)] text-fluid-xs",
         lg: "h-[clamp(2.75rem,4.5vh,3.35rem)] text-fluid-sm group-data-[collapsible=icon]:!p-0",
       },
