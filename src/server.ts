@@ -56,6 +56,11 @@ export default {
     }
 
     try {
+      if (pathname === "/api/billing/razorpay/webhook") {
+        const { handleRazorpayWebhook } = await import("./lib/pro-billing.server");
+        return secureResponse(request, await handleRazorpayWebhook(request));
+      }
+
       if (pathname === "/robots.txt" || pathname === "/sitemap.xml") {
         const { getCrawlerResponse } = await import("./lib/crawl.server");
         return secureResponse(request, getCrawlerResponse(pathname, request.method));

@@ -15,6 +15,7 @@ const progress: ProgressEntry = {
   bookmarked: true,
   needsRevision: false,
   notes: "",
+  whiteboard: "",
   completedAt: null,
   lastRevisedAt: null,
 };

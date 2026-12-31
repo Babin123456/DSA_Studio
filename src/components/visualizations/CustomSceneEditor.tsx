@@ -1,3 +1,11 @@
+import {
+  Box as SpatialBox,
+  Hand as MoveHand,
+  Layers2 as FlatLayers,
+  Sparkles,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import {
   ArrowDown,
@@ -63,6 +71,7 @@ import {
   saveScene,
 } from "@/lib/visualizations/custom-scene-storage";
 import { CustomSceneCanvas } from "./CustomSceneCanvas";
+import { FullscreenButton, LessonPresentation } from "./LessonPresentation";
 import { SceneInspector } from "./SceneInspector";
 
 const icons = {
@@ -94,6 +103,8 @@ export function CustomSceneEditor() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [spatial, setSpatial] = useState(history.scene.view.spatial);
+  const [cinematic, setCinematic] = useState(true);
+  const [moveSpatial, setMoveSpatial] = useState(false);
   const [camera, setCamera] = useState(history.scene.view.camera);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -423,178 +434,313 @@ export function CustomSceneEditor() {
           </section>
         </aside>
 
-        <section
-          aria-label="Scene preview"
-          className="min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 p-2.5">
-            <Dialog open={paletteOpen} onOpenChange={setPaletteOpen}>
-              <DialogTrigger asChild>
-                <Button size="sm" className="lg:hidden">
-                  <Plus /> Add layer
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-h-[85dvh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>Add a layer</DialogTitle>
-                  <DialogDescription>
-                    Choose a shape, data structure or connector.
-                  </DialogDescription>
-                </DialogHeader>
-                <ScenePalette
-                  objectCount={scene.objects.length}
-                  connectionCount={scene.connections.length}
-                  addObject={(kind) => {
-                    addObject(kind);
-                    setPaletteOpen(false);
-                  }}
-                  addConnection={() => {
-                    addConnection();
-                    setPaletteOpen(false);
-                  }}
-                />
-              </DialogContent>
-            </Dialog>
-            <div
-              role="group"
-              aria-label="Scene view"
-              className="flex items-center gap-1 rounded-md bg-surface-muted p-0.5"
-            >
-              <Button
-                size="sm"
-                variant={!spatial ? "secondary" : "ghost"}
-                aria-pressed={!spatial}
-                onClick={() => setSpatial(false)}
+        <div className="min-w-0">
+          <LessonPresentation label="Custom scene">
+            {(presentation) => (
+              <section
+                aria-label="Scene preview"
+                className="min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card"
               >
-                2D
-              </Button>
-              <Button
-                size="sm"
-                variant={spatial ? "secondary" : "ghost"}
-                aria-pressed={spatial}
-                onClick={() => setSpatial(true)}
-              >
-                3D
-              </Button>
-            </div>
-            <div className="flex flex-wrap items-center gap-1">
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Undo"
-                title="Undo"
-                disabled={!past.length}
-                onClick={() => restore("undo")}
-              >
-                <Undo2 />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Redo"
-                title="Redo"
-                disabled={!next.length}
-                onClick={() => restore("redo")}
-              >
-                <Redo2 />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Reset view"
-                title="Reset view"
-                onClick={() => setCamera(DEFAULT_SCENE_CAMERA)}
-              >
-                <RotateCcw />
-              </Button>
-            </div>
-          </div>
-          <div className="visualization-stage relative">
-            <CustomSceneCanvas
-              scene={scene}
-              selection={selected}
-              spatial={spatial}
-              camera={camera}
-              setCamera={setCamera}
-              select={setSelected}
-              instructions={instructions}
-              move={(entry, x, y, record) =>
-                updateObject(
-                  entry.id,
-                  {
-                    x: clampPosition("x", x),
-                    y: clampPosition("y", y),
-                  },
-                  record,
-                )
-              }
-            />
-            {count === 0 && (
-              <div className="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center">
-                <div className="pointer-events-auto rounded-xl border border-border/70 bg-card p-4 shadow-sm">
-                  <p className="text-sm font-medium">Add a shape or start from an example.</p>
-                  <Button
-                    className="mt-2"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => openScene(exampleScene())}
-                  >
-                    Load graph example
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-          <div className="space-y-2 border-t border-border/70 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {spatial && (
-                <div role="group" aria-label="Orbit controls" className="flex gap-0.5">
-                  {[
-                    [ArrowLeft, "Orbit left", -15, 0],
-                    [ArrowRight, "Orbit right", 15, 0],
-                    [ArrowUp, "Tilt up", 0, 10],
-                    [ArrowDown, "Tilt down", 0, -10],
-                  ].map(([Icon, label, x, y]) => {
-                    const IconComponent = Icon as typeof ArrowLeft;
-                    return (
+                {presentation.fullscreen && (
+                  <>
+                    <FullscreenButton presentation={presentation} />
+                    <div
+                      className="lesson-immersive-dock"
+                      role="group"
+                      aria-label="Fullscreen scene controls"
+                    >
                       <Button
-                        key={String(label)}
+                        type="button"
                         size="icon"
-                        variant="outline"
-                        aria-label={String(label)}
+                        variant="ghost"
+                        aria-label="2D view"
+                        title="2D view"
+                        aria-pressed={!spatial}
+                        onClick={() => setSpatial(false)}
+                      >
+                        <FlatLayers aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        aria-label="3D view"
+                        title="3D view"
+                        aria-pressed={spatial}
+                        onClick={() => setSpatial(true)}
+                      >
+                        <SpatialBox aria-hidden="true" />
+                      </Button>
+                      {spatial && (
+                        <>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label="Move shapes"
+                            title="Move shapes"
+                            aria-pressed={moveSpatial}
+                            onClick={() => setMoveSpatial(!moveSpatial)}
+                          >
+                            <MoveHand aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label="Cinematic graphics"
+                            title="Cinematic graphics"
+                            aria-pressed={cinematic}
+                            onClick={() => setCinematic(!cinematic)}
+                          >
+                            <Sparkles aria-hidden="true" />
+                          </Button>
+                        </>
+                      )}
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Zoom out"
+                        title="Zoom out"
+                        disabled={camera.zoom <= ORBIT_LIMITS.minZoom}
                         onClick={() =>
-                          setCamera((previous) => orbitCamera(previous, Number(x), Number(y)))
+                          setCamera({
+                            ...camera,
+                            zoom: Math.max(ORBIT_LIMITS.minZoom, camera.zoom - 10),
+                          })
                         }
                       >
-                        <IconComponent />
+                        <ZoomOut aria-hidden="true" />
                       </Button>
-                    );
-                  })}
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        aria-label="Zoom in"
+                        title="Zoom in"
+                        disabled={camera.zoom >= ORBIT_LIMITS.maxZoom}
+                        onClick={() =>
+                          setCamera({
+                            ...camera,
+                            zoom: Math.min(ORBIT_LIMITS.maxZoom, camera.zoom + 10),
+                          })
+                        }
+                      >
+                        <ZoomIn aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </>
+                )}
+                <div className="lesson-inline-only flex flex-wrap items-center justify-between gap-2 border-b border-border/70 p-2.5">
+                  {!presentation.fullscreen && (
+                    <Dialog open={paletteOpen} onOpenChange={setPaletteOpen}>
+                      <DialogTrigger asChild>
+                        <Button size="sm" className="lg:hidden">
+                          <Plus /> Add layer
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+                        <DialogHeader>
+                          <DialogTitle>Add a layer</DialogTitle>
+                          <DialogDescription>
+                            Choose a shape, data structure or connector.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <ScenePalette
+                          objectCount={scene.objects.length}
+                          connectionCount={scene.connections.length}
+                          addObject={(kind) => {
+                            addObject(kind);
+                            setPaletteOpen(false);
+                          }}
+                          addConnection={() => {
+                            addConnection();
+                            setPaletteOpen(false);
+                          }}
+                        />
+                      </DialogContent>
+                    </Dialog>
+                  )}
+                  <FullscreenButton presentation={presentation} />
+                  <div
+                    role="group"
+                    aria-label="Scene view"
+                    className="flex items-center gap-1 rounded-md bg-surface-muted p-0.5"
+                  >
+                    <Button
+                      size="sm"
+                      variant={!spatial ? "secondary" : "ghost"}
+                      aria-pressed={!spatial}
+                      onClick={() => setSpatial(false)}
+                    >
+                      2D
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={spatial ? "secondary" : "ghost"}
+                      aria-pressed={spatial}
+                      onClick={() => setSpatial(true)}
+                    >
+                      3D
+                    </Button>
+                  </div>
+                  {spatial && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={moveSpatial ? "secondary" : "outline"}
+                        aria-pressed={moveSpatial}
+                        onClick={() => setMoveSpatial(!moveSpatial)}
+                      >
+                        Move shapes
+                      </Button>
+                      <label className="flex items-center gap-1.5 text-xs">
+                        Graphics
+                        <select
+                          aria-label="Scene graphics"
+                          value={cinematic ? "cinematic" : "simple"}
+                          onChange={(event) =>
+                            setCinematic(event.currentTarget.value === "cinematic")
+                          }
+                          className="min-h-8 rounded-md border border-border bg-card px-1.5"
+                        >
+                          <option value="cinematic">Cinematic</option>
+                          <option value="simple">Simple</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Undo"
+                      title="Undo"
+                      disabled={!past.length}
+                      onClick={() => restore("undo")}
+                    >
+                      <Undo2 />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Redo"
+                      title="Redo"
+                      disabled={!next.length}
+                      onClick={() => restore("redo")}
+                    >
+                      <Redo2 />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Reset view"
+                      title="Reset view"
+                      onClick={() => setCamera(DEFAULT_SCENE_CAMERA)}
+                    >
+                      <RotateCcw />
+                    </Button>
+                  </div>
                 </div>
-              )}
-              <label className="flex items-center gap-2 text-xs font-medium">
-                Zoom
-                <input
-                  type="range"
-                  aria-label="Zoom"
-                  value={camera.zoom}
-                  min={ORBIT_LIMITS.minZoom}
-                  max={ORBIT_LIMITS.maxZoom}
-                  className="w-24 accent-primary"
-                  onChange={(event) => setCamera({ ...camera, zoom: event.target.valueAsNumber })}
-                />
-                <span aria-hidden="true" className="text-muted-foreground tabular-nums">
-                  {camera.zoom}%
-                </span>
-              </label>
-            </div>
-            <p className="text-xs text-muted-foreground" id={instructions}>
-              {spatial
-                ? "Drag or use the arrow keys to orbit the scene."
-                : "Drag a shape or use the arrow keys to move the selected shape."}
-            </p>
-          </div>
-        </section>
+                <div className="lesson-visual-slot">
+                  <div className="visualization-stage lesson-custom-canvas-stage relative">
+                    <CustomSceneCanvas
+                      scene={scene}
+                      selection={selected}
+                      spatial={spatial}
+                      cinematic={cinematic}
+                      moveSpatial={moveSpatial}
+                      camera={camera}
+                      setCamera={setCamera}
+                      select={setSelected}
+                      instructions={instructions}
+                      move={(entry, x, y, record) =>
+                        updateObject(
+                          entry.id,
+                          {
+                            x: clampPosition("x", x),
+                            y: clampPosition("y", y),
+                          },
+                          record,
+                        )
+                      }
+                    />
+                    {count === 0 && (
+                      <div className="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center">
+                        <div className="pointer-events-auto rounded-xl border border-border/70 bg-card p-4 shadow-sm">
+                          <p className="text-sm font-medium">
+                            Add a shape or start from an example.
+                          </p>
+                          <Button
+                            className="mt-2"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openScene(exampleScene())}
+                          >
+                            Load graph example
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="lesson-inline-only space-y-2 border-t border-border/70 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {spatial && (
+                      <div role="group" aria-label="Orbit controls" className="flex gap-0.5">
+                        {[
+                          [ArrowLeft, "Orbit left", -15, 0],
+                          [ArrowRight, "Orbit right", 15, 0],
+                          [ArrowUp, "Tilt up", 0, 10],
+                          [ArrowDown, "Tilt down", 0, -10],
+                        ].map(([Icon, label, x, y]) => {
+                          const IconComponent = Icon as typeof ArrowLeft;
+                          return (
+                            <Button
+                              key={String(label)}
+                              size="icon"
+                              variant="outline"
+                              aria-label={String(label)}
+                              onClick={() =>
+                                setCamera((previous) => orbitCamera(previous, Number(x), Number(y)))
+                              }
+                            >
+                              <IconComponent />
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <label className="flex items-center gap-2 text-xs font-medium">
+                      Zoom
+                      <input
+                        type="range"
+                        aria-label="Zoom"
+                        value={camera.zoom}
+                        min={ORBIT_LIMITS.minZoom}
+                        max={ORBIT_LIMITS.maxZoom}
+                        className="w-24 accent-primary"
+                        onChange={(event) =>
+                          setCamera({ ...camera, zoom: event.target.valueAsNumber })
+                        }
+                      />
+                      <span aria-hidden="true" className="text-muted-foreground tabular-nums">
+                        {camera.zoom}%
+                      </span>
+                    </label>
+                  </div>
+                  <p className="text-xs text-muted-foreground" id={instructions}>
+                    {spatial && !moveSpatial
+                      ? "Drag or use the arrow keys to orbit the scene."
+                      : "Drag a shape or use the arrow keys to move the selected shape."}
+                  </p>
+                </div>
+              </section>
+            )}
+          </LessonPresentation>
+        </div>
         <SceneInspector
           object={object}
           connection={connection}

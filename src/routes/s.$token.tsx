@@ -1,5 +1,6 @@
 ﻿import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
+import { CopySharedSheet } from "@/components/CopySharedSheet";
 import { DifficultyBadge } from "@/components/DifficultyBadge";
 import { PlatformBadge } from "@/components/PlatformBadge";
 import { StudioLogo } from "@/components/StudioLogo";
@@ -51,6 +52,7 @@ function ShareMessage({ title, detail }: { title: string; detail: string }) {
 
 function SharedSheet() {
   const { title, description, problemIds } = Route.useLoaderData();
+  const { token } = Route.useParams();
   return (
     <main className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-8">
       <header className="rounded-xl border border-border bg-card p-5 sm:p-7">
@@ -69,6 +71,7 @@ function SharedSheet() {
             {description}
           </p>
         )}
+        <CopySharedSheet key={token} token={token} />
       </header>
       <ol className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
         {problemIds.map((id, index) => {
