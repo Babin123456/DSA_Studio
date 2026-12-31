@@ -120,6 +120,7 @@ function VisualizationLearningPage() {
               definition={visualization}
               initialStep={step ?? 1}
               sharedTrace={readSharedTrace(trace)}
+              persistResume
             />
           </div>
           {topicLessons.length > 1 && (

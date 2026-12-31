@@ -41,6 +41,9 @@ describe("persistent progress queue", () => {
       completed: false,
       bookmarked: false,
       notes: "",
+      whiteboard: JSON.stringify([
+        { tool: "pen", color: "#1d4ed8", size: 3, points: [[100, 200]] },
+      ]),
       completedAt: null,
     });
 

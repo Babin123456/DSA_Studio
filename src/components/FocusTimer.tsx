@@ -1,4 +1,5 @@
-﻿import { useEffect, useId, useState } from "react";
+﻿import { twoDigits } from "@/lib/dates";
+import { useEffect, useId, useState } from "react";
 import { Pause, Play, RotateCcw, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,7 +29,7 @@ export function FocusTimer({ owner }: { owner: string }) {
   const finished = time === 0;
   const running = timer.deadline !== null && !finished;
   const seconds = Math.ceil(time / 1_000);
-  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const clock = `${Math.floor(seconds / 60)}:${twoDigits(seconds % 60)}`;
 
   useEffect(() => {
     if (!running) return;

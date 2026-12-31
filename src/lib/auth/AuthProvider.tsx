@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import { AuthContext } from "./auth-context";
-import { isAuthConfigured } from "./config";
+import { isAuthConfigured, supabaseUrl } from "./config";
 import { getSafeRedirect } from "./redirect";
 import { mapAuthUser } from "./user";
 
@@ -13,6 +13,9 @@ import { useRouter } from "@tanstack/react-router";
 import { resolveSessionState } from "./session-state";
 import { redirectAfterSignOut } from "./navigation";
 import { hasDirtyDrafts, hasVolatileProgress } from "../progress-store";
+import { readOfflineAccount } from "./offline-account";
+import { useOnline } from "@/hooks/use-online";
+import { isBrowserOffline } from "../offline-workspace";
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -28,8 +31,30 @@ export function AuthProvider({ children, initialUser }: AuthProviderProps) {
 
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const online = useOnline();
+  const [offlineReady, setOfflineReady] = useState(false);
 
   const previousUserId = useRef<string | null>(initialUser?.id ?? null);
+  useEffect(() => {
+    if (!isAuthConfigured || online) return;
+
+    let active = true;
+    const startingUserId = previousUserId.current;
+    void readOfflineAccount(document.cookie, supabaseUrl).then((account) => {
+      if (!active) return;
+      const accountId = account?.id ?? null;
+      if (previousUserId.current === startingUserId && startingUserId !== accountId) {
+        previousUserId.current = accountId;
+        setUser(account);
+        setStatus(account ? "authenticated" : "unauthenticated");
+      }
+      setOfflineReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [online]);
+
   useEffect(() => {
     if (!isAuthConfigured) {
       return;
@@ -41,7 +66,8 @@ export function AuthProvider({ children, initialUser }: AuthProviderProps) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION" && !session && isBrowserOffline()) return;
       const currentUser = session?.user ? mapAuthUser(session.user) : null;
 
       const currentUserId = currentUser?.id ?? null;
@@ -142,6 +168,7 @@ export function AuthProvider({ children, initialUser }: AuthProviderProps) {
         throw authError;
       }
 
+      previousUserId.current = null;
       setUser(null);
 
       setStatus("unauthenticated");
@@ -158,14 +185,16 @@ export function AuthProvider({ children, initialUser }: AuthProviderProps) {
     }
   }
 
+  const authStatus = !online && isAuthConfigured && !user && !offlineReady ? "loading" : status;
+
   return (
     <AuthContext.Provider
       value={{
         user,
-        status,
+        status: authStatus,
         error,
-        isAuthenticated: status === "authenticated",
-        isLoading: status === "loading",
+        isAuthenticated: authStatus === "authenticated",
+        isLoading: authStatus === "loading",
         signInWithOAuth,
         signOut,
       }}

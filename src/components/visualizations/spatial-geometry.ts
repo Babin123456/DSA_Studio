@@ -33,6 +33,37 @@ export function createSpatialProjection(
   };
 }
 
+export function unprojectOnPlane(
+  camera: SceneCamera,
+  width: number,
+  height: number,
+  point: { x: number; y: number },
+  z: number,
+) {
+  const yaw = (camera.yaw * Math.PI) / 180;
+  const pitch = (camera.pitch * Math.PI) / 180;
+  const syaw = Math.sin(yaw);
+  const cyaw = Math.cos(yaw);
+  const spitch = Math.sin(pitch);
+  const cpitch = Math.cos(pitch);
+  const lens = 950 * (camera.zoom / 100);
+  const u = (point.x - width / 2) / lens;
+  const v = (height / 2 - point.y) / lens;
+  const depthAtZ = z * cyaw * cpitch;
+  const a = cyaw + u * syaw * cpitch;
+  const b = u * spitch;
+  const c = -syaw * spitch + v * syaw * cpitch;
+  const d = cpitch + v * spitch;
+  const horizontal = u * (950 - depthAtZ) + z * syaw;
+  const vertical = v * (950 - depthAtZ) + z * cyaw * spitch;
+  const determinant = a * d - b * c;
+  if (Math.abs(determinant) < 0.075) return null;
+  return {
+    x: (horizontal * d - b * vertical) / determinant,
+    y: (a * vertical - horizontal * c) / determinant,
+  };
+}
+
 export function shade(color: string, percent: number, background: string) {
   return `color-mix(in srgb, ${color} ${percent}%, ${background})`;
 }
@@ -41,6 +72,7 @@ export interface Box {
   center: Point;
   size: Point;
   fill: string;
+  screenOffset?: { x: number; y: number };
 }
 
 const boxFaces = [
@@ -59,7 +91,7 @@ export function drawBoxes(
   color: SceneColor,
 ) {
   const faces = boxes
-    .flatMap(({ center: [x, y, z], size: [w, h, d], fill }) => {
+    .flatMap(({ center: [x, y, z], size: [w, h, d], fill, screenOffset }) => {
       const left = x - w / 2,
         right = x + w / 2;
       const base = y - h / 2,
@@ -76,7 +108,12 @@ export function drawBoxes(
         [right, top, front],
         [left, top, front],
       ];
-      const points = vertices.map(project);
+      const points = vertices.map((point) => {
+        const projected = project(point);
+        return screenOffset
+          ? { ...projected, x: projected.x + screenOffset.x, y: projected.y + screenOffset.y }
+          : projected;
+      });
       const light = shade(fill, 70, color("--foreground"));
       const dark = shade(fill, 63, color("--background"));
       const palette = [dark, fill, dark, light, dark, fill];
@@ -87,6 +124,7 @@ export function drawBoxes(
           points: pointsOnFace,
           depth: pointsOnFace.reduce((sum, point) => sum + point.depth, 0) / pointsOnFace.length,
           fill: palette[index],
+          sheen: index === 3 || index === 1,
         };
       });
     })
@@ -98,12 +136,22 @@ export function drawBoxes(
   for (const {
     points: [first, ...rest],
     fill,
+    sheen,
   } of faces) {
     ctx.beginPath();
     ctx.moveTo(first.x, first.y);
     for (const p of rest) ctx.lineTo(p.x, p.y);
     ctx.closePath();
-    ctx.fillStyle = fill;
+    if (sheen) {
+      const far = rest[1];
+      const surface = ctx.createLinearGradient(first.x, first.y, far.x, far.y);
+      surface.addColorStop(0, shade(fill, 72, "#ffffff"));
+      surface.addColorStop(0.37, fill);
+      surface.addColorStop(1, shade(fill, 72, color("--background")));
+      ctx.fillStyle = surface;
+    } else {
+      ctx.fillStyle = fill;
+    }
     ctx.fill();
     ctx.stroke();
   }

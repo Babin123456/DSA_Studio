@@ -1,15 +1,17 @@
 ﻿import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isAuthConfigured, supabaseKey, supabaseUrl } from "@/lib/auth/config";
 import { authMiddleware } from "@/lib/auth/auth.middleware";
 import {
+  availableProblemIds,
   publishSheetSchema,
   saveSheetSchema,
   shareTokenSchema,
   sheetAlias,
   sheetContentSchema,
   sheetVersionSchema,
+  type CopySheetResult,
   type SavedSheet,
   type SheetContent,
 } from "@/lib/sheets";
@@ -36,7 +38,19 @@ function toSheet(row: SheetRow): SavedSheet {
 }
 
 function hex(bytes: Uint8Array) {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const digits = "0123456789abcdef";
+  return Array.from(bytes, (byte) => digits[byte >> 4] + digits[byte & 15]).join("");
+}
+
+async function sha256(text: string) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
+}
+
+async function readSnapshot(client: SupabaseClient, token: string): Promise<SheetContent | null> {
+  const { data, error } = await client.rpc("read_shared_sheet", { p_token: token });
+  if (error) throw new Error("Unable to load the shared sheet.");
+  const snapshot = sheetContentSchema.safeParse(data);
+  return snapshot.success ? snapshot.data : null;
 }
 
 export const listSheets = createServerFn({ method: "GET" })
@@ -89,13 +103,10 @@ export const publishSheet = createServerFn({ method: "POST" })
         .maybeSingle();
       if (loadError || !sheet) throw new Error("Unable to load the sheet.");
       const token = `${data.alias ?? sheetAlias(sheet.title)}-${hex(crypto.getRandomValues(new Uint8Array(24)))}`;
-      const hash = hex(
-        new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))),
-      );
       const { data: stamp, error } = await context.supabase.rpc("publish_sheet_link", {
         p_sheet_id: data.id,
         p_expected_updated_at: data.updatedAt,
-        p_token_hash: hash,
+        p_token_hash: await sha256(token),
       });
       if (error)
         throw new Error("Unable to publish. Reload the draft and check that it has problems.");
@@ -115,6 +126,26 @@ export const revokeSheet = createServerFn({ method: "POST" })
     return stamp;
   });
 
+export const deleteSheet = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(sheetVersionSchema)
+  .handler(async ({ context, data }): Promise<void> => {
+    // Share links are removed with the sheet by their cascading foreign key.
+    const { data: row, error } = await context.supabase
+      .from("sheets")
+      .delete()
+      .eq("owner_id", context.user.id)
+      .eq("id", data.id)
+      .eq("updated_at", data.updatedAt)
+      .select("id")
+      .maybeSingle();
+    if (error) throw new Error("Unable to delete the sheet. Try again.");
+    if (!row)
+      throw new Error(
+        "This sheet changed or was already deleted. Reload to see your saved sheets.",
+      );
+  });
+
 export const getSharedSheet = createServerFn({ method: "POST" })
   .validator(shareTokenSchema)
   .handler(async ({ data: token }): Promise<SheetContent | null> => {
@@ -123,8 +154,34 @@ export const getSharedSheet = createServerFn({ method: "POST" })
     const anonymous = createClient(supabaseUrl, supabaseKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
-    const { data, error } = await anonymous.rpc("read_shared_sheet", { p_token: token });
-    if (error) throw new Error("Unable to load the shared sheet.");
-    const snapshot = sheetContentSchema.safeParse(data);
-    return snapshot.success ? snapshot.data : null;
+    return readSnapshot(anonymous, token);
+  });
+
+export const copySharedSheet = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(shareTokenSchema)
+  .handler(async ({ context, data: token }): Promise<CopySheetResult> => {
+    const snapshot = await readSnapshot(context.supabase, token);
+    if (!snapshot) return { status: "unavailable" };
+    const problemIds = availableProblemIds(snapshot.problemIds);
+    // Only this owner's copy of this link is skipped. Any other conflict is an error.
+    const { data: created, error } = await context.supabase
+      .from("sheets")
+      .upsert(
+        {
+          owner_id: context.user.id,
+          title: snapshot.title,
+          description: snapshot.description,
+          draft_content: { problemIds },
+          copied_from_hash: await sha256(token),
+        },
+        { onConflict: "owner_id,copied_from_hash", ignoreDuplicates: true },
+      )
+      .select("id");
+    if (error) throw new Error("Unable to copy this sheet. Try again.");
+    if (!created.length) return { status: "exists" };
+    return {
+      status: "copied",
+      omitted: new Set(snapshot.problemIds).size - problemIds.length,
+    };
   });

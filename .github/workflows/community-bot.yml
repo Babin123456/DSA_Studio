@@ -2,11 +2,15 @@ name: Community Automation
 
 on:
   issues:
-    types: [opened]
+    types: [opened, closed]
   pull_request_target:
     types: [opened, closed]
 
 permissions: {}
+
+env:
+  CONTRIBUTOR_LINKS: >-
+    🏅 [Claim your contributor badge](https://dsa-studio-nine.vercel.app/apply?role=contributor) · 🏆 [See where you rank](https://dsa-studio-nine.vercel.app/leaderboard)
 
 jobs:
   issue-handler:
@@ -39,6 +43,32 @@ jobs:
                 body: comment
               });
             }
+
+  issue-completed:
+    name: Thank the author of a completed issue
+    if: github.event_name == 'issues' && github.event.action == 'closed' && github.event.issue.state_reason == 'completed' && github.event.issue.user.type == 'User'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: completed-issue-thanks-${{ github.event.issue.number }}
+    permissions:
+      issues: write
+    steps:
+      - name: Post the contributor badge and leaderboard links
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const params = { ...context.repo, issue_number: issue.number };
+            const marker = '<!-- dsa-studio:completed-issue-thanks -->';
+
+            for await (const { data: comments } of github.paginate.iterator(github.rest.issues.listComments, { ...params, per_page: 100 })) {
+              if (comments.some(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(marker))) return;
+            }
+
+            // The leaderboard credits completed issues to the issue author.
+            const author = issue.user.login;
+            const body = `${marker}\nNice work, @${author}! 🎉 Thanks for opening this issue and helping improve DSA Studio.\n\n${process.env.CONTRIBUTOR_LINKS}`;
+            await github.rest.issues.createComment({ ...params, body });
 
   pr-handler:
     name: PR Welcome and Merge Thank You
@@ -76,7 +106,7 @@ jobs:
                 body: welcomeMsg
               });
             } else if (action === 'closed' && pr.merged) {
-              const mergedMsg = `### 🎉 Congratulations @${author}!\n\nYour pull request has been successfully merged! Thank you so much for contributing to **DSA Studio**. 🚀\n\n- ⭐ If you find this project helpful, please consider **giving this repository a star**!\n- 🤝 Follow [@KanishJebaMathewM](https://github.com/KanishJebaMathewM) to stay connected and discover future projects.\n\nKeep up the great work! ✨`;
+              const mergedMsg = `### 🎉 Congratulations @${author}!\n\nYour pull request has been successfully merged! Thank you so much for contributing to **DSA Studio**. 🚀\n\n- ⭐ If you find this project helpful, please consider **giving this repository a star**!\n- 🤝 Follow [@KanishJebaMathewM](https://github.com/KanishJebaMathewM) to stay connected and discover future projects.\n\n${process.env.CONTRIBUTOR_LINKS}\n\nKeep up the great work! ✨`;
 
               await github.rest.issues.createComment({
                 owner: context.repo.owner,

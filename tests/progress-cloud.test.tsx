@@ -19,6 +19,7 @@ function entry(patch: Partial<ProgressEntry> = {}): ProgressEntry {
     bookmarked: false,
     needsRevision: false,
     notes: "",
+    whiteboard: "",
     completedAt: null,
     lastRevisedAt: null,
     ...patch,
