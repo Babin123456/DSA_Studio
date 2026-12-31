@@ -175,9 +175,15 @@ await test("resetAll() clears everything, and later edits survive it", async () 
 
 await test("import validation accepts a valid export and rejects malformed entries", async () => {
   const { progressExportSchema } = await import("../src/lib/progress-store.ts");
-  assert.equal(progressExportSchema.safeParse({ version: 1, progress: { x: validEntry() } }).success, true);
+  assert.equal(
+    progressExportSchema.safeParse({ version: 1, progress: { x: validEntry() } }).success,
+    true,
+  );
   assert.equal(progressExportSchema.safeParse({ version: 2, progress: {} }).success, false);
-  assert.equal(progressExportSchema.safeParse({ version: 1, progress: { x: { notes: "partial" } } }).success, false);
+  assert.equal(
+    progressExportSchema.safeParse({ version: 1, progress: { x: { notes: "partial" } } }).success,
+    false,
+  );
 });
 
 await test("merge imports entries while retaining existing progress", async () => {
