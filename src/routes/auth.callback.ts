@@ -34,6 +34,16 @@ export const Route = createFileRoute("/auth/callback")({
         }
 
         function redirectToLogin(error: string) {
+          if (url.searchParams.get("flow") === "community-github") {
+            const community = new URL(next, url.origin);
+            if (community.pathname === "/apply" || community.pathname === "/leaderboard") {
+              community.searchParams.set(
+                "githubLink",
+                error === "oauth_cancelled" ? "cancelled" : "failed",
+              );
+              return redirectTo(community.pathname + community.search);
+            }
+          }
           const params = new URLSearchParams({
             error,
             next,
@@ -112,6 +122,13 @@ export const Route = createFileRoute("/auth/callback")({
             await clearFailedSession();
 
             return redirectToLogin("profile_init_failed");
+          }
+
+          try {
+            const { recordReferredSignup } = await import("@/lib/telemetry/referrals.server");
+            await recordReferredSignup(user.id);
+          } catch {
+            // Referral telemetry is optional for a valid session.
           }
 
           // Publish session cookies only after

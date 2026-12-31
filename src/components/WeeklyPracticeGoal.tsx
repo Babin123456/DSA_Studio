@@ -11,7 +11,7 @@ import {
   type WeeklyGoal,
 } from "@/lib/weekly-goal";
 
-const panelClass = "rounded-xl border border-border/70 bg-card p-4 shadow-sm sm:p-5";
+const panelClass = "flex flex-col rounded-xl border border-border/70 bg-card p-4 shadow-sm sm:p-5";
 
 export function WeeklyPracticeGoal() {
   const { owner } = useProgressAccess();
@@ -71,10 +71,14 @@ function WeeklyGoalPanel({ storageKey }: { storageKey: string }) {
   }
 
   return (
-    <section aria-labelledby="weekly-goal-heading" className={panelClass}>
+    <section
+      aria-labelledby="weekly-goal-heading"
+      data-studio-accent="amber"
+      className={`studio-accent-panel ${panelClass}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+          <span className="studio-accent-icon grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
             <Target aria-hidden="true" className="size-5" />
           </span>
           <div>
@@ -120,11 +124,13 @@ function WeeklyGoalPanel({ storageKey }: { storageKey: string }) {
           This browser could only keep your target for this visit.
         </p>
       )}
-      <Button asChild variant="ghost" size="sm" className="mt-3 -ml-2">
-        <Link to="/problems" search={{ status: "unsolved" }}>
-          Find an unsolved problem <ArrowRight aria-hidden="true" />
-        </Link>
-      </Button>
+      <div className="mt-auto pt-3">
+        <Button asChild variant="ghost" size="sm" className="-ml-2">
+          <Link to="/problems" search={{ status: "unsolved" }}>
+            Find an unsolved problem <ArrowRight aria-hidden="true" />
+          </Link>
+        </Button>
+      </div>
     </section>
   );
 }

@@ -1,0 +1,356 @@
+.arcade-stage[data-farm="true"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  grid-template-rows: minmax(0, 1fr);
+  background: #11172b;
+}
+.arcade-stage[data-farm="true"] canvas,
+.farm-hud {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  cursor: grab;
+}
+.arcade-stage[data-farm="true"] canvas:active {
+  cursor: grabbing;
+}
+.arcade-stage[data-farm="true"] .arcade-overlay {
+  grid-area: 1 / 1 / -1 / -1;
+}
+.farm-hud {
+  position: relative;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 14px;
+  gap: 4px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.farm-balance,
+.farm-weather,
+.farm-navigation button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #0a142bdb;
+  backdrop-filter: blur(8px);
+  border: 1px solid #e0f3ff30;
+  padding: 8px 12px;
+  border-radius: 30px;
+}
+.farm-balance svg {
+  color: #ffd25d;
+}
+.farm-weather svg {
+  color: #9ce7ff;
+}
+.farm-navigation {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+.farm-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  overflow-y: auto;
+  padding: 20px 17px;
+  gap: 15px;
+  border-left: 1px solid #ffffff16;
+  background: linear-gradient(155deg, #142943, #0a1021 80%);
+  font-size: 13px;
+}
+.farm-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+}
+.farm-heading small {
+  color: #9befbf;
+  font-size: 10px;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.farm-heading strong {
+  display: block;
+  font-size: 21px;
+  letter-spacing: -0.045em;
+}
+.farm-heading button,
+.farm-navigation button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.farm-heading button:hover,
+.farm-navigation button:hover {
+  background: #34435f;
+}
+.farm-yield,
+.farm-bin {
+  padding: 14px;
+  border-radius: 14px;
+  background: #09112680;
+  border: 1px solid #a5f7a520;
+  color: #bdc9db;
+}
+.farm-bin {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.farm-yield div {
+  display: flex;
+  justify-content: space-between;
+  color: white;
+  font-size: 13px;
+}
+.farm-yield b {
+  color: #96eabd;
+  font-variant-numeric: tabular-nums;
+}
+.farm-yield span {
+  font-size: 11px;
+}
+.farm-yield progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  accent-color: #82e7a4;
+  margin: 10px 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #303a53;
+}
+.farm-yield progress::-webkit-progress-bar {
+  background: #303a53;
+}
+.farm-yield progress::-webkit-progress-value {
+  background: #82e7a4;
+}
+.farm-seeds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.farm-seeds button {
+  border: 1px solid #ffffff27;
+  background: #ffffff06;
+  border-radius: 12px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  padding: 12px 0;
+  font-size: 12px;
+  transition: background 0.2s;
+}
+.farm-seeds button[aria-pressed="true"] {
+  background: #7ef4ad22;
+  border-color: #93e8af;
+}
+.farm-seeds button:hover {
+  background: #ffffff15;
+}
+.farm-seeds svg {
+  color: #ffd659;
+}
+.farm-seeds button:nth-child(2) svg {
+  color: #ffa25b;
+}
+.farm-seeds button:nth-child(3) svg {
+  color: #a0ed91;
+}
+.farm-seeds span,
+.farm-note {
+  color: #b6c6db;
+  font-size: 11px;
+  text-align: center;
+}
+.farm-submit {
+  border-radius: 12px;
+  background: #a5f7bf;
+  color: #0c3022;
+  font-weight: 700;
+  padding: 12px;
+  transition: background 0.2s;
+}
+.farm-submit:hover {
+  background: #dbffe4;
+}
+.farm-submit:disabled {
+  cursor: default;
+  background: #364861;
+  color: #d8e8f8;
+}
+.farm-navigation .earth-land {
+  display: flex;
+  gap: 7px;
+  padding: 0 14px;
+  width: auto;
+  border-radius: 22px;
+  font-weight: 600;
+}
+.earth-tabs {
+  background: #060e1d9e;
+  display: flex;
+  padding: 4px;
+  border-radius: 14px;
+}
+.earth-tabs button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  padding: 9px 0;
+  color: #a8bdd4;
+}
+.earth-tabs button[aria-pressed="true"] {
+  color: #eefaff;
+  background: #294764;
+}
+.earth-tabs b {
+  color: #a5f7bf;
+}
+.farm-note a {
+  text-decoration: underline;
+}
+.earth-service {
+  display: grid;
+  gap: 10px;
+  border: 1px solid #aacfff22;
+  border-radius: 16px;
+  padding: 15px;
+  background: #b0d4ff09;
+}
+.earth-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.earth-title svg {
+  color: #89cfff;
+}
+.earth-title b {
+  margin-left: auto;
+  font-size: 12px;
+  color: #ffd477;
+}
+.earth-service span {
+  color: #b1c9de;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.earth-service progress {
+  width: 100%;
+  height: 6px;
+  accent-color: #91e1ff;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.earth-service progress::-webkit-progress-bar {
+  background: #30455e;
+}
+.earth-service progress::-webkit-progress-value {
+  background: #91e1ff;
+}
+.earth-build:enabled {
+  background: #96daff;
+  color: #051c3a;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .arcade-stage[data-farm="true"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, min(323px, 43dvh));
+  }
+  .farm-panel {
+    border-top: 1px solid #ffffff16;
+  }
+  .farm-hud {
+    font-size: 11px;
+    padding: 8px;
+  }
+  .farm-weather,
+  .farm-balance {
+    padding: 6px 8px;
+  }
+  .farm-navigation {
+    bottom: 6px;
+    right: 8px;
+  }
+}
+@media (max-height: 630px), (max-width: 760px) {
+  .earth-service {
+    gap: 3px;
+    padding: 5px 10px;
+  }
+  .earth-service .farm-submit,
+  .earth-tabs button {
+    padding: 6px 0;
+  }
+  .earth-service progress {
+    height: 4px;
+  }
+  .earth-title {
+    font-size: 13px;
+  }
+  .farm-panel:has(.earth-service) {
+    gap: 4px;
+    padding-block: 6px;
+  }
+  .farm-panel {
+    gap: 9px;
+    padding: 9px 14px;
+  }
+  .farm-heading strong {
+    font-size: 17px;
+  }
+  .farm-yield {
+    padding: 8px 10px;
+  }
+  .farm-yield progress {
+    margin: 5px 0;
+  }
+  .farm-seeds button {
+    padding: 6px 0;
+    gap: 1px;
+  }
+  .farm-submit {
+    padding: 9px;
+  }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .arcade-stage[data-farm="true"] {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+  .farm-panel {
+    gap: 5px;
+    padding: 6px 10px;
+  }
+  .farm-hud {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .farm-yield span {
+    display: none;
+  }
+  .farm-seeds svg {
+    display: none;
+  }
+}

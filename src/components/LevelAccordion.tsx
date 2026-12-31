@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronDown, Check } from "lucide-react";
 import { ProblemTable, type ProblemTableRow } from "./ProblemTable";
 import { ProgressBar } from "./ProgressBar";
-import { useProgress } from "@/lib/progress-store";
+import { useProgress, useProgressAccess } from "@/lib/progress-store";
 import type { Level } from "@/data/problems";
 import { PROBLEM_MAP } from "@/data/problems";
 
@@ -29,6 +29,8 @@ export function LevelAccordion({
   };
 
   const progress = useProgress();
+  const { ready, failed, repository } = useProgressAccess();
+  const progressFailed = !ready && Boolean(failed || repository?.getSnapshot().status === "error");
 
   const rows: ProblemTableRow[] = level.problems.map((lp) => ({
     problem: PROBLEM_MAP[lp.id],
@@ -38,10 +40,10 @@ export function LevelAccordion({
   const total = rows.length;
   const solved = rows.filter((r) => progress[r.problem.id]?.completed).length;
   const pct = total ? Math.round((solved / total) * 100) : 0;
-  const done = solved === total && total > 0;
+  const done = ready && solved === total && total > 0;
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border/70 bg-surface shadow-xs backdrop-blur-md transition-all duration-200 card-glass-line hover:border-primary/40 hover:shadow-sm">
+    <div className="overflow-hidden rounded-lg border border-border/70 bg-surface transition-all duration-200 hover:border-primary/40">
       <button
         type="button"
         onClick={handleToggle}
@@ -64,16 +66,23 @@ export function LevelAccordion({
               />
             )}
           </div>
-          <div className="mt-1.5 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
-            <ProgressBar
-              value={pct}
-              label={`Level ${level.number} progress`}
-              className="w-full sm:max-w-[clamp(12.5rem,18vw,20rem)]"
-            />
-            <span className="shrink-0 text-fluid-xs text-muted-foreground">
-              {solved} / {total} completed
-            </span>
-          </div>
+          {ready ? (
+            <div className="mt-1.5 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
+              <ProgressBar
+                value={pct}
+                label={`Level ${level.number} progress`}
+                className="w-full sm:max-w-[clamp(12.5rem,18vw,20rem)]"
+              />
+              <span className="shrink-0 text-fluid-xs text-muted-foreground">
+                {solved} / {total} completed
+              </span>
+            </div>
+          ) : (
+            <div className="mt-1.5 text-fluid-xs text-muted-foreground">
+              {total} {total === 1 ? "problem" : "problems"} •{" "}
+              {progressFailed ? "Progress unavailable" : "Loading progress…"}
+            </div>
+          )}
         </div>
         <ChevronDown
           aria-hidden="true"
