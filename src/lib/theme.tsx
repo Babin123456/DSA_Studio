@@ -48,12 +48,13 @@ export const THEME_PRESETS: ThemePreset[] = [
   {
     id: "clean-slate",
     name: "Clean Slate",
-    tagline: "Black & White",
-    description: "Soft forest, amber, and clay accents on white and black surfaces.",
+    tagline: "Ink & Leaf",
+    description:
+      "Quiet work surfaces with evergreen controls and distinct colors for progress and goals.",
     hasArtwork: false,
     accentColor: {
-      light: "#416A4D",
-      dark: "#A7D6B0",
+      light: "#254941",
+      dark: "#B5D9B0",
     },
   },
   {
