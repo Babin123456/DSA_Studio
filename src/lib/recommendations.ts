@@ -155,7 +155,7 @@ export function evaluateRecommendationsTimeSplit(
   return {
     totalEvaluated: futureTargetIds.size,
     hitRateAtK: futureTargetIds.size > 0 ? (hits > 0 ? 1 : 0) : 0,
-    recallAtK: futureTargetIds.size > 0 ? hits / Math.min(k, futureTargetIds.size) : 0,
+    recallAtK: futureTargetIds.size > 0 ? hits / futureTargetIds.size : 0,
     topicCoverage: coveredTopics.size,
     eligibleOnly: recs.every(
       (r) =>
