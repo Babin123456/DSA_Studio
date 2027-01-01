@@ -36,6 +36,7 @@ export function createOrReuseCheckoutAttempt(
   existingAttempt: CheckoutAttempt | null,
   createUrl: (attemptId: string) => string,
   nowIso: string = new Date().toISOString(),
+  planId: string = SERVER_PRO_PLAN.planId,
 ): { attempt: CheckoutAttempt; reused: boolean } {
   if (!userId) {
     throw new Error("Authentication required to start Pro checkout.");
@@ -44,18 +45,19 @@ export function createOrReuseCheckoutAttempt(
   if (
     existingAttempt &&
     existingAttempt.userId === userId &&
+    existingAttempt.planId === planId &&
     (existingAttempt.status === "open" || existingAttempt.status === "pending_webhook")
   ) {
     return { attempt: existingAttempt, reused: true };
   }
 
-  const attemptId = `chk_${userId.slice(0, 8)}_${Date.parse(nowIso)}`;
+  const attemptId = `chk_${crypto.randomUUID()}`;
   return {
     reused: false,
     attempt: {
       attemptId,
       userId,
-      planId: SERVER_PRO_PLAN.planId,
+      planId,
       amountCents: SERVER_PRO_PLAN.amountCents,
       currency: SERVER_PRO_PLAN.currency,
       status: "open",
