@@ -6,6 +6,8 @@
 - Refunds and chargeback disputes revoke Pro access immediately upon verified webhook receipt.
 
 ## Webhook Reliability & Redaction
-- All payment payloads are redacted via `redactPaymentPayload()` before structured logging.
-- Consecutive webhook processing failures (`>= 3`) trigger an operational alert (`evaluateWebhookFailureAlert()`).
-- Daily reconciliation compares Supabase entitlement rows against provider subscription states.
+> **Status:** `redactPaymentPayload()`, `evaluateWebhookFailureAlert()`, and `AccountBillingPanel` are standalone helpers in this PR and are **not yet wired** into the live Razorpay billing route on `main` (`#208`).
+
+- Payment payloads can be redacted via `redactPaymentPayload()` before structured logging once connected to the webhook route.
+- Consecutive webhook processing failures (`>= 3`) can be evaluated via `evaluateWebhookFailureAlert()` once connected to monitoring/alerting.
+- Daily reconciliation should compare Supabase entitlement rows against provider subscription states once scheduled.
