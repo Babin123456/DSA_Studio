@@ -71,14 +71,10 @@ function WeeklyGoalPanel({ storageKey }: { storageKey: string }) {
   }
 
   return (
-    <section
-      aria-labelledby="weekly-goal-heading"
-      data-studio-accent="amber"
-      className={`studio-accent-panel ${panelClass}`}
-    >
+    <section aria-labelledby="weekly-goal-heading" className={`dashboard-panel ${panelClass}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="studio-accent-icon grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+          <span className="dashboard-goal-icon grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
             <Target aria-hidden="true" className="size-5" />
           </span>
           <div>
