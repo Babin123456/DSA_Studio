@@ -1,16 +1,41 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Gamepad2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Arcade } from "./Arcade";
+import {
+  clearChallengeFromLocation,
+  parseChallengeFromSearch,
+  type ChallengeParseResult,
+} from "./challenge";
 import { useBreakReminder } from "./useBreakReminder";
 
 export function MiniGames() {
   const [open, setOpen] = useState(false);
+  const [challengeResult, setChallengeResult] = useState<ChallengeParseResult | undefined>(
+    undefined,
+  );
   const reminder = useBreakReminder();
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const parsed = parseChallengeFromSearch(window.location.search);
+    if (parsed.status !== "none") {
+      setChallengeResult(parsed);
+      reminder.dismiss();
+      setOpen(true);
+    }
+    // Only auto-open once on initial mount for incoming challenge links.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function changeOpen(next: boolean) {
     if (next) reminder.dismiss();
+    else {
+      setChallengeResult(undefined);
+      clearChallengeFromLocation();
+    }
     setOpen(next);
   }
 
@@ -55,7 +80,12 @@ export function MiniGames() {
           </aside>,
           document.body,
         )}
-      {open && <Arcade />}
+      {open && (
+        <Arcade
+          initialChallengeResult={challengeResult}
+          onClearChallenge={() => setChallengeResult(undefined)}
+        />
+      )}
     </Dialog>
   );
 }

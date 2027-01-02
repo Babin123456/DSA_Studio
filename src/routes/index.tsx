@@ -281,7 +281,7 @@ function Dashboard() {
           {ready ? (
             <>
               {/* Overall progress */}
-              <div className="dashboard-panel md:flex-[1] flex flex-col justify-center rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.75rem,1.8vh,1.5rem)]">
+              <div className="dashboard-panel dashboard-progress md:flex-[1] flex flex-col justify-center rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.75rem,1.8vh,1.5rem)]">
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div>
                     <div className="text-fluid-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -294,7 +294,9 @@ function Dashboard() {
                       </span>
                     </div>
                   </div>
-                  <div className="text-fluid-sm font-medium text-primary">{pct}%</div>
+                  <div className="dashboard-progress-percent text-fluid-sm font-medium text-primary">
+                    {pct}%
+                  </div>
                 </div>
                 <ProgressBar
                   value={pct}
@@ -320,6 +322,7 @@ function Dashboard() {
                 />
                 <StatCard
                   label="Remaining"
+                  tone="remaining"
                   value={remaining}
                   icon={<BookOpenCheck className="h-[var(--icon-sm)] w-[var(--icon-sm)]" />}
                 />
@@ -451,17 +454,18 @@ function StatCard({
   label: string;
   value: number;
   icon: React.ReactNode;
-  tone?: "library" | "solved" | "review";
+  tone?: "library" | "solved" | "remaining" | "review";
 }) {
   return (
-    <div className="h-full rounded-xl border border-border/70 bg-surface px-3 sm:px-4 py-[clamp(0.75rem,1.8vh,1.35rem)] min-h-[clamp(74px,11vh,110px)] flex flex-col justify-between">
+    <div
+      data-tone={tone}
+      className="dashboard-stat h-full rounded-xl border border-border/70 bg-surface px-3 sm:px-4 py-[clamp(0.75rem,1.8vh,1.35rem)] min-h-[clamp(74px,11vh,110px)] flex flex-col justify-between"
+    >
       <div className="flex items-center justify-between text-fluid-xs font-medium text-muted-foreground">
         <span className="truncate pr-1">{label}</span>
-        <span className="dashboard-stat-icon shrink-0" data-tone={tone}>
-          {icon}
-        </span>
+        <span className="dashboard-stat-icon shrink-0">{icon}</span>
       </div>
-      <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+      <div className="dashboard-stat-value mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
         {value}
       </div>
     </div>
@@ -487,7 +491,10 @@ function DiffProgress({
     hard: "text-hard-foreground bg-hard-bg",
   } as const;
   return (
-    <div className="h-full min-h-[clamp(7rem,15vh,9rem)] rounded-xl border border-border/70 bg-surface px-4 py-[clamp(0.875rem,1.8vh,1.35rem)] sm:px-5">
+    <div
+      data-tone={tone}
+      className="dashboard-difficulty h-full min-h-[clamp(7rem,15vh,9rem)] rounded-xl border border-border/70 bg-surface px-4 py-[clamp(0.875rem,1.8vh,1.35rem)] sm:px-5"
+    >
       <div className="flex items-center justify-between gap-3">
         <span className="truncate text-fluid-sm font-semibold text-foreground">{label}</span>
         <span

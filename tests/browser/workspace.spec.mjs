@@ -173,11 +173,12 @@ const surfaceHues = {
   "cozy-room": 32,
   "greenhouse-studio": 152,
   "mountain-observatory": 258,
+  christmas: 158,
 };
 
 for (const mode of ["light", "dark"]) {
   test(
-    "all four themes apply their expected surface tint in " + mode + " mode",
+    "all five themes apply their expected surface tint in " + mode + " mode",
     async ({ page }) => {
       await page.addInitScript((value) => {
         localStorage.setItem("dsa-sheet-theme", value);
@@ -194,9 +195,14 @@ for (const mode of ["light", "dark"]) {
           hero: "rgb(36, 57, 52)",
           accent: "rgb(37, 73, 65)",
           selected: "rgb(224, 237, 207)",
-          goal: "rgb(222, 238, 246)",
-          library: "rgb(238, 231, 250)",
-          review: "rgb(247, 236, 211)",
+          goalIcon: "rgb(181, 216, 237)",
+          goalSurface: "rgb(222, 237, 247)",
+          stats: {
+            library: ["rgb(229, 213, 245)", "rgb(214, 191, 240)"],
+            solved: ["rgb(215, 233, 200)", "rgb(196, 222, 192)"],
+            remaining: ["rgb(207, 230, 243)", "rgb(181, 216, 237)"],
+            review: ["rgb(247, 227, 175)", "rgb(237, 208, 146)"],
+          },
         },
         dark: {
           canvas: "rgb(24, 28, 29)",
@@ -205,9 +211,14 @@ for (const mode of ["light", "dark"]) {
           hero: "rgb(38, 61, 54)",
           accent: "rgb(181, 217, 176)",
           selected: "rgb(44, 65, 49)",
-          goal: "rgb(44, 70, 83)",
-          library: "rgb(61, 53, 78)",
-          review: "rgb(73, 61, 44)",
+          goalIcon: "rgb(53, 83, 106)",
+          goalSurface: "rgb(37, 54, 64)",
+          stats: {
+            library: ["rgb(47, 40, 59)", "rgb(78, 65, 100)"],
+            solved: ["rgb(39, 56, 46)", "rgb(55, 87, 69)"],
+            remaining: ["rgb(37, 54, 64)", "rgb(53, 83, 106)"],
+            review: ["rgb(56, 47, 35)", "rgb(96, 74, 48)"],
+          },
         },
       };
       const palette = slate[mode];
@@ -236,18 +247,25 @@ for (const mode of ["light", "dark"]) {
             "background-color",
             "rgb(197, 230, 143)",
           );
-          await expect(page.locator(".dashboard-goal-icon")).toHaveCSS(
+          const goal = page.locator(".dashboard-goal");
+          await expect(goal).toHaveCSS("background-color", palette.goalSurface);
+          await expect(goal.locator(".dashboard-goal-icon")).toHaveCSS(
             "background-color",
-            palette.goal,
+            palette.goalIcon,
           );
-          await expect(page.locator('.dashboard-stat-icon[data-tone="library"]')).toHaveCSS(
-            "background-color",
-            palette.library,
-          );
-          await expect(page.locator('.dashboard-stat-icon[data-tone="review"]')).toHaveCSS(
-            "background-color",
-            palette.review,
-          );
+
+          for (const [name, [surfaceColor, iconColor]] of Object.entries(palette.stats)) {
+            const stat = page.locator(`.dashboard-stat[data-tone="${name}"]`);
+            await expect(stat).toHaveCSS("background-color", surfaceColor);
+            await expect(stat).toHaveCSS("background-image", "none");
+            await expect(stat.locator(".dashboard-stat-icon")).toHaveCSS(
+              "background-color",
+              iconColor,
+            );
+          }
+          for (const panel of [hero, goal, progress]) {
+            await expect(panel).toHaveCSS("background-image", "none");
+          }
 
           const mobile = page.viewportSize().width < 768;
           if (mobile) await page.getByRole("button", { name: "Toggle sidebar" }).click();
@@ -292,6 +310,49 @@ for (const mode of ["light", "dark"]) {
     },
   );
 }
+
+test("christmas theme loads only selected full-size artwork and respects the artwork toggle", async ({
+  page,
+}) => {
+  const themeRequests = [];
+  page.on("request", (req) => {
+    const pathname = new URL(req.url()).pathname;
+    if (pathname.startsWith("/themes/")) {
+      themeRequests.push(pathname);
+    }
+  });
+
+  await page.addInitScript(() => {
+    localStorage.setItem("dsa-sheet-theme", "light");
+    localStorage.setItem("dsa-studio-theme-preset", "christmas");
+  });
+  await page.goto("/");
+
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "christmas");
+  await expect(page.locator("html")).toHaveAttribute("data-theme-artwork", "true");
+  await expect(page.locator('img[src="/themes/christmas/day.webp"]')).toHaveCount(1);
+  await expect(page.locator('img[src="/themes/christmas/night.webp"]')).toHaveCount(0);
+
+  // Only the selected preset's light full-size artwork should be requested on initial load.
+  expect(themeRequests).toEqual(["/themes/christmas/day.webp"]);
+
+  // Opening the Theme Library requests thumbnails only, not unselected full-size artwork.
+  themeRequests.length = 0;
+  await page.getByRole("button", { name: "Open theme library" }).click();
+  await expect(page.getByRole("button", { name: /Christmas/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator('img[src="/themes/christmas/thumb-day.webp"]')).toBeVisible();
+  expect(themeRequests.every((p) => p.includes("/thumb-"))).toBe(true);
+
+  // Toggling Background Artwork off removes the image while retaining the Christmas theme.
+  const toggle = page.getByRole("switch", { name: /Background Artwork/i });
+  await toggle.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "christmas");
+  await expect(page.locator("html")).toHaveAttribute("data-theme-artwork", "false");
+  await expect(page.locator('img[src="/themes/christmas/day.webp"]')).toHaveCount(0);
+});
 
 test("wallpaper selections update the palette and live 3D scene", async ({ page }) => {
   await page.addInitScript(() => {
