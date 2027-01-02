@@ -43,6 +43,7 @@ export interface StudyOptions {
   topic: string;
   difficulty: Difficulty | "all";
   size: (typeof STUDY_SIZES)[number];
+  bookmarkedOnly?: boolean;
 }
 
 export function buildStudyPlan(
@@ -59,8 +60,10 @@ export function buildStudyPlan(
     if (!problem || (options.difficulty !== "all" && options.difficulty !== problem.difficulty))
       continue;
 
-    seen.add(problemId);
     const entry = progress[problemId];
+    if (options.bookmarkedOnly && !entry?.bookmarked) continue;
+
+    seen.add(problemId);
     const item: StudyItem = { problemId, topicSlug, kind: "new", status: "queued" };
     if (entry?.needsRevision) {
       if (!isDue(entry, today)) continue;

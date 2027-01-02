@@ -192,10 +192,69 @@
   user-select: none;
 }
 .arcade-controls {
+  flex-shrink: 0;
   font-size: 13px;
   text-align: center;
   color: #d8dbf6;
-  padding: 13px 6px;
+  padding: 10px 12px;
+  line-height: 1.35;
+}
+.rush-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 0 12px 8px;
+  font-size: 12px;
+  color: #e4e7ff;
+  flex-shrink: 0;
+}
+.rush-mode-group,
+.rush-cues {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rush-mode-group button {
+  padding: 5px 11px;
+  border: 1px solid #ffffff3d;
+  border-radius: 999px;
+  font-weight: 600;
+  color: #e4e7ff;
+  background: #ffffff0d;
+  transition:
+    background 0.16s,
+    color 0.16s,
+    border-color 0.16s;
+}
+.rush-mode-group button[aria-pressed="true"] {
+  background: #ffa4c9;
+  color: #15172b;
+  border-color: #ffa4c9;
+}
+.rush-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.rush-cue-barrier {
+  background: #ff247c2b;
+  border: 1px solid #ff6ea780;
+  color: #ffd3e6;
+}
+.rush-cue-crystal {
+  background: #ffd52824;
+  border: 1px solid #ffd52880;
+  color: #ffefad;
+}
+.rush-practice-pill {
+  font-weight: 700;
+  color: #80f2e0;
 }
 .arcade-score {
   position: absolute;

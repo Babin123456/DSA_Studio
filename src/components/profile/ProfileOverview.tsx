@@ -11,6 +11,7 @@ export function ProfileHeading({
   createdAt,
   bio,
   action,
+  summary,
   children,
 }: {
   name: string;
@@ -19,6 +20,8 @@ export function ProfileHeading({
   createdAt?: string | null;
   bio?: string | null;
   action?: ReactNode;
+  /** Compact learning summary shown beside the identity on wide screens and below it on phones. */
+  summary?: ReactNode;
   children?: ReactNode;
 }) {
   const joinDate = createdAt
@@ -31,40 +34,44 @@ export function ProfileHeading({
     : null;
 
   return (
-    <section className="rounded-2xl border border-primary/20 bg-linear-to-br from-primary/10 via-card to-card p-5 sm:p-7">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-4">
-          <Avatar className="size-16 shrink-0 ring-2 ring-primary/25 sm:size-20">
-            <AvatarImage src={avatarUrl ?? undefined} alt={name} />
-            <AvatarFallback>{name.charAt(0).toUpperCase()}</AvatarFallback>
-          </Avatar>
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold [overflow-wrap:anywhere]">{name}</h1>
-            {username && (
-              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">@{username}</p>
-            )}
-            {joinDate && <p className="text-xs text-muted-foreground">Joined {joinDate}</p>}
+    <section className="@container rounded-2xl border border-primary/20 bg-linear-to-br from-primary/10 via-card to-card p-4 sm:p-6">
+      <div className="grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] @4xl:items-center">
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-4">
+            <Avatar className="size-16 shrink-0 ring-2 ring-primary/25 sm:size-20">
+              <AvatarImage src={avatarUrl ?? undefined} alt={name} />
+              <AvatarFallback>{name.charAt(0).toUpperCase()}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold [overflow-wrap:anywhere]">{name}</h1>
+              {username && (
+                <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                  @{username}
+                </p>
+              )}
+              {joinDate && <p className="text-xs text-muted-foreground">Joined {joinDate}</p>}
+            </div>
           </div>
+          {bio && (
+            <p className="mt-4 max-w-2xl text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {bio}
+            </p>
+          )}
+          {action && <div className="mt-4">{action}</div>}
+          {children}
         </div>
-        {action}
+        {summary}
       </div>
-      {bio && (
-        <p className="mt-4 max-w-2xl text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-          {bio}
-        </p>
-      )}
-      {children}
     </section>
   );
 }
 
-export function ProfileLearning({
-  stats,
-  activity,
-}: {
-  stats: Card["stats"];
-  activity?: Record<string, number>;
-}) {
+function days(count: number) {
+  return `${count} ${count === 1 ? "day" : "days"}`;
+}
+
+/** Solved count, streaks and active days as a compact grid for the top of the profile. */
+export function ProfileLearning({ stats }: { stats: Card["stats"] }) {
   const statCards = [
     {
       label: "Solved",
@@ -76,44 +83,46 @@ export function ProfileLearning({
       ),
       icon: CheckCircle2,
     },
-    {
-      label: "Current streak",
-      value: `${stats.currentStreak} ${stats.currentStreak === 1 ? "day" : "days"}`,
-      icon: Flame,
-    },
-    {
-      label: "Longest streak",
-      value: `${stats.longestStreak} ${stats.longestStreak === 1 ? "day" : "days"}`,
-      icon: Trophy,
-    },
+    { label: "Current streak", value: days(stats.currentStreak), icon: Flame },
+    { label: "Longest streak", value: days(stats.longestStreak), icon: Trophy },
     { label: "Active days", value: stats.activeDays, icon: CalendarDays },
   ];
 
   return (
-    <>
-      <section aria-label="Learning stats" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section aria-label="Learning stats" className="@container min-w-0">
+      <dl className="grid grid-cols-2 gap-2 @xl:grid-cols-4 @4xl:gap-3">
         {statCards.map(({ label, value, icon: Icon }) => (
-          <div key={label} className="rounded-2xl border border-border bg-card p-3 sm:p-5">
-            <Icon className="mb-3 size-5 text-primary" />
-            <p className="text-2xl font-bold">{value}</p>
-            <p className="text-xs text-muted-foreground">{label}</p>
+          <div
+            key={label}
+            className="flex min-w-0 flex-col rounded-xl border border-border bg-card/80 px-3 py-2.5"
+          >
+            <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Icon aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
+              {label}
+            </dt>
+            {/* The value reads first visually; the term stays first for screen readers. */}
+            <dd className="order-first text-xl font-bold tabular-nums">{value}</dd>
           </div>
         ))}
-      </section>
+      </dl>
+    </section>
+  );
+}
 
-      <section
-        aria-label="Activity"
-        className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6"
-      >
-        <h2 className="mb-4 font-semibold">Activity</h2>
-        {activity ? (
-          <ActivityHeatmap activity={activity} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Daily activity is temporarily unavailable.
-          </p>
-        )}
-      </section>
-    </>
+export function ProfileActivity({ activity }: { activity?: Record<string, number> }) {
+  return (
+    <section
+      aria-labelledby="profile-activity-heading"
+      className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6"
+    >
+      <h2 id="profile-activity-heading" className="mb-3 text-lg font-semibold">
+        Activity
+      </h2>
+      {activity ? (
+        <ActivityHeatmap activity={activity} />
+      ) : (
+        <p className="text-sm text-muted-foreground">Daily activity is temporarily unavailable.</p>
+      )}
+    </section>
   );
 }

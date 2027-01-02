@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 
 const competitionLabels = ["nsoc26", "wocs"];
+const seasonLabel = "WoCS-S1";
 const levels = [
   ["level 1", "level1"],
   ["level 2", "level2"],
@@ -11,6 +12,7 @@ const levelLabels = new Set(levels.flat());
 const colors = {
   nsoc26: "7057ff",
   wocs: "1d76db",
+  [seasonLabel]: "1d76db",
   "level 1": "0e8a16",
   level1: "0e8a16",
   "level 2": "fbca04",
@@ -62,11 +64,15 @@ async function write(url, options) {
 const repoUrl = `${apiUrl}/repos/${repository}`;
 async function ensureLabels(names) {
   for (const name of names) {
-    const label = await request(`${repoUrl}/labels/${encodeURIComponent(name)}`, {
-      allowMissing: true,
-    });
-    if (label) continue;
-    await write(`${repoUrl}/labels`, { method: "POST", body: { name, color: colors[name] } });
+    const url = `${repoUrl}/labels/${encodeURIComponent(name)}`;
+    if (await request(url, { allowMissing: true })) continue;
+    try {
+      await write(`${repoUrl}/labels`, { method: "POST", body: { name, color: colors[name] } });
+    } catch (error) {
+      // Another workflow run may have created the label after our lookup.
+      if (await request(url, { allowMissing: true })) continue;
+      throw error;
+    }
     console.log(`${dryRun ? "Would create" : "Created"} label ${name}`);
   }
 }
@@ -111,10 +117,14 @@ function desiredLabels(item, syncLevels) {
   return [...competitionLabels, ...levels[level - 1]];
 }
 
-async function applyLabels(item, { isPullRequest = false, syncLevels = false } = {}) {
+async function applyLabels(
+  item,
+  { isPullRequest = false, syncLevels = false, newlyOpened = false } = {},
+) {
   const current = item.labels.map(({ name }) => name.toLowerCase());
-  const desired = desiredLabels(item, syncLevels);
-  const missing = desired.filter((name) => !current.includes(name));
+  const desired = [...desiredLabels(item, syncLevels)];
+  if (newlyOpened) desired.push(seasonLabel);
+  const missing = desired.filter((name) => !current.includes(name.toLowerCase()));
   const stale = syncLevels
     ? current.filter((name) => levelLabels.has(name) && !desired.includes(name))
     : [];
@@ -161,10 +171,11 @@ if (backfill) {
     );
   }
 } else if (event === "issues") {
-  const { issue } = JSON.parse(await readFile(eventPath, "utf8"));
+  const { action, issue } = JSON.parse(await readFile(eventPath, "utf8"));
+  const newlyOpened = action === "opened";
   const current = await request(`${repoUrl}/issues/${issue.number}`, { allowMissing: true });
-  if (current?.state === "open" && !current.pull_request) {
-    await applyLabels(current);
+  if (current && !current.pull_request && (newlyOpened || current.state === "open")) {
+    await applyLabels(current, { newlyOpened });
   }
 } else if (event === "pull_request_target") {
   const {
@@ -172,11 +183,12 @@ if (backfill) {
     number,
     pull_request: pullRequest,
   } = JSON.parse(await readFile(eventPath, "utf8"));
+  const newlyOpened = action === "opened";
   const mergeEvent = action === "closed" && pullRequest.merged;
-  if (mergeEvent || action === "opened" || action === "reopened") {
+  if (mergeEvent || newlyOpened || action === "reopened") {
     const current = await request(`${repoUrl}/pulls/${number}`, { allowMissing: true });
-    if (mergeEvent ? current?.merged : current?.state === "open") {
-      await applyLabels(current, { isPullRequest: true, syncLevels: mergeEvent });
+    if (current && (mergeEvent ? current.merged : newlyOpened || current.state === "open")) {
+      await applyLabels(current, { isPullRequest: true, syncLevels: mergeEvent, newlyOpened });
     }
   }
 } else {
