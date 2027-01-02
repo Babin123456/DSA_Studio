@@ -21,7 +21,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ProfileHeading, ProfileLearning } from "@/components/profile/ProfileOverview";
+import {
+  ProfileActivity,
+  ProfileHeading,
+  ProfileLearning,
+} from "@/components/profile/ProfileOverview";
 import { UNIQUE_PROBLEM_IDS } from "@/data/problems";
 
 const loadCardPreview = createIsomorphicFn()
@@ -278,6 +282,7 @@ function PublicCardContent() {
         username={row.publicHandle ?? row.username}
         avatarUrl={row.avatar_url}
         createdAt={row.created_at}
+        summary={<ProfileLearning stats={progressStats} />}
         action={
           owner ? (
             <div className="flex flex-wrap gap-2">
@@ -345,47 +350,51 @@ function PublicCardContent() {
         )}
       </ProfileHeading>
 
-      <ProfileCommunity profileId={row.profile_id} owner={owner} />
+      <ProfileActivity activity={row.activity} />
 
-      <section className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Profile card</h2>
-          {owner && (
-            <Button size="sm" variant="outline" onClick={(event) => openEditor(event, "card")}>
-              {row.snapshot ? (
-                <>
-                  <Pencil /> Edit card
-                </>
-              ) : (
-                <>
-                  <Plus /> Manage card
-                </>
-              )}
-            </Button>
-          )}
-        </div>
-        <div className="grid items-start gap-6 lg:grid-cols-[1.15fr_1fr]">
-          {row.snapshot ? (
-            <div className="min-w-0 space-y-2">
-              <ProfileCard
-                card={{ ...row.snapshot, stats: progressStats, links: links ?? [] }}
-                date={row.saved_at ?? undefined}
-              />
-              {staleStats && (
-                <p role="status" className="text-xs text-muted-foreground">
-                  {stats.isPending
-                    ? "Refreshing platform stats…"
-                    : "Some platform stats show the last available values."}
-                </p>
-              )}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">No published coding profiles yet.</p>
-          )}
-          <ShareCard slug={row.urlSegment} />
-        </div>
-      </section>
-      <ProfileLearning stats={progressStats} activity={row.activity} />
+      {/* Card and community sit side by side on wide screens; the card fills the row alone
+          when the community section has nothing to show. */}
+      <div className="grid items-start gap-5 lg:grid-cols-2 lg:[&>:only-child]:col-span-2">
+        <section className="@container min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Profile card</h2>
+            {owner && (
+              <Button size="sm" variant="outline" onClick={(event) => openEditor(event, "card")}>
+                {row.snapshot ? (
+                  <>
+                    <Pencil /> Edit card
+                  </>
+                ) : (
+                  <>
+                    <Plus /> Manage card
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+          <div className="grid items-start gap-6 @3xl:grid-cols-[1.15fr_1fr]">
+            {row.snapshot ? (
+              <div className="min-w-0 space-y-2">
+                <ProfileCard
+                  card={{ ...row.snapshot, stats: progressStats, links: links ?? [] }}
+                  date={row.saved_at ?? undefined}
+                />
+                {staleStats && (
+                  <p role="status" className="text-xs text-muted-foreground">
+                    {stats.isPending
+                      ? "Refreshing platform stats…"
+                      : "Some platform stats show the last available values."}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No published coding profiles yet.</p>
+            )}
+            <ShareCard slug={row.urlSegment} />
+          </div>
+        </section>
+        <ProfileCommunity profileId={row.profile_id} owner={owner} />
+      </div>
       {owner && (
         <Dialog
           open={editing !== null}

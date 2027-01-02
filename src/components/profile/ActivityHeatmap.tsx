@@ -88,7 +88,10 @@ export function ActivityHeatmap({ activity }: { activity: Record<string, number>
         </div>
         <div
           ref={scroller}
-          className="flex min-w-0 overflow-x-auto pb-2"
+          tabIndex={0}
+          role="region"
+          aria-label="Daily activity calendar"
+          className="flex min-w-0 overflow-x-auto rounded-sm pb-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           style={{ gap: MONTH_GAP }}
         >
           {months.map((month) => (

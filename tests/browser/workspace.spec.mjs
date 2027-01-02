@@ -173,11 +173,12 @@ const surfaceHues = {
   "cozy-room": 32,
   "greenhouse-studio": 152,
   "mountain-observatory": 258,
+  christmas: 158,
 };
 
 for (const mode of ["light", "dark"]) {
   test(
-    "all four themes apply their expected surface tint in " + mode + " mode",
+    "all five themes apply their expected surface tint in " + mode + " mode",
     async ({ page }) => {
       await page.addInitScript((value) => {
         localStorage.setItem("dsa-sheet-theme", value);
@@ -186,17 +187,41 @@ for (const mode of ["light", "dark"]) {
 
       const banner = page.getByRole("banner");
       const backdrop = page.locator(".workspace-backdrop");
-      const cleanSlateCanvas = mode === "dark" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)";
-      const cleanSlateSurface = mode === "dark" ? "rgb(17, 17, 17)" : "rgb(248, 248, 248)";
-      const cleanSlateCard = mode === "dark" ? "rgb(13, 13, 13)" : "rgb(255, 255, 255)";
-      const palette =
-        mode === "dark"
-          ? ["rgb(167, 214, 176)", "rgb(237, 193, 131)", "rgb(240, 173, 161)"]
-          : ["rgb(65, 106, 77)", "rgb(144, 94, 45)", "rgb(156, 87, 75)"];
-      const readStripe = (locator) =>
-        locator.evaluate((element) => [
-          ...new Set(getComputedStyle(element).backgroundImage.match(/rgb\([^)]+\)/g)),
-        ]);
+      const slate = {
+        light: {
+          canvas: "rgb(239, 239, 235)",
+          surface: "rgb(250, 251, 247)",
+          card: "rgb(253, 253, 249)",
+          hero: "rgb(36, 57, 52)",
+          accent: "rgb(37, 73, 65)",
+          selected: "rgb(224, 237, 207)",
+          goalIcon: "rgb(181, 216, 237)",
+          goalSurface: "rgb(222, 237, 247)",
+          stats: {
+            library: ["rgb(229, 213, 245)", "rgb(214, 191, 240)"],
+            solved: ["rgb(215, 233, 200)", "rgb(196, 222, 192)"],
+            remaining: ["rgb(207, 230, 243)", "rgb(181, 216, 237)"],
+            review: ["rgb(247, 227, 175)", "rgb(237, 208, 146)"],
+          },
+        },
+        dark: {
+          canvas: "rgb(24, 28, 29)",
+          surface: "rgb(35, 41, 42)",
+          card: "rgb(37, 43, 44)",
+          hero: "rgb(38, 61, 54)",
+          accent: "rgb(181, 217, 176)",
+          selected: "rgb(44, 65, 49)",
+          goalIcon: "rgb(53, 83, 106)",
+          goalSurface: "rgb(37, 54, 64)",
+          stats: {
+            library: ["rgb(47, 40, 59)", "rgb(78, 65, 100)"],
+            solved: ["rgb(39, 56, 46)", "rgb(55, 87, 69)"],
+            remaining: ["rgb(37, 54, 64)", "rgb(53, 83, 106)"],
+            review: ["rgb(56, 47, 35)", "rgb(96, 74, 48)"],
+          },
+        },
+      };
+      const palette = slate[mode];
       const progress = page.locator(".bg-surface").filter({
         has: page.getByText("DSA Progress", { exact: true }),
       });
@@ -208,29 +233,46 @@ for (const mode of ["light", "dark"]) {
         await expect(page.locator("html")).toHaveAttribute("data-theme", preset);
         const isCleanSlate = preset === "clean-slate";
         const tone = mode === "dark" ? "0.245 0.017" : "0.975 0.01";
-        const surface = isCleanSlate ? cleanSlateSurface : `oklch(${tone} ${hue} / 0.96)`;
+        const surface = isCleanSlate ? palette.surface : `oklch(${tone} ${hue} / 0.96)`;
         await expect(progress).toHaveCSS("background-color", surface);
         await expect(banner).not.toHaveCSS("background-color", surface);
         await expect(backdrop).toHaveCSS("background-image", "none");
         if (isCleanSlate) {
-          await expect(backdrop).toHaveCSS("background-color", cleanSlateCanvas);
-          await expect(banner).toHaveCSS("background-color", cleanSlateCard);
-          await expect.poll(() => readStripe(banner)).toEqual(palette);
-          const panels = page.locator(".studio-accent-panel");
-          await expect(panels).toHaveCount(3);
-          for (const [index, color] of palette.entries()) {
-            await expect(panels.nth(index)).toHaveCSS("border-inline-start-color", color);
+          await expect(backdrop).toHaveCSS("background-color", palette.canvas);
+          await expect(banner).toHaveCSS("background-color", palette.card);
+          await expect(banner).toHaveCSS("background-image", "none");
+          const hero = page.locator(".dashboard-hero");
+          await expect(hero).toHaveCSS("background-color", palette.hero);
+          await expect(hero.getByRole("link", { name: "Study sessions" })).toHaveCSS(
+            "background-color",
+            "rgb(197, 230, 143)",
+          );
+          const goal = page.locator(".dashboard-goal");
+          await expect(goal).toHaveCSS("background-color", palette.goalSurface);
+          await expect(goal.locator(".dashboard-goal-icon")).toHaveCSS(
+            "background-color",
+            palette.goalIcon,
+          );
+
+          for (const [name, [surfaceColor, iconColor]] of Object.entries(palette.stats)) {
+            const stat = page.locator(`.dashboard-stat[data-tone="${name}"]`);
+            await expect(stat).toHaveCSS("background-color", surfaceColor);
+            await expect(stat).toHaveCSS("background-image", "none");
+            await expect(stat.locator(".dashboard-stat-icon")).toHaveCSS(
+              "background-color",
+              iconColor,
+            );
           }
+          for (const panel of [hero, goal, progress]) {
+            await expect(panel).toHaveCSS("background-image", "none");
+          }
+
           const mobile = page.viewportSize().width < 768;
           if (mobile) await page.getByRole("button", { name: "Toggle sidebar" }).click();
-          for (const [index, name] of ["Workspace", "Study tools", "Topics"].entries()) {
-            const icon = page
-              .getByRole("navigation", { name, exact: true })
-              .getByRole("link")
-              .first()
-              .locator("svg");
-            await expect(icon).toHaveCSS("color", palette[index]);
-          }
+          const dashboard = page
+            .getByRole("navigation", { name: "Workspace", exact: true })
+            .getByRole("link", { name: "Dashboard" });
+          await expect(dashboard).toHaveCSS("background-color", palette.selected);
           if (mobile) await page.getByRole("button", { name: "Close sidebar" }).click();
         } else {
           await expect(banner).toHaveCSS("background-image", "none");
@@ -241,8 +283,11 @@ for (const mode of ["light", "dark"]) {
       await themeTrigger.click();
       const library = page.getByRole("dialog", { name: "Theme Library" });
       const preview = page.locator(".clean-slate-preview");
-      await expect(preview).toHaveCSS("background-color", cleanSlateCanvas);
-      await expect.poll(() => readStripe(preview)).toEqual(palette);
+      await expect(preview).toHaveCSS("background-color", palette.canvas);
+      await expect(preview.locator(".clean-slate-preview-window span").last()).toHaveCSS(
+        "border-inline-start-color",
+        palette.accent,
+      );
       const modeControls = library.getByRole("group", { name: "Color mode" });
       const nextMode = modeControls.getByRole("button", {
         name: mode === "dark" ? "Light" : "Dark",
@@ -252,7 +297,7 @@ for (const mode of ["light", "dark"]) {
       await expect(nextMode).toHaveAttribute("aria-pressed", "true");
       await expect(preview).toHaveCSS(
         "background-color",
-        mode === "dark" ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)",
+        slate[mode === "dark" ? "light" : "dark"].canvas,
       );
       await expect(
         library.locator(
@@ -265,6 +310,49 @@ for (const mode of ["light", "dark"]) {
     },
   );
 }
+
+test("christmas theme loads only selected full-size artwork and respects the artwork toggle", async ({
+  page,
+}) => {
+  const themeRequests = [];
+  page.on("request", (req) => {
+    const pathname = new URL(req.url()).pathname;
+    if (pathname.startsWith("/themes/")) {
+      themeRequests.push(pathname);
+    }
+  });
+
+  await page.addInitScript(() => {
+    localStorage.setItem("dsa-sheet-theme", "light");
+    localStorage.setItem("dsa-studio-theme-preset", "christmas");
+  });
+  await page.goto("/");
+
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "christmas");
+  await expect(page.locator("html")).toHaveAttribute("data-theme-artwork", "true");
+  await expect(page.locator('img[src="/themes/christmas/day.webp"]')).toHaveCount(1);
+  await expect(page.locator('img[src="/themes/christmas/night.webp"]')).toHaveCount(0);
+
+  // Only the selected preset's light full-size artwork should be requested on initial load.
+  expect(themeRequests).toEqual(["/themes/christmas/day.webp"]);
+
+  // Opening the Theme Library requests thumbnails only, not unselected full-size artwork.
+  themeRequests.length = 0;
+  await page.getByRole("button", { name: "Open theme library" }).click();
+  await expect(page.getByRole("button", { name: /Christmas/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator('img[src="/themes/christmas/thumb-day.webp"]')).toBeVisible();
+  expect(themeRequests.every((p) => p.includes("/thumb-"))).toBe(true);
+
+  // Toggling Background Artwork off removes the image while retaining the Christmas theme.
+  const toggle = page.getByRole("switch", { name: /Background Artwork/i });
+  await toggle.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "christmas");
+  await expect(page.locator("html")).toHaveAttribute("data-theme-artwork", "false");
+  await expect(page.locator('img[src="/themes/christmas/day.webp"]')).toHaveCount(0);
+});
 
 test("wallpaper selections update the palette and live 3D scene", async ({ page }) => {
   await page.addInitScript(() => {

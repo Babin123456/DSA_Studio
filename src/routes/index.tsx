@@ -248,10 +248,7 @@ function Dashboard() {
       ) : (
         <div className="flex flex-1 flex-col gap-5">
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            <section
-              data-studio-accent="forest"
-              className="workspace-panel studio-accent-panel relative isolate flex flex-col justify-center gap-5 overflow-hidden p-5 sm:p-7 @min-[60rem]:pe-48"
-            >
+            <section className="workspace-panel dashboard-hero relative isolate flex flex-col justify-center gap-5 overflow-hidden p-5 sm:p-7 @min-[60rem]:pe-48">
               <div>
                 <h2 className="max-w-[24ch] text-3xl leading-[1.08] font-semibold tracking-[-0.04em] sm:text-[clamp(2rem,3.15vw,2.75rem)]">
                   What will you practice today?
@@ -266,12 +263,12 @@ function Dashboard() {
                 <span />
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button asChild className="min-h-10">
+                <Button asChild className="dashboard-start min-h-10">
                   <Link to="/study">
                     <ClipboardList aria-hidden="true" /> Study sessions
                   </Link>
                 </Button>
-                <Button asChild variant="outline" className="min-h-10">
+                <Button asChild variant="outline" className="dashboard-browse min-h-10">
                   <Link to="/problems" search={{}}>
                     <LibraryBig aria-hidden="true" /> Browse problems
                   </Link>
@@ -284,10 +281,7 @@ function Dashboard() {
           {ready ? (
             <>
               {/* Overall progress */}
-              <div
-                data-studio-accent="clay"
-                className="studio-accent-panel md:flex-[1] flex flex-col justify-center rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.75rem,1.8vh,1.5rem)]"
-              >
+              <div className="dashboard-panel dashboard-progress md:flex-[1] flex flex-col justify-center rounded-xl border border-border/70 bg-surface px-4 sm:px-5 py-[clamp(0.75rem,1.8vh,1.5rem)]">
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div>
                     <div className="text-fluid-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -300,7 +294,9 @@ function Dashboard() {
                       </span>
                     </div>
                   </div>
-                  <div className="text-fluid-sm font-medium text-primary">{pct}%</div>
+                  <div className="dashboard-progress-percent text-fluid-sm font-medium text-primary">
+                    {pct}%
+                  </div>
                 </div>
                 <ProgressBar
                   value={pct}
@@ -312,11 +308,13 @@ function Dashboard() {
               <div className="md:flex-[1.15] grid grid-cols-2 gap-[clamp(0.625rem,1.4vh,1rem)] md:grid-cols-4">
                 <StatCard
                   label="Total"
+                  tone="library"
                   value={total}
                   icon={<ListTodo className="h-[var(--icon-sm)] w-[var(--icon-sm)]" />}
                 />
                 <StatCard
                   label="Solved"
+                  tone="solved"
                   value={solved}
                   icon={
                     <CheckCircle2 className="h-[var(--icon-sm)] w-[var(--icon-sm)] text-success" />
@@ -324,11 +322,13 @@ function Dashboard() {
                 />
                 <StatCard
                   label="Remaining"
+                  tone="remaining"
                   value={remaining}
                   icon={<BookOpenCheck className="h-[var(--icon-sm)] w-[var(--icon-sm)]" />}
                 />
                 <StatCard
                   label="Reviews due"
+                  tone="review"
                   value={revisionCount}
                   icon={
                     <RotateCcw className="h-[var(--icon-sm)] w-[var(--icon-sm)] text-warning" />
@@ -445,14 +445,27 @@ function Dashboard() {
   );
 }
 
-function StatCard({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
+function StatCard({
+  label,
+  value,
+  icon,
+  tone,
+}: {
+  label: string;
+  value: number;
+  icon: React.ReactNode;
+  tone?: "library" | "solved" | "remaining" | "review";
+}) {
   return (
-    <div className="h-full rounded-xl border border-border/70 bg-surface px-3 sm:px-4 py-[clamp(0.75rem,1.8vh,1.35rem)] min-h-[clamp(74px,11vh,110px)] flex flex-col justify-between">
+    <div
+      data-tone={tone}
+      className="dashboard-stat h-full rounded-xl border border-border/70 bg-surface px-3 sm:px-4 py-[clamp(0.75rem,1.8vh,1.35rem)] min-h-[clamp(74px,11vh,110px)] flex flex-col justify-between"
+    >
       <div className="flex items-center justify-between text-fluid-xs font-medium text-muted-foreground">
         <span className="truncate pr-1">{label}</span>
-        <span className="shrink-0">{icon}</span>
+        <span className="dashboard-stat-icon shrink-0">{icon}</span>
       </div>
-      <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+      <div className="dashboard-stat-value mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
         {value}
       </div>
     </div>
@@ -478,7 +491,10 @@ function DiffProgress({
     hard: "text-hard-foreground bg-hard-bg",
   } as const;
   return (
-    <div className="h-full min-h-[clamp(7rem,15vh,9rem)] rounded-xl border border-border/70 bg-surface px-4 py-[clamp(0.875rem,1.8vh,1.35rem)] sm:px-5">
+    <div
+      data-tone={tone}
+      className="dashboard-difficulty h-full min-h-[clamp(7rem,15vh,9rem)] rounded-xl border border-border/70 bg-surface px-4 py-[clamp(0.875rem,1.8vh,1.35rem)] sm:px-5"
+    >
       <div className="flex items-center justify-between gap-3">
         <span className="truncate text-fluid-sm font-semibold text-foreground">{label}</span>
         <span

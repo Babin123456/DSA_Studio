@@ -5,6 +5,7 @@ import { HeapHarbor } from "@/components/arcade/heap-harbor/HeapHarbor";
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
 });
 
 function harbor() {

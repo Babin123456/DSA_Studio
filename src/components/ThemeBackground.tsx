@@ -1,11 +1,19 @@
 import { useTheme, getThemePreset } from "@/lib/theme";
 
 export function ThemeBackground() {
-  const { mode, preset, isArtworkEnabled, isPreferenceRestored, customBackgroundUrl } = useTheme();
+  const {
+    mode,
+    preset,
+    isArtworkEnabled,
+    isAmbientGlowEnabled,
+    isPreferenceRestored,
+    customBackgroundUrl,
+  } = useTheme();
   const artworkSrc =
     isPreferenceRestored && isArtworkEnabled
       ? (customBackgroundUrl ?? getThemePreset(preset).background?.[mode])
       : undefined;
+  const showAmbientGlow = isPreferenceRestored && isAmbientGlowEnabled;
 
   return (
     <div
@@ -22,6 +30,13 @@ export function ThemeBackground() {
           />
           <div className="workspace-artwork-veil absolute inset-0" />
         </>
+      )}
+      {showAmbientGlow && (
+        <div
+          aria-hidden="true"
+          data-testid="ambient-glow-layer"
+          className="workspace-ambient-glow pointer-events-none absolute inset-0"
+        />
       )}
     </div>
   );

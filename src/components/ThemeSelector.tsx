@@ -16,6 +16,7 @@ export function ThemeSelector() {
     mode,
     preset,
     isArtworkEnabled,
+    isAmbientGlowEnabled,
     isPreferenceRestored,
     customBackgroundUrl,
     hasCustomBackground,
@@ -24,6 +25,7 @@ export function ThemeSelector() {
     setPreset,
     cyclePreset,
     setIsArtworkEnabled,
+    setIsAmbientGlowEnabled,
     setCustomBackground,
     removeCustomBackground,
   } = useTheme();
@@ -328,6 +330,27 @@ export function ThemeSelector() {
               />
             </div>
           )}
+
+          {/* Optional Ambient Glow Effect Toggle */}
+          <div
+            className={`mx-4 ${
+              preset !== "clean-slate" || hasCustomBackground ? "mt-2.5" : "mt-4"
+            } flex items-center justify-between gap-3 rounded-xl border bg-muted/35 px-3 py-2.5`}
+          >
+            <div className="space-y-0.5">
+              <Label htmlFor="ambient-glow-toggle" className="text-xs font-medium cursor-pointer">
+                Ambient Glow
+              </Label>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Subtle theme-tinted light along the edges. Static with reduced motion.
+              </p>
+            </div>
+            <Switch
+              id="ambient-glow-toggle"
+              checked={isAmbientGlowEnabled}
+              onCheckedChange={setIsAmbientGlowEnabled}
+            />
+          </div>
 
           <div className="mx-4 mt-3 space-y-2.5 border-t py-3">
             <div className="flex items-center justify-between gap-2">
