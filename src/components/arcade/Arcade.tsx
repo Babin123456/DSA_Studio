@@ -24,6 +24,11 @@ import {
   X,
 } from "lucide-react";
 import { gameOrder, games, type Game3DId, type GameId, type Player, type Stats } from "./catalog";
+import {
+  clearChallengeFromLocation,
+  type ArcadeChallenge,
+  type ChallengeParseResult,
+} from "./challenge";
 import { sites } from "./farm/garden";
 import { FarmPanel } from "./farm/FarmPanel";
 import "./arcade.css";
@@ -102,10 +107,53 @@ class GameErrorBoundary extends Component<GameErrorBoundaryProps, GameErrorBound
   }
 }
 
-export function Arcade() {
-  const [game, setGame] = useState<GameId | null>(null);
+export interface ArcadeProps {
+  initialChallengeResult?: ChallengeParseResult;
+  onClearChallenge?: () => void;
+}
+
+export function Arcade({ initialChallengeResult, onClearChallenge }: ArcadeProps = {}) {
+  const [game, setGame] = useState<GameId | null>(() =>
+    initialChallengeResult?.status === "valid" ? initialChallengeResult.challenge.game : null,
+  );
+  const [activeChallenge, setActiveChallenge] = useState<ArcadeChallenge | null>(() =>
+    initialChallengeResult?.status === "valid" ? initialChallengeResult.challenge : null,
+  );
+  const [challengeIssue, setChallengeIssue] = useState<string | null>(() =>
+    initialChallengeResult?.status === "expired" || initialChallengeResult?.status === "invalid"
+      ? initialChallengeResult.reason
+      : null,
+  );
   const [round, setRound] = useState(0);
   const [audio, setAudio] = useState(false);
+
+  useEffect(() => {
+    if (!initialChallengeResult) return;
+    if (initialChallengeResult.status === "valid") {
+      setGame(initialChallengeResult.challenge.game);
+      setActiveChallenge(initialChallengeResult.challenge);
+      setChallengeIssue(null);
+    } else if (
+      initialChallengeResult.status === "expired" ||
+      initialChallengeResult.status === "invalid"
+    ) {
+      setGame(null);
+      setActiveChallenge(null);
+      setChallengeIssue(initialChallengeResult.reason);
+    }
+  }, [initialChallengeResult]);
+
+  const dismissChallengeIssue = useCallback(() => {
+    setChallengeIssue(null);
+    clearChallengeFromLocation();
+    onClearChallenge?.();
+  }, [onClearChallenge]);
+
+  const exitChallenge = useCallback(() => {
+    setActiveChallenge(null);
+    clearChallengeFromLocation();
+    onClearChallenge?.();
+  }, [onClearChallenge]);
   const [game2048Attempt, setGame2048Attempt] = useState(0);
   const [LazyGame2048, setLazyGame2048] = useState(createLazyGame2048);
   const [heapHarborAttempt, setHeapHarborAttempt] = useState(0);
@@ -164,7 +212,10 @@ export function Arcade() {
             key={heapHarborAttempt}
             title="Heap Harbor"
             onRetry={retryHeapHarbor}
-            onBack={() => setGame(null)}
+            onBack={() => {
+              setGame(null);
+              exitChallenge();
+            }}
           >
             <Suspense
               fallback={
@@ -176,7 +227,12 @@ export function Arcade() {
               <LazyHeapHarbor
                 audio={audio}
                 toggleAudio={() => setAudio((enabled) => !enabled)}
-                back={() => setGame(null)}
+                back={() => {
+                  setGame(null);
+                  exitChallenge();
+                }}
+                initialChallenge={activeChallenge}
+                onExitChallenge={exitChallenge}
               />
             </Suspense>
           </GameErrorBoundary>
@@ -195,6 +251,35 @@ export function Arcade() {
               <Gamepad2 size={19} /> DSA Studio
             </div>
             <Dialog.Title>Mini games</Dialog.Title>
+            {challengeIssue && (
+              <div
+                role="alert"
+                data-testid="arcade-challenge-recovery"
+                className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground"
+              >
+                <span>{challengeIssue}</span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="rounded-md bg-primary px-2.5 py-1 font-semibold text-primary-foreground"
+                    onClick={() => {
+                      dismissChallengeIssue();
+                      setActiveChallenge(null);
+                      setGame("heap-harbor");
+                    }}
+                  >
+                    Open Heap Harbor
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-md border border-border bg-background px-2.5 py-1 font-medium"
+                    onClick={dismissChallengeIssue}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="arcade-cards">
               {gameOrder.map((id) => {
                 const item = games[id];
@@ -202,7 +287,10 @@ export function Arcade() {
                   <button
                     key={id}
                     className="arcade-card"
-                    onClick={() => setGame(id)}
+                    onClick={() => {
+                      if (challengeIssue) dismissChallengeIssue();
+                      setGame(id);
+                    }}
                     style={{ "--accent-game": item.color } as React.CSSProperties}
                   >
                     <img src={"/arcade/" + id + ".webp"} alt="" />
@@ -286,6 +374,40 @@ function BloomControls({ player, audio }: { player: Player; audio: boolean }) {
   );
 }
 
+interface RushControlsProps {
+  practice: boolean;
+  onSelectPractice: (enabled: boolean) => void;
+  onRestartPractice: () => void;
+}
+
+function RushControls({ practice, onSelectPractice, onRestartPractice }: RushControlsProps) {
+  return (
+    <div className="rush-controls" role="region" aria-label="Neon Rush mode and cues">
+      <div className="rush-mode-group">
+        <button type="button" aria-pressed={!practice} onClick={() => onSelectPractice(false)}>
+          Scored run
+        </button>
+        <button type="button" aria-pressed={practice} onClick={() => onSelectPractice(true)}>
+          Practice (untimed)
+        </button>
+        {practice && (
+          <button type="button" onClick={onRestartPractice}>
+            Restart practice
+          </button>
+        )}
+      </div>
+      <div className="rush-cues" aria-label="Shape and color legend">
+        <span className="rush-cue rush-cue-barrier">
+          <span aria-hidden="true">✕</span> Barrier: dodge
+        </span>
+        <span className="rush-cue rush-cue-crystal">
+          <span aria-hidden="true">◆</span> Crystal: {practice ? "practice (no score)" : "+5 pts"}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 interface GameProps {
   id: Game3DId;
   audio: boolean;
@@ -311,6 +433,7 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
   }, [reducedMotion]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [stats, update] = useState<Stats>({ score: 0 });
+  const [rushPractice, setRushPractice] = useState(false);
   const config = games[id];
   const [expiredPop, setExpiredPop] = useState(0);
 
@@ -341,6 +464,7 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
     function autoPause() {
       if (document.hidden) setPaused(true);
     }
+    if (document.hidden) setPaused(true);
     document.addEventListener("visibilitychange", autoPause);
     return () => {
       cancelled = true;
@@ -398,6 +522,23 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
       {id === "bloom" && status === "ready" && player.current && (
         <BloomControls player={player.current} audio={audio} />
       )}
+      {id === "rush" && status === "ready" && player.current && (
+        <RushControls
+          practice={rushPractice}
+          onSelectPractice={(nextPractice) => {
+            setRushPractice(nextPractice);
+            setPaused(false);
+            player.current?.setPractice?.(nextPractice);
+            canvas.current?.focus({ preventScroll: true });
+          }}
+          onRestartPractice={() => {
+            setRushPractice(true);
+            setPaused(false);
+            player.current?.setPractice?.(true);
+            canvas.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
       <div className="arcade-stage" data-farm={id === "farm"}>
         <canvas
           ref={canvas}
@@ -408,8 +549,10 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
         <p id={summaryId} className="sr-only" aria-live="polite" aria-atomic="true">
           {ready && !paused && (
             <>
-              {config.name}. {stats.score} {config.unit.toLowerCase()}.
-              {stats.lives !== undefined && " Lives remaining: " + stats.lives + "."}
+              {id === "rush" && stats.practice
+                ? `${config.name}. Untimed practice. ${stats.practiceClears ?? 0} cleared.`
+                : `${config.name}. ${stats.score} ${config.unit.toLowerCase()}.`}
+              {!stats.practice && stats.lives !== undefined && " Lives remaining: " + stats.lives + "."}
               {stats.perfect && " Perfect!"}
               {stats.farm && (
                 <>
@@ -429,13 +572,24 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
         )}
         {ready && !paused && !stats.farm && (
           <div className="arcade-score">
-            {config.unit} <b>{stats.score}</b>
+            {id === "rush" && stats.practice ? (
+              <>
+                <span className="rush-practice-pill">Practice · Untimed</span>
+                <span>
+                  Cleared <b>{stats.practiceClears ?? 0}</b>
+                </span>
+              </>
+            ) : (
+              <>
+                {config.unit} <b>{stats.score}</b>
+              </>
+            )}
             {id === "bloom" && stats.score > expiredPop && (
               <span key={stats.score} className="bloom-pop" aria-hidden="true">
                 +1
               </span>
             )}
-            {stats.lives !== undefined && (
+            {!stats.practice && stats.lives !== undefined && (
               <span aria-label={stats.lives + " lives"} className="flex gap-1 text-pink-300">
                 {[1, 2, 3].map((n) => (
                   <Heart key={n} size={15} fill={stats.lives! >= n ? "currentColor" : "none"} />
@@ -465,7 +619,22 @@ function Game({ id, audio, toggleAudio, back, restart }: GameProps) {
                 <span>
                   {config.unit} · {stats.score}
                 </span>
-                <button onClick={restart}>Play again</button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button onClick={restart}>Play again</button>
+                  {id === "rush" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRushPractice(true);
+                        setPaused(false);
+                        player.current?.setPractice?.(true);
+                        canvas.current?.focus({ preventScroll: true });
+                      }}
+                    >
+                      Practice mode
+                    </button>
+                  )}
+                </div>
               </>
             ) : (
               <>

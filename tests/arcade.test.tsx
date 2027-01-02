@@ -84,6 +84,76 @@ it("lets the pilot collect a crystal and lose one shield per hit", () => {
   expect(context.update).toHaveBeenLastCalledWith({ score: 6, lives: 2, over: false });
 });
 
+it("supports untimed practice with predictable opening sequence, keyboard/touch steering, and clean switch to scored run", () => {
+  const context = world();
+  const game = rush(context);
+  game.setPractice?.(true);
+  expect(context.update).toHaveBeenLastCalledWith({
+    score: 0,
+    lives: 3,
+    over: false,
+    practice: true,
+    practiceClears: 0,
+    practiceHits: 0,
+  });
+
+  // Row 0 in practice places barrier left (-1) and crystal center (0): staying centered clears + grabs crystal without changing scored score
+  for (let i = 1; i <= 34; i++) game.tick(0.05, i * 0.05);
+  expect(context.update).toHaveBeenLastCalledWith({
+    score: 0,
+    lives: 3,
+    over: false,
+    practice: true,
+    practiceClears: 1,
+    practiceHits: 0,
+  });
+
+  // Keyboard right moves to lane +1 (safe from Row 1 center barrier, hitting Row 1 crystal in right lane)
+  game.key("ArrowRight");
+  for (let i = 35; i <= 88; i++) game.tick(0.05, i * 0.05);
+  expect(context.update).toHaveBeenLastCalledWith({
+    score: 0,
+    lives: 3,
+    over: false,
+    practice: true,
+    practiceClears: 2,
+    practiceHits: 0,
+  });
+
+  // Touch tap left returns to center to clear Row 2, then steering left into Row 3's barrier logs practiceHits without ending the run
+  game.tap(-0.6, 0, false);
+  for (let i = 89; i <= 140; i++) game.tick(0.05, i * 0.05);
+  expect(context.update).toHaveBeenLastCalledWith({
+    score: 0,
+    lives: 3,
+    over: false,
+    practice: true,
+    practiceClears: 3,
+    practiceHits: 0,
+  });
+
+  game.key("ArrowLeft");
+  for (let i = 141; i <= 195; i++) game.tick(0.05, i * 0.05);
+  const lastPracticeStats = context.update.mock.calls.at(-1)?.[0];
+  expect(lastPracticeStats?.practice).toBe(true);
+  expect(lastPracticeStats?.practiceHits).toBeGreaterThanOrEqual(1);
+  expect(lastPracticeStats?.over).toBe(false);
+  expect(lastPracticeStats?.score).toBe(0);
+  expect(lastPracticeStats?.lives).toBe(3);
+
+  // Switch back to a scored run: practice clears & hits are excluded, score/lives reset cleanly
+  game.setPractice?.(false);
+  expect(context.update).toHaveBeenLastCalledWith({
+    score: 0,
+    lives: 3,
+    over: false,
+  });
+
+  // Confirm scored run starts at initial row positions and speed
+  for (let i = 1; i <= 24; i++) game.tick(0.05, 10 + i * 0.05);
+  expect(context.update).toHaveBeenLastCalledWith({ score: 6, lives: 3, over: false });
+});
+
 it("clears existing ripples and keeps popping in calm mode", () => {
   const context = world();
   const game = bloom(context);

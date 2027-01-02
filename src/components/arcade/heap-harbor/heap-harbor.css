@@ -397,6 +397,80 @@
   }
 }
 
+.heap-harbor-shared {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, #2dd4bf 45%, var(--border));
+  background: color-mix(in oklab, #2dd4bf 12%, var(--card));
+  font-size: 12px;
+}
+
+.heap-harbor-shared > div {
+  display: grid;
+  gap: 2px;
+}
+
+.heap-harbor-shared span {
+  color: var(--muted-foreground);
+}
+
+.heap-harbor-shared-exit {
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.heap-harbor-share-status {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #0f766e;
+}
+
+.dark .heap-harbor-share-status {
+  color: #5eead4;
+}
+
+.heap-harbor-share-fallback {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 55%, var(--card));
+  font-size: 12px;
+}
+
+.heap-harbor-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.heap-harbor-share-row input {
+  flex: 1 1 220px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
 @media (max-width: 520px) {
   .heap-harbor-body {
     padding: 10px;
