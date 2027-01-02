@@ -34,7 +34,7 @@ export function ProfileCommunity({ profileId, owner }: { profileId: string; owne
   return (
     <section
       aria-labelledby="profile-community-heading"
-      className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-6"
+      className="@container min-w-0 space-y-4 rounded-2xl border bg-card p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -66,7 +66,7 @@ export function ProfileCommunity({ profileId, owner }: { profileId: string; owne
       {member && (
         <>
           <CommunityScoreStats score={member} />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 @2xl:grid-cols-2">
             {member.roles.map((role) => (
               <CommunityBadgeCard key={role} role={role} githubId={member.githubId} share={owner} />
             ))}

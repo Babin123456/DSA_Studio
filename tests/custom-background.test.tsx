@@ -431,3 +431,66 @@ describe("Custom background in Theme Library", () => {
     expect(localStorage.getItem("dsa-studio-theme-artwork")).toBe("false");
   });
 });
+
+describe("Christmas theme preset", () => {
+  it("lists Christmas with thumbnails, swaps day/night artwork, toggles cleanly, and respects custom backgrounds", async () => {
+    localStorage.setItem("dsa-sheet-theme", "light");
+    renderAppearance();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open theme library" }));
+    const christmasCard = screen.getByRole("button", { name: /Christmas/i });
+    expect(christmasCard).toBeTruthy();
+
+    const thumb = christmasCard.querySelector("img") as HTMLImageElement;
+    expect(thumb).toBeTruthy();
+    expect(thumb.getAttribute("src")).toBe("/themes/christmas/thumb-day.webp");
+
+    // No full-size preset artwork is mounted while Clean Slate is selected.
+    expect(document.querySelector('[aria-hidden="true"] img[src^="/themes/"]')).toBeNull();
+
+    // Selecting Christmas mounts only the active mode's full-size artwork.
+    fireEvent.click(christmasCard);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("christmas");
+    expect(document.documentElement.getAttribute("data-theme-artwork")).toBe("true");
+    const dayImgs = document.querySelectorAll('[aria-hidden="true"] img[src^="/themes/"]');
+    expect(dayImgs).toHaveLength(1);
+    expect(dayImgs[0].getAttribute("src")).toBe("/themes/christmas/day.webp");
+
+    // Switching to night mode swaps to the night artwork and thumbnail.
+    fireEvent.click(screen.getByRole("button", { name: "Switch to night mode" }));
+    expect(thumb.getAttribute("src")).toBe("/themes/christmas/thumb-night.webp");
+    const nightImgs = document.querySelectorAll('[aria-hidden="true"] img[src^="/themes/"]');
+    expect(nightImgs).toHaveLength(1);
+    expect(nightImgs[0].getAttribute("src")).toBe("/themes/christmas/night.webp");
+
+    // Toggling Background Artwork off removes the image while retaining data-theme="christmas".
+    const artworkToggle = screen.getByRole("switch", { name: /Background Artwork/i });
+    fireEvent.click(artworkToggle);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("christmas");
+    expect(document.documentElement.getAttribute("data-theme-artwork")).toBe("false");
+    expect(document.querySelector('[aria-hidden="true"] img[src^="/themes/"]')).toBeNull();
+
+    // Re-enabling artwork restores the night background.
+    fireEvent.click(artworkToggle);
+    expect(document.documentElement.getAttribute("data-theme-artwork")).toBe("true");
+    expect(
+      document.querySelector('[aria-hidden="true"] img[src="/themes/christmas/night.webp"]'),
+    ).toBeTruthy();
+
+    // Custom background precedence overrides the preset artwork.
+    cleanup();
+    storageState.stored = {
+      blob: new File(["existing"], "existing.png", { type: "image/png" }),
+      name: "existing.png",
+      width: 800,
+      height: 600,
+      updatedAt: 1,
+    };
+    localStorage.setItem("dsa-studio-theme-preset", "christmas");
+    renderAppearance();
+    await waitFor(() =>
+      expect(document.querySelector('[aria-hidden="true"] img[src^="blob:saved-"]')).toBeTruthy(),
+    );
+    expect(document.querySelector('[aria-hidden="true"] img[src^="/themes/"]')).toBeNull();
+  });
+});
