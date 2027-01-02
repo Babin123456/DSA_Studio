@@ -101,7 +101,7 @@ function StudyWorkspace({ owner, initialMode }: { owner: string; initialMode?: S
   const progress = useProgress();
   const today = useReviewDay();
   const { flagForRevision, markCompleted, markReviewed } = useProgressActions();
-  const [options, setOptions] = useState({
+  const [options, setOptions] = useState<StudyOptions>({
     ...defaultOptions,
     mode: initialMode ?? defaultOptions.mode,
   });
@@ -138,6 +138,17 @@ function StudyWorkspace({ owner, initialMode }: { owner: string; initialMode?: S
       setActionError(null);
     }
   }, [actionError, current?.problemId]);
+
+  function emptyMessage() {
+    if (options.bookmarkedOnly) {
+      return Object.values(progress).some((entry) => entry.bookmarked)
+        ? "No bookmarked problems fit this session. Solved problems and ones saved for revision appear only when a review is due (newly saved ones are due tomorrow). Try another session type or filter, or turn off Bookmarked only."
+        : "You have no bookmarked problems yet. Bookmark some in the Problem Library, or turn off Bookmarked only.";
+    }
+    return options.mode === "revision"
+      ? "No reviews are due for these filters. Newly flagged problems are due tomorrow."
+      : "No problems match. Try another topic or difficulty.";
+  }
 
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -272,13 +283,20 @@ function StudyWorkspace({ owner, initialMode }: { owner: string; initialMode?: S
               </select>
             </label>
           </div>
+          <label className="flex min-h-10 w-fit items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={options.bookmarkedOnly ?? false}
+              onChange={(e) => setOptions({ ...options, bookmarkedOnly: e.target.checked })}
+            />
+            Bookmarked only
+          </label>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {preview.length > 0
                 ? `${preview.length} ${preview.length === 1 ? "problem" : "problems"} ready. Your session can be resumed in this tab.`
-                : options.mode === "revision"
-                  ? "No reviews are due for these filters. Newly flagged problems are due tomorrow."
-                  : "No problems match. Try another topic or difficulty."}
+                : emptyMessage()}
             </p>
             <Button type="submit" disabled={preview.length === 0}>
               Start session <ArrowRight aria-hidden="true" />

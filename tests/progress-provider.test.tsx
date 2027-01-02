@@ -20,6 +20,12 @@ import type { AuthContextType } from "../src/lib/auth/types";
 
 import type { ProgressEntry } from "../src/lib/progress-store";
 
+import { ALL_PLACEMENTS, getProblem } from "../src/data/problems";
+
+import { loadStudySession } from "../src/lib/study-session";
+
+import { Route as StudyRoute } from "../src/routes/study";
+
 // ==========================================
 // MOCK TRANSPORT
 // ==========================================
@@ -32,6 +38,16 @@ const transport = vi.hoisted(() => ({
 
 vi.mock("../src/lib/progress/progress-transport", () => ({
   supabaseProgressTransport: transport,
+}));
+
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  Link: ({ children }: { children: React.ReactNode }) => <a href="/">{children}</a>,
+  createFileRoute: () => (options: unknown) => ({ options, useSearch: () => ({}) }),
+}));
+
+vi.mock("../src/components/AppShell", () => ({
+  AppShell: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 const USER_A = "00000000-0000-4000-8000-000000000064";
@@ -541,5 +557,46 @@ describe("authenticated progress integration", () => {
     } finally {
       setItemSpy.mockRestore();
     }
+  });
+});
+
+describe("bookmarked Study session for a signed-in account", () => {
+  it("previews and starts the account's multi-topic bookmark once", async () => {
+    const shared = ALL_PLACEMENTS.find((place) =>
+      ALL_PLACEMENTS.some(
+        (other) => other.problemId === place.problemId && other.topicSlug !== place.topicSlug,
+      ),
+    )!.problemId;
+    const guestOnly = ALL_PLACEMENTS.find((place) => place.problemId !== shared)!.problemId;
+    const bookmark = { ...defaultEntry(), bookmarked: true };
+    server.get(USER_A)!.set(shared, bookmark);
+    localStorage.setItem(GUEST_KEY, JSON.stringify({ [guestOnly]: bookmark }));
+    sessionStorage.clear();
+
+    const StudyPage = StudyRoute.options.component!;
+    render(
+      <AuthContext.Provider value={auth(USER_A)}>
+        <ProgressSyncProvider>
+          <StudyPage />
+        </ProgressSyncProvider>
+      </AuthContext.Provider>,
+    );
+    await screen.findByText(/5 problems ready/);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Bookmarked only" }));
+
+    const title = getProblem(shared)!.title;
+    expect(screen.getByText(/1 problem ready/)).toBeTruthy();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([title]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Start session" }));
+
+    const queue = within(screen.getByRole("complementary", { name: "Session queue" }));
+    const queued = queue.getAllByRole("listitem");
+    expect(queued).toHaveLength(1);
+    expect(within(queued[0]).getByText(title)).toBeTruthy();
+    expect(loadStudySession(`account:${USER_A}`)?.items.map((item) => item.problemId)).toEqual([
+      shared,
+    ]);
+    expect(loadStudySession("guest")).toBeNull();
   });
 });

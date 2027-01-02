@@ -71,12 +71,16 @@ export interface Stats {
   lives?: number;
   perfect?: boolean;
   over?: boolean;
+  practice?: boolean;
+  practiceClears?: number;
+  practiceHits?: number;
 }
 
 export interface Player {
   action: (command: FarmAction) => void;
   pause: (paused: boolean) => void;
   setCalm?: (value: boolean) => void;
+  setPractice?: (value: boolean) => void;
   setVolume: (volume: number) => void;
   sound: (enabled: boolean) => void;
   dispose: () => void;

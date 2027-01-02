@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Anchor, ArrowLeft, Flag, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import {
+  Anchor,
+  ArrowLeft,
+  Check,
+  Copy,
+  Flag,
+  RotateCcw,
+  Share2,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import { buildChallengeUrl, type ArcadeChallenge } from "../challenge";
 import {
   ROUNDS,
   confirmFocus,
@@ -8,11 +20,13 @@ import {
   heapPriorities,
   isMinHeap,
   leftIndex,
+  loadSavedHarborState,
   moveFocus,
   nextRound,
   parentIndex,
   placeWaiting,
   rightIndex,
+  saveHarborState,
   selectBerth,
   startRound,
   type Boat,
@@ -26,6 +40,8 @@ export interface HeapHarborProps {
   audio: boolean;
   toggleAudio: () => void;
   back: () => void;
+  initialChallenge?: ArcadeChallenge | null;
+  onExitChallenge?: () => void;
 }
 
 function heapLevels(count: number): number[][] {
@@ -81,19 +97,45 @@ function BoatChip({
   );
 }
 
-export function HeapHarbor({ audio, toggleAudio, back }: HeapHarborProps) {
+export function HeapHarbor({
+  audio,
+  toggleAudio,
+  back,
+  initialChallenge = null,
+  onExitChallenge,
+}: HeapHarborProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const shareInputRef = useRef<HTMLInputElement>(null);
   const soundRef = useRef<ReturnType<typeof createHeapHarborSound> | null>(null);
-  const [state, setState] = useState<HarborState>(createGame);
+  const [sharedChallenge, setSharedChallenge] = useState<ArcadeChallenge | null>(initialChallenge);
+  const [state, setState] = useState<HarborState>(() =>
+    initialChallenge
+      ? startRound(initialChallenge.roundIndex)
+      : (loadSavedHarborState() ?? createGame()),
+  );
   const stateRef = useRef(state);
+  const [shareStatus, setShareStatus] = useState<string>("");
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
   const round = ROUNDS[state.roundIndex];
   const heapOk = isMinHeap(state.heap);
   const priorities = heapPriorities(state.heap);
   const levels = heapLevels(state.heap.length);
 
   useEffect(() => {
+    setSharedChallenge(initialChallenge);
+    if (initialChallenge) {
+      const next = startRound(initialChallenge.roundIndex);
+      stateRef.current = next;
+      setState(next);
+    }
+  }, [initialChallenge]);
+
+  useEffect(() => {
     stateRef.current = state;
-  }, [state]);
+    if (!sharedChallenge) {
+      saveHarborState(state);
+    }
+  }, [state, sharedChallenge]);
 
   useEffect(() => {
     const sound = createHeapHarborSound();
@@ -126,6 +168,33 @@ export function HeapHarbor({ audio, toggleAudio, back }: HeapHarborProps) {
     },
     [apply],
   );
+
+  const shareCurrentRound = useCallback(async () => {
+    const baseHref = typeof window === "undefined" ? "https://dsa.studio/" : window.location.origin;
+    const shareUrl = buildChallengeUrl(baseHref, {
+      game: "heap-harbor",
+      roundId: round.id,
+    });
+    try {
+      if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+        throw new Error("Clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(shareUrl);
+      setFallbackUrl(null);
+      setShareStatus("Challenge link copied. Guests opening it start a separate round.");
+    } catch {
+      setFallbackUrl(shareUrl);
+      setShareStatus("Clipboard access is unavailable. Copy the challenge link below.");
+    }
+  }, [round.id]);
+
+  const leaveSharedChallenge = useCallback(() => {
+    setSharedChallenge(null);
+    const saved = loadSavedHarborState() ?? createGame();
+    stateRef.current = saved;
+    setState(saved);
+    onExitChallenge?.();
+  }, [onExitChallenge]);
 
   const related = useMemo(() => {
     const set = new Set<number>();
@@ -259,6 +328,15 @@ export function HeapHarbor({ audio, toggleAudio, back }: HeapHarborProps) {
         </button>
         <button
           className="arcade-icon"
+          aria-label="Share challenge"
+          title="Copy replayable challenge link"
+          data-testid="heap-harbor-share"
+          onClick={() => void shareCurrentRound()}
+        >
+          <Share2 />
+        </button>
+        <button
+          className="arcade-icon"
           aria-label="Restart round"
           title="Restart round"
           onClick={() => apply(startRound(state.roundIndex), state)}
@@ -268,6 +346,71 @@ export function HeapHarbor({ audio, toggleAudio, back }: HeapHarborProps) {
       </div>
 
       <div className="heap-harbor-body">
+        {sharedChallenge && (
+          <aside className="heap-harbor-shared" data-testid="heap-harbor-shared-banner">
+            <div>
+              <strong>Shared challenge · {round.title}</strong>
+              <span>Playing in a separate round so your local saved progress stays safe.</span>
+            </div>
+            <button
+              type="button"
+              className="heap-harbor-shared-exit"
+              onClick={leaveSharedChallenge}
+            >
+              Play your own round
+            </button>
+          </aside>
+        )}
+
+        {shareStatus && (
+          <p
+            className="heap-harbor-share-status"
+            role="status"
+            data-testid="heap-harbor-share-status"
+          >
+            <Check size={14} aria-hidden="true" />
+            <span>{shareStatus}</span>
+          </p>
+        )}
+
+        {fallbackUrl && (
+          <div className="heap-harbor-share-fallback" data-testid="heap-harbor-share-fallback">
+            <label htmlFor="heap-harbor-share-url">Copy replayable challenge link</label>
+            <div className="heap-harbor-share-row">
+              <input
+                id="heap-harbor-share-url"
+                ref={shareInputRef}
+                type="text"
+                readOnly
+                aria-label="Challenge link"
+                value={fallbackUrl}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <button
+                type="button"
+                className="heap-harbor-action"
+                onClick={() => {
+                  shareInputRef.current?.focus();
+                  shareInputRef.current?.select();
+                }}
+              >
+                <Copy size={14} aria-hidden="true" />
+                Select link
+              </button>
+              <button
+                type="button"
+                className="arcade-icon"
+                aria-label="Dismiss share link"
+                onClick={() => {
+                  setFallbackUrl(null);
+                  setShareStatus("");
+                }}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
         <header className="heap-harbor-header">
           <div>
             <p className="heap-harbor-kicker">{round.mood}</p>
