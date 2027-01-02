@@ -146,6 +146,7 @@ export function start(
       }
     },
     setCalm: game.setCalm,
+    setPractice: game.setPractice,
     setVolume(value) {
       volume = value;
       syncVolume();

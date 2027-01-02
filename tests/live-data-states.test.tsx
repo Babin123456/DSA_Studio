@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ProfileLearning } from "@/components/profile/ProfileOverview";
+import { ProfileActivity, ProfileLearning } from "@/components/profile/ProfileOverview";
 import { TOPICS, UNIQUE_PROBLEM_IDS } from "@/data/problems";
 import { getBillingSummary, type ProBillingSummary } from "@/lib/pro-billing.server";
 import { ProgressAccessContext, type ProgressMap } from "@/lib/progress-store";
@@ -305,20 +305,34 @@ describe("live-data fallback states", () => {
   });
 
   it("distinguishes unavailable profile activity from zero activity", () => {
-    const stats = {
-      solved: 0,
-      total: 100,
-      currentStreak: 0,
-      longestStreak: 0,
-      activeDays: 0,
-    };
-
-    const { rerender } = render(<ProfileLearning stats={stats} activity={undefined} />);
+    const { rerender } = render(<ProfileActivity activity={undefined} />);
     expect(screen.getByText("Daily activity is temporarily unavailable.")).toBeTruthy();
     expect(screen.queryByText(/problems solved in the last 52 weeks/)).toBeNull();
 
-    rerender(<ProfileLearning stats={stats} activity={{}} />);
+    rerender(<ProfileActivity activity={{}} />);
     expect(screen.getByText(/problems solved in the last 52 weeks/)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Daily activity calendar" }).tabIndex).toBe(0);
+  });
+
+  it("summarizes solved problems, streaks, and active days as labelled values", () => {
+    render(
+      <ProfileLearning
+        stats={{ solved: 32, total: 835, currentStreak: 1, longestStreak: 7, activeDays: 20 }}
+      />,
+    );
+    const summary = screen.getByRole("region", { name: "Learning stats" });
+    const values = Object.fromEntries(
+      Array.from(summary.querySelectorAll("dt"), (term) => [
+        term.textContent,
+        term.nextElementSibling?.textContent,
+      ]),
+    );
+    expect(values).toEqual({
+      Solved: "32/ 835",
+      "Current streak": "1 day",
+      "Longest streak": "7 days",
+      "Active days": "20",
+    });
   });
 
   it("shows unavailable, empty, and stale states on Leaderboard without inventing rows", async () => {

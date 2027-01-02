@@ -526,3 +526,82 @@ export function nextRound(state: HarborState): HarborState {
   if (state.roundIndex >= ROUNDS.length - 1) return startRound(0);
   return startRound(state.roundIndex + 1);
 }
+
+export const HEAP_HARBOR_SAVE_KEY = "dsa-studio:heap-harbor:round:v1";
+
+export type HarborStorageLike = Pick<Storage, "getItem" | "setItem">;
+
+function isValidBoat(value: unknown): value is Boat {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.id === "string" &&
+    typeof candidate.name === "string" &&
+    typeof candidate.priority === "number" &&
+    Number.isFinite(candidate.priority) &&
+    typeof candidate.cargo === "string"
+  );
+}
+
+function isValidAction(value: unknown): value is RoundAction {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  if (candidate.type === "dispatch") return true;
+  return candidate.type === "insert" && isValidBoat(candidate.boat);
+}
+
+export function loadSavedHarborState(storage?: HarborStorageLike | null): HarborState | null {
+  try {
+    const store = storage ?? (typeof window === "undefined" ? null : window.localStorage);
+    const raw = store?.getItem(HEAP_HARBOR_SAVE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<HarborState> | null;
+    if (!parsed || typeof parsed !== "object") return null;
+    if (
+      typeof parsed.roundIndex !== "number" ||
+      !Number.isInteger(parsed.roundIndex) ||
+      parsed.roundIndex < 0 ||
+      parsed.roundIndex >= ROUNDS.length
+    ) {
+      return null;
+    }
+    if (!Array.isArray(parsed.heap) || !parsed.heap.every(isValidBoat)) return null;
+    if (parsed.waiting !== null && !isValidBoat(parsed.waiting)) return null;
+    if (!Array.isArray(parsed.remaining) || !parsed.remaining.every(isValidAction)) return null;
+    if (!Array.isArray(parsed.dispatched) || !parsed.dispatched.every(isValidBoat)) return null;
+    if (!["place", "restore", "dispatch", "complete"].includes(String(parsed.phase))) return null;
+
+    return {
+      roundIndex: parsed.roundIndex,
+      heap: cloneBoats(parsed.heap),
+      waiting: parsed.waiting ? { ...parsed.waiting } : null,
+      remaining: parsed.remaining.map((a) =>
+        a.type === "insert" ? { type: "insert", boat: { ...a.boat } } : { type: "dispatch" },
+      ),
+      dispatched: cloneBoats(parsed.dispatched),
+      phase: parsed.phase as Phase,
+      selected: typeof parsed.selected === "number" ? parsed.selected : null,
+      focus: typeof parsed.focus === "number" ? parsed.focus : 0,
+      message:
+        typeof parsed.message === "string"
+          ? parsed.message
+          : introMessage(ROUNDS[parsed.roundIndex]),
+      tone: parsed.tone === "good" || parsed.tone === "warn" ? parsed.tone : "info",
+      legalSwaps: typeof parsed.legalSwaps === "number" ? parsed.legalSwaps : 0,
+      illegalMoves: typeof parsed.illegalMoves === "number" ? parsed.illegalMoves : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveHarborState(state: HarborState, storage?: HarborStorageLike | null): boolean {
+  try {
+    const store = storage ?? (typeof window === "undefined" ? null : window.localStorage);
+    if (!store) return false;
+    store.setItem(HEAP_HARBOR_SAVE_KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}

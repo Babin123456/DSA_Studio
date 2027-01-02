@@ -151,17 +151,21 @@ export function CommunityScoreStats({ score }: { score: CommunityScore }) {
     { label: "Completed issues", value: score.completedIssues, Icon: CircleCheck },
     { label: "Referrals", value: score.referrals, Icon: Users },
   ];
+  // Size the grid by its own width: it sits full width on the leaderboard and badge pages but
+  // in a half-width column on profiles.
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
-      {metrics.map(({ label, value, Icon }) => (
-        <div key={label} className="min-w-0 bg-card p-3 sm:p-4">
-          <dt className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" /> {label}
-          </dt>
-          <dd className="mt-1 text-xl font-semibold tabular-nums">{value.toLocaleString()}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="@container min-w-0">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border @xl:grid-cols-4">
+        {metrics.map(({ label, value, Icon }) => (
+          <div key={label} className="min-w-0 bg-card p-3 @xl:p-4">
+            <dt className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" /> {label}
+            </dt>
+            <dd className="mt-1 text-xl font-semibold tabular-nums">{value.toLocaleString()}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 

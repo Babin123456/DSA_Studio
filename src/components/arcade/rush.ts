@@ -117,11 +117,27 @@ export function rush(world: World): GameScene {
   scene.add(shadow);
   const fx = sparks(scene);
   const gemGeometry = new T.OctahedronGeometry(0.49);
+  const haloGeometry = new T.TorusGeometry(0.64, 0.055, 8, 24);
+  const spikeGeometry = new T.ConeGeometry(0.16, 0.36, 4);
+  const spikeMaterial = new T.MeshBasicMaterial({ color: "#ffe3ee" });
   const gold = new T.MeshStandardMaterial({
     color: 0xffd528,
     emissive: 0xe5770b,
     flatShading: true,
   });
+  const haloMaterial = new T.MeshBasicMaterial({
+    color: "#fff4b3",
+    transparent: true,
+    opacity: 0.9,
+  });
+  const PRACTICE_SEQUENCE: ReadonlyArray<readonly [number, number]> = [
+    [-1, 0],
+    [0, 1],
+    [1, -1],
+    [-1, 1],
+    [0, -1],
+    [1, 0],
+  ];
   const rows = Array.from({ length: 6 }, (_, i) => {
     const group = new T.Group();
     const gate = new T.Group();
@@ -132,8 +148,18 @@ export function rush(world: World): GameScene {
       box(gate, pink, 0, 0.7 + side * 0.63, 0.25, 1.69, 0.13, 0.11);
       box(gate, "#fff1f7", 0, 0.67, 0.31, 0.91, 0.116, 0.04).rotation.z = side * 0.785;
     }
-    const crystal = new T.Mesh(gemGeometry, gold);
-    crystal.scale.y = 1.38;
+    for (const offset of [-0.52, 0, 0.52]) {
+      const spike = new T.Mesh(spikeGeometry, spikeMaterial);
+      spike.position.set(offset, 1.56, 0);
+      gate.add(spike);
+    }
+    const crystal = new T.Group();
+    const gem = new T.Mesh(gemGeometry, gold);
+    gem.scale.y = 1.38;
+    crystal.add(gem);
+    const halo = new T.Mesh(haloGeometry, haloMaterial);
+    halo.rotation.x = Math.PI / 4;
+    crystal.add(halo);
     group.add(crystal);
     scene.add(group);
     group.position.z = -10 - i * 16;
@@ -146,13 +172,75 @@ export function rush(world: World): GameScene {
     lives = 3,
     distance = 0,
     blink = 0,
+    ended = false,
+    practice = false,
+    runTime = 0,
+    practiceClears = 0,
+    practiceHits = 0,
+    practiceStep = 0;
+
+  function emitStats() {
+    if (practice) {
+      update({
+        score: 0,
+        lives: 3,
+        over: false,
+        practice: true,
+        practiceClears,
+        practiceHits,
+      });
+      return;
+    }
+    update({ score, lives, over: ended });
+  }
+
+  function resetRun(nextPractice: boolean) {
+    practice = nextPractice;
+    lane = 0;
+    ship.position.x = 0;
+    ship.rotation.z = 0;
+    shadow.position.x = 0;
+    score = 0;
+    lives = 3;
+    distance = 0;
+    blink = 0;
+    ship.visible = true;
     ended = false;
+    runTime = 0;
+    practiceClears = 0;
+    practiceHits = 0;
+    practiceStep = 0;
+    rows.forEach((row, i) => {
+      row.group.position.z = -10 - i * 16;
+      row.passed = false;
+      row.gate.visible = true;
+      row.crystal.visible = true;
+      if (practice) {
+        const [gateLane, crystalLane] = PRACTICE_SEQUENCE[i % PRACTICE_SEQUENCE.length];
+        row.gate.position.x = gateLane * 2.08;
+        row.crystal.position.x = crystalLane * 2.08;
+        practiceStep = i + 1;
+      } else {
+        row.gate.position.x = ((i % 3) - 1) * 2.08;
+        row.crystal.position.x = (((i + 1) % 3) - 1) * 2.08;
+      }
+    });
+    if (practice) {
+      emitStats();
+    } else {
+      update({ score, lives, over: ended });
+    }
+  }
+
   update({ score, lives });
   function steer(direction: number) {
     lane = T.MathUtils.clamp(lane + direction, -1, 1);
   }
   return {
     camera,
+    setPractice(value: boolean) {
+      resetRun(value);
+    },
     resize(aspect) {
       camera.aspect = aspect;
       const scale = Math.max(1, 0.86 / aspect);
@@ -162,7 +250,8 @@ export function rush(world: World): GameScene {
     },
     tick(dt, time) {
       if (ended) return;
-      const speed = 9 + Math.min(15, time * 0.34);
+      runTime += dt;
+      const speed = practice ? 6.2 : 9 + Math.min(15, runTime * 0.34);
       distance += dt * speed;
       streets.position.z = -38 + (distance % 2);
       buildings.position.z = distance % skyline.length;
@@ -183,30 +272,46 @@ export function rush(world: World): GameScene {
         if (!row.passed && group.position.z >= 0) {
           row.passed = true;
           if (Math.abs(ship.position.x - gate.position.x) < 1.14) {
-            lives--;
             blink = 0.75;
             tone(190, 0.44, 52);
             if (!world.reduced) fx.burst(ship.position, pink, 30);
             gate.visible = false;
+            if (practice) {
+              practiceHits++;
+            } else {
+              lives--;
+            }
           } else {
-            score++;
+            if (practice) {
+              practiceClears++;
+            } else {
+              score++;
+            }
             if (Math.abs(ship.position.x - crystal.position.x) < 0.95) {
-              score += 5;
+              if (!practice) score += 5;
               crystal.visible = false;
               tone(660, 0.4, 990);
               if (!world.reduced) fx.burst(ship.position, "#ffdf48", 26);
             }
           }
-          ended = lives === 0;
-          update({ score, lives, over: ended });
+          ended = !practice && lives === 0;
+          emitStats();
         }
         if (group.position.z > 20) {
           group.position.z -= rows.length * 16;
           row.passed = false;
           gate.visible = crystal.visible = true;
-          const laneIndex = Math.floor(Math.random() * 3);
-          gate.position.x = (laneIndex - 1) * 2.08;
-          crystal.position.x = (((laneIndex + 1 + Math.floor(Math.random() * 2)) % 3) - 1) * 2.08;
+          if (practice) {
+            const [gateLane, crystalLane] =
+              PRACTICE_SEQUENCE[practiceStep % PRACTICE_SEQUENCE.length];
+            gate.position.x = gateLane * 2.08;
+            crystal.position.x = crystalLane * 2.08;
+            practiceStep++;
+          } else {
+            const laneIndex = Math.floor(Math.random() * 3);
+            gate.position.x = (laneIndex - 1) * 2.08;
+            crystal.position.x = (((laneIndex + 1 + Math.floor(Math.random() * 2)) % 3) - 1) * 2.08;
+          }
         }
       }
       fx.step(dt);
