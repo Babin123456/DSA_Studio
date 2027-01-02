@@ -76,7 +76,7 @@ export function TraceDetails({
 }) {
   return (
     <div className="min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card">
-      <div role="status" className="space-y-1.5 p-4" aria-live="polite">
+      <div className="space-y-1.5 p-4">
         <p className="text-xs font-medium tabular-nums text-primary">
           Step {index + 1} of {total}
         </p>

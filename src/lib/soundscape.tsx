@@ -117,9 +117,7 @@ export function SoundscapeProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <SoundscapeContext.Provider value={{ isOn, toggle }}>
-      {children}
-    </SoundscapeContext.Provider>
+    <SoundscapeContext.Provider value={{ isOn, toggle }}>{children}</SoundscapeContext.Provider>
   );
 }
 

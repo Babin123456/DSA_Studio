@@ -1,4 +1,5 @@
-﻿import { z } from "zod";
+import { isDue, reviewDay } from "./revision-schedule";
+import { z } from "zod";
 import { ALL_PLACEMENTS, PROBLEM_MAP, type Difficulty } from "@/data/problems";
 import type { ProgressMap } from "@/lib/progress-store";
 import { MAX_SHEET_PROBLEMS, type SheetContent } from "@/lib/sheets";
@@ -42,9 +43,14 @@ export interface StudyOptions {
   topic: string;
   difficulty: Difficulty | "all";
   size: (typeof STUDY_SIZES)[number];
+  bookmarkedOnly?: boolean;
 }
 
-export function buildStudyPlan(options: StudyOptions, progress: ProgressMap): StudyItem[] {
+export function buildStudyPlan(
+  options: StudyOptions,
+  progress: ProgressMap,
+  today = reviewDay(),
+): StudyItem[] {
   const seen = new Set<string>();
   const revision: StudyItem[] = [];
   const byTopic = new Map<string, StudyItem[]>();
@@ -54,10 +60,13 @@ export function buildStudyPlan(options: StudyOptions, progress: ProgressMap): St
     if (!problem || (options.difficulty !== "all" && options.difficulty !== problem.difficulty))
       continue;
 
-    seen.add(problemId);
     const entry = progress[problemId];
+    if (options.bookmarkedOnly && !entry?.bookmarked) continue;
+
+    seen.add(problemId);
     const item: StudyItem = { problemId, topicSlug, kind: "new", status: "queued" };
     if (entry?.needsRevision) {
+      if (!isDue(entry, today)) continue;
       revision.push({ ...item, kind: "revision" });
     } else if (!entry?.completed) {
       const topicItems = byTopic.get(topicSlug);
@@ -67,7 +76,12 @@ export function buildStudyPlan(options: StudyOptions, progress: ProgressMap): St
   }
   const lastReviewed = ({ problemId }: StudyItem) =>
     Date.parse(progress[problemId]?.lastRevisedAt ?? "") || 0;
-  revision.sort((a, b) => lastReviewed(a) - lastReviewed(b));
+  revision.sort(
+    (a, b) =>
+      (progress[a.problemId]?.nextReviewAt ?? "").localeCompare(
+        progress[b.problemId]?.nextReviewAt ?? "",
+      ) || lastReviewed(a) - lastReviewed(b),
+  );
 
   // Alternate topics while keeping each topic's original roadmap order.
   const fresh: StudyItem[] = [];

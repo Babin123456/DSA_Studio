@@ -1,13 +1,29 @@
-import React, { createContext, useContext, useEffect, useState, useMemo } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  CUSTOM_BACKGROUND_SYNC_KEY,
+  deleteCustomBackground,
+  loadCustomBackground,
+  saveCustomBackground,
+} from "./custom-background";
 
 const STORAGE_KEY_MODE = "dsa-sheet-theme";
 const STORAGE_KEY_PRESET = "dsa-studio-theme-preset";
 const STORAGE_KEY_ARTWORK = "dsa-studio-theme-artwork";
+const STORAGE_KEY_AMBIENT_GLOW = "dsa-studio-theme-ambient-glow";
 
 export type ThemeMode = "light" | "dark";
 export type Theme = ThemeMode; // backward compatibility
 export type ThemePresetId =
-  "cozy-room" | "greenhouse-studio" | "mountain-observatory" | "clean-slate";
+  "cozy-room" | "greenhouse-studio" | "mountain-observatory" | "christmas" | "clean-slate";
 
 export interface ThemePreset {
   id: ThemePresetId;
@@ -30,6 +46,18 @@ export interface ThemePreset {
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
+  {
+    id: "clean-slate",
+    name: "Clean Slate",
+    tagline: "Ink & Leaf",
+    description:
+      "Quiet work surfaces with evergreen controls and distinct colors for progress and goals.",
+    hasArtwork: false,
+    accentColor: {
+      light: "#254941",
+      dark: "#B5D9B0",
+    },
+  },
   {
     id: "cozy-room",
     name: "Copper Canyon",
@@ -88,30 +116,52 @@ export const THEME_PRESETS: ThemePreset[] = [
     },
   },
   {
-    id: "clean-slate",
-    name: "Clean Slate",
-    tagline: "Minimalist Focus",
-    description: "Classic distraction-free dark and light surfaces without illustration.",
-    hasArtwork: false,
+    id: "christmas",
+    name: "Christmas",
+    tagline: "A Little Winter Magic",
+    description:
+      "Escape into a magical Christmas wonderland, with glowing festive lights and beautiful snowy scenery.",
+    hasArtwork: true,
     accentColor: {
-      light: "#4F46E5",
-      dark: "#6366F1",
+      light: "#47765C",
+      dark: "#D5B36A",
+    },
+    background: {
+      light: "/themes/christmas/day.webp",
+      dark: "/themes/christmas/night.webp",
+    },
+    thumb: {
+      light: "/themes/christmas/thumb-day.webp",
+      dark: "/themes/christmas/thumb-night.webp",
     },
   },
 ];
+
+export interface CustomBackgroundInput {
+  blob: Blob;
+  name: string;
+  width: number;
+  height: number;
+}
 
 interface ThemeContextType {
   theme: ThemeMode;
   mode: ThemeMode;
   preset: ThemePresetId;
   isArtworkEnabled: boolean;
+  isAmbientGlowEnabled: boolean;
   isPreferenceRestored: boolean;
+  customBackgroundUrl: string | null;
+  hasCustomBackground: boolean;
   setTheme: (m: ThemeMode) => void;
   setMode: (m: ThemeMode) => void;
   toggle: () => void;
   setPreset: (p: ThemePresetId) => void;
   cyclePreset: () => void;
   setIsArtworkEnabled: (enabled: boolean) => void;
+  setIsAmbientGlowEnabled: (enabled: boolean) => void;
+  setCustomBackground: (bg: CustomBackgroundInput) => Promise<void>;
+  removeCustomBackground: () => Promise<void>;
 }
 
 const DEFAULT_THEME_PRESET: ThemePresetId = "clean-slate";
@@ -126,22 +176,46 @@ export function getThemePreset(presetId: ThemePresetId): ThemePreset {
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
 
-function apply(mode: ThemeMode, presetId: ThemePresetId, isArtworkEnabled: boolean) {
+function apply(
+  mode: ThemeMode,
+  presetId: ThemePresetId,
+  isArtworkEnabled: boolean,
+  hasCustomBackground: boolean,
+  isAmbientGlowEnabled: boolean,
+) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   root.classList.toggle("dark", mode === "dark");
   root.setAttribute("data-theme", presetId);
 
   const preset = getThemePreset(presetId);
-  const activeArtwork = preset.hasArtwork && isArtworkEnabled;
+  const activeArtwork = (preset.hasArtwork || hasCustomBackground) && isArtworkEnabled;
   root.setAttribute("data-theme-artwork", activeArtwork ? "true" : "false");
+  root.setAttribute("data-theme-ambient", isAmbientGlowEnabled ? "true" : "false");
 }
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>("light");
   const [preset, setPresetState] = useState<ThemePresetId>(DEFAULT_THEME_PRESET);
   const [isArtworkEnabled, setIsArtworkEnabledState] = useState<boolean>(true);
+  const [isAmbientGlowEnabled, setIsAmbientGlowEnabledState] = useState<boolean>(false);
   const [isPreferenceRestored, setIsPreferenceRestored] = useState<boolean>(false);
+  const [customBackgroundUrl, setCustomBackgroundUrl] = useState<string | null>(null);
+  const customUrlRef = useRef<string | null>(null);
+  const bgVersionRef = useRef(0);
+  const artworkToggleVersionRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  const replaceCustomUrl = useCallback((nextUrl: string | null) => {
+    const previous = customUrlRef.current;
+    customUrlRef.current = nextUrl;
+    setCustomBackgroundUrl(nextUrl);
+    if (previous && previous !== nextUrl) {
+      URL.revokeObjectURL(previous);
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -160,54 +234,163 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const storedArtwork = localStorage.getItem(STORAGE_KEY_ARTWORK);
       const initialArtwork = storedArtwork !== null ? storedArtwork === "true" : true;
 
+      const storedAmbientGlow = localStorage.getItem(STORAGE_KEY_AMBIENT_GLOW);
+      const initialAmbientGlow = storedAmbientGlow === "true";
+
       setModeState(initialMode);
       setPresetState(initialPreset);
       setIsArtworkEnabledState(initialArtwork);
+      setIsAmbientGlowEnabledState(initialAmbientGlow);
       setIsPreferenceRestored(true);
-      apply(initialMode, initialPreset, initialArtwork);
+      apply(
+        initialMode,
+        initialPreset,
+        initialArtwork,
+        Boolean(customUrlRef.current),
+        initialAmbientGlow,
+      );
     } catch {
       setIsPreferenceRestored(true);
-      apply("light", DEFAULT_THEME_PRESET, true);
+      apply("light", DEFAULT_THEME_PRESET, true, Boolean(customUrlRef.current), false);
     }
   }, []);
 
-  const setMode = (m: ThemeMode) => {
+  useIsomorphicLayoutEffect(() => {
+    if (!isPreferenceRestored) return;
+    apply(mode, preset, isArtworkEnabled, Boolean(customBackgroundUrl), isAmbientGlowEnabled);
+  }, [
+    mode,
+    preset,
+    isArtworkEnabled,
+    isAmbientGlowEnabled,
+    customBackgroundUrl,
+    isPreferenceRestored,
+  ]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    let cancelled = false;
+
+    async function syncStoredBackground() {
+      const version = ++bgVersionRef.current;
+      let stored;
+      try {
+        stored = await loadCustomBackground();
+      } catch {
+        return;
+      }
+      if (cancelled || !mountedRef.current || version !== bgVersionRef.current) return;
+      if (stored) {
+        const nextUrl = URL.createObjectURL(stored.blob);
+        replaceCustomUrl(nextUrl);
+      } else {
+        replaceCustomUrl(null);
+      }
+    }
+
+    void syncStoredBackground();
+
+    function onStorage(event: StorageEvent) {
+      if (event.key === CUSTOM_BACKGROUND_SYNC_KEY) {
+        void syncStoredBackground();
+      } else if (event.key === STORAGE_KEY_ARTWORK) {
+        artworkToggleVersionRef.current += 1;
+        setIsArtworkEnabledState(event.newValue !== "false");
+      } else if (event.key === STORAGE_KEY_AMBIENT_GLOW) {
+        setIsAmbientGlowEnabledState(event.newValue === "true");
+      } else if (event.key === null) {
+        setIsAmbientGlowEnabledState(false);
+      }
+    }
+
+    window.addEventListener("storage", onStorage);
+    return () => {
+      mountedRef.current = false;
+      cancelled = true;
+      window.removeEventListener("storage", onStorage);
+      if (customUrlRef.current) {
+        URL.revokeObjectURL(customUrlRef.current);
+        customUrlRef.current = null;
+      }
+    };
+  }, [replaceCustomUrl]);
+
+  const setMode = useCallback((m: ThemeMode) => {
     setModeState(m);
-    apply(m, preset, isArtworkEnabled);
     try {
       localStorage.setItem(STORAGE_KEY_MODE, m);
     } catch {
       // ignore
     }
-  };
+  }, []);
 
-  const setPreset = (p: ThemePresetId) => {
+  const setPreset = useCallback((p: ThemePresetId) => {
     setPresetState(p);
-    apply(mode, p, isArtworkEnabled);
     try {
       localStorage.setItem(STORAGE_KEY_PRESET, p);
     } catch {
       // ignore
     }
-  };
+  }, []);
 
-  const setIsArtworkEnabled = (enabled: boolean) => {
+  const setIsArtworkEnabled = useCallback((enabled: boolean) => {
+    artworkToggleVersionRef.current += 1;
     setIsArtworkEnabledState(enabled);
-    apply(mode, preset, enabled);
     try {
       localStorage.setItem(STORAGE_KEY_ARTWORK, String(enabled));
     } catch {
       // ignore
     }
-  };
+  }, []);
 
-  const toggle = () => setMode(mode === "dark" ? "light" : "dark");
+  const setIsAmbientGlowEnabled = useCallback((enabled: boolean) => {
+    setIsAmbientGlowEnabledState(enabled);
+    try {
+      localStorage.setItem(STORAGE_KEY_AMBIENT_GLOW, String(enabled));
+    } catch {
+      // ignore
+    }
+  }, []);
 
-  const cyclePreset = () => {
+  const toggle = useCallback(() => {
+    setMode(mode === "dark" ? "light" : "dark");
+  }, [mode, setMode]);
+
+  const cyclePreset = useCallback(() => {
     const currentIndex = THEME_PRESETS.findIndex((p) => p.id === preset);
     const nextIndex = (currentIndex + 1) % THEME_PRESETS.length;
     setPreset(THEME_PRESETS[nextIndex].id);
-  };
+  }, [preset, setPreset]);
+
+  const setCustomBackground = useCallback(
+    async (bg: CustomBackgroundInput) => {
+      const toggleVersion = artworkToggleVersionRef.current;
+      await saveCustomBackground({ ...bg, updatedAt: Date.now() });
+      bgVersionRef.current += 1;
+      const shouldActivateArtwork = toggleVersion === artworkToggleVersionRef.current;
+      if (shouldActivateArtwork) {
+        try {
+          localStorage.setItem(STORAGE_KEY_ARTWORK, "true");
+        } catch {
+          // ignore
+        }
+      }
+      if (!mountedRef.current) return;
+      const nextUrl = URL.createObjectURL(bg.blob);
+      replaceCustomUrl(nextUrl);
+      if (shouldActivateArtwork) {
+        setIsArtworkEnabledState(true);
+      }
+    },
+    [replaceCustomUrl],
+  );
+
+  const removeCustomBackground = useCallback(async () => {
+    await deleteCustomBackground();
+    bgVersionRef.current += 1;
+    if (!mountedRef.current) return;
+    replaceCustomUrl(null);
+  }, [replaceCustomUrl]);
 
   const value = useMemo(
     () => ({
@@ -215,15 +398,36 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       mode,
       preset,
       isArtworkEnabled,
+      isAmbientGlowEnabled,
       isPreferenceRestored,
+      customBackgroundUrl,
+      hasCustomBackground: Boolean(customBackgroundUrl),
       setTheme: setMode,
       setMode,
       toggle,
       setPreset,
       cyclePreset,
       setIsArtworkEnabled,
+      setIsAmbientGlowEnabled,
+      setCustomBackground,
+      removeCustomBackground,
     }),
-    [mode, preset, isArtworkEnabled, isPreferenceRestored],
+    [
+      mode,
+      preset,
+      isArtworkEnabled,
+      isAmbientGlowEnabled,
+      isPreferenceRestored,
+      customBackgroundUrl,
+      setMode,
+      toggle,
+      setPreset,
+      cyclePreset,
+      setIsArtworkEnabled,
+      setIsAmbientGlowEnabled,
+      setCustomBackground,
+      removeCustomBackground,
+    ],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
@@ -237,13 +441,19 @@ export function useTheme() {
       mode: "light" as ThemeMode,
       preset: DEFAULT_THEME_PRESET,
       isArtworkEnabled: true,
+      isAmbientGlowEnabled: false,
       isPreferenceRestored: false,
+      customBackgroundUrl: null as string | null,
+      hasCustomBackground: false,
       setTheme: () => {},
       setMode: () => {},
       toggle: () => {},
       setPreset: () => {},
       cyclePreset: () => {},
       setIsArtworkEnabled: () => {},
+      setIsAmbientGlowEnabled: () => {},
+      setCustomBackground: async () => {},
+      removeCustomBackground: async () => {},
     };
   }
   return context;
